@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+ v142.38 | Claude Sonnet 5.5 | 28.11.2026 | Облако, этап 1 из 5. «Документы»: вкладки «Программы / Модели / Всё» вместо выпадающего списка; программы группами по номеру O (до 1000 — по сотням, дальше по тысячам, «Без номера»), по 30 строк + «Ещё», «Недавние» (10, localStorage cncCloudRecent), варианты одного номера свёрнуты. Поиск по имени и номеру. То же в окне «Из облака». Программами считаются и файлы без расширения, с « 2» и «.copy» из «Других файлов». Файлы на Диске не меняются. Дальше по плану: отчёт о загрузке и защита от копий; переименование и «Архив копий»; карточки деталей; фото.
  v142.37 | Claude Sonnet 5.5 | 28.11.2026 | (1) Меню ⋯ редактора → «В облако»: активная вкладка как O….nc (без номера — спросить название); если имя занято — «Заменить?», старая версия в корзину Диска (API ifExists ask/replace). (2) В окнах «Файл» и «Модель» кнопка «Из облака» вместо «Из приложения» (сохранённое в приложении доступно в «Документах»); «Загрузить» в редакторе — выбор «Из облака / С телефона».
  v142.36 | Claude Sonnet 5.5 | 28.11.2026 | Облако без повторного входа: вместо Google OAuth и scripts.run — отдельный проект Apps Script «CNC Helper API» (доступ «Все», проверка по ключу APP_KEY). Адрес /exec и ключ вводятся один раз («Настроить облако»), localStorage cncCloudApi; НИКОГДА не вписывать их в файл или репозиторий. Список загружается при открытии «Документы»; «Скачать» идёт через API.
  v142.35 | GPT-6 | 28.11.2026 | Исправлен адрес Apps Script API: вместо ID веб-развёртывания используется ID проекта Apps Script для вызовов listFiles, uploadFile и getFileContent.
@@ -1627,7 +1628,7 @@ body.gc-fs-on .bug-fab{display:none}
 .cloud-panel{margin:14px 0}
 .cloud-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .cloud-actions .btn{flex:1 1 125px;min-width:0}
-.cloud-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.cloud-controls{display:grid;grid-template-columns:1fr;gap:8px;margin:10px 0}
 .cloud-controls input,.cloud-controls select{width:100%;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card2);color:var(--text);font:inherit;font-size:.88rem}
 .cloud-file-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
 .cloud-file-meta{min-width:0;flex:1}
@@ -1638,12 +1639,23 @@ body.gc-fs-on .bug-fab{display:none}
 .cloud-status-error{color:#e28b83}
 .cloud-sheet{z-index:3500;align-items:flex-start;padding-top:calc(12px + env(safe-area-inset-top))}
 .cloud-pick-search{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card2);color:var(--text);font:inherit;font-size:1rem}
+.cloud-tabs{display:flex;gap:6px;margin:10px 0}
+.cloud-tabs button{flex:1;min-width:0;min-height:40px;padding:6px;border:1px solid var(--line);border-radius:999px;background:var(--card2);color:var(--muted);font:inherit;font-size:.82rem;white-space:nowrap}
+.cloud-tabs button.on{border-color:var(--accent);color:var(--text)}
+.gc-zero-card .cloud-pick-list button.ct-head,button.ct-head{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin:0 0 6px;padding:8px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card2);color:var(--text);font:inherit;font-size:.9rem;font-weight:650;text-align:left}
+.ct-head .ct-mark{width:12px;color:var(--muted)}
+.ct-head .ct-count{margin-left:auto;color:var(--muted);font-weight:400;font-size:.8rem}
+.ct-body{margin:0 0 8px;padding-left:10px}
+.ct-body>.cloud-file-row:first-child{border-top:0}
+.gc-zero-card .cloud-pick-list button.ct-item,button.ct-item{display:block;width:100%;min-height:44px;margin:0 0 6px;padding:8px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card2);color:var(--text);font:inherit;font-size:.9rem;text-align:left;overflow-wrap:anywhere}
+.ct-item small{display:block;margin-top:3px;color:var(--muted);font-size:.74rem}
+.gc-zero-card .cloud-pick-list button.ct-more,button.ct-more{width:100%;min-height:42px;margin:6px 0;border:1px solid var(--line);border-radius:14px;background:none;color:var(--accent);font:inherit;font-size:.85rem}
 .cloud-pick-list{max-height:46vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .gc-zero-card .cloud-pick-list button{display:block;width:100%;min-height:44px;margin-bottom:6px;padding:8px 12px;text-align:left;overflow-wrap:anywhere;font:inherit;font-size:.9rem}
 .cloud-sheet .gc-zero-close{width:100%;min-height:44px;margin-top:8px}
 .cloud-setup[hidden],.cloud-setup .btn[hidden]{display:none}
 .cloud-file-actions button{font:inherit;font-size:.8rem;color:var(--accent);background:none;border:0;padding:4px 0;white-space:nowrap}
-@media(max-width:390px){.cloud-controls{grid-template-columns:1fr}.cloud-file-row{align-items:flex-start}.cloud-file-actions{gap:8px}}
+@media(max-width:390px){.cloud-file-row{align-items:flex-start}.cloud-file-actions{gap:8px}}
 
 </style>
 </head>
@@ -1755,15 +1767,12 @@ body.gc-fs-on .bug-fab{display:none}
       <button class="btn btn-secondary" type="button" id="cloudForgetBtn" onclick="cloudSetupForget()">Забыть ключ</button>
     </div>
     <div class="cloud-controls">
-      <input id="cloudSearch" type="search" placeholder="Поиск по имени файла" oninput="cloudRenderList()">
-      <select id="cloudCategory" onchange="cloudRefresh()">
-        <option>Все файлы</option>
-        <option>Программы ЧПУ</option>
-        <option>3D-модели</option>
-        <option>Чертежи</option>
-        <option>Архивы</option>
-        <option>Другие файлы</option>
-      </select>
+      <input id="cloudSearch" type="search" placeholder="Поиск: номер или название" aria-label="Поиск по облаку" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="cloudSearchInput()">
+    </div>
+    <div class="cloud-tabs" id="cloudTabs" role="group" aria-label="Раздел облака">
+      <button type="button" data-tab="program" class="on" onclick="cloudTab(this)">Программы</button>
+      <button type="button" data-tab="model" onclick="cloudTab(this)">Модели</button>
+      <button type="button" data-tab="all" onclick="cloudTab(this)">Всё</button>
     </div>
     <input id="cloudUploadInput" type="file" multiple hidden onchange="cloudUploadSelected()">
     <p class="subtle-note" id="cloudStatus">Нажми «Настроить облако» и один раз введи адрес API и ключ.</p>
@@ -3204,7 +3213,7 @@ async function addDrawings() {
 /* CNC Helper Cloud API integration */
 // v142.36: вход Google не нужен. Адрес API и ключ вводятся один раз и хранятся только в этом браузере.
 var CNC_CLOUD_CFG_KEY='cncCloudApi';
-var cncCloudFiles=[],cncCloudSeq=0;
+var cncCloudFiles=[],cncCloudSeq=0,cncCloudTab='program',cncCloudView={open:{},limit:{}};
 function cloudStatus(message,isError){
   var el=document.getElementById('cloudStatus');
   if(!el)return;
@@ -3287,54 +3296,182 @@ async function cloudRefresh(){
   if(list)list.innerHTML='<p class="subtle-note">Загружаю файлы…</p>';
   cloudStatus('Обновляю список файлов…');
   try{
-    var category=document.getElementById('cloudCategory').value||'Все файлы';
-    var data=await cloudApiRun('listFiles',[category]);
+    var data=await cloudApiRun('listFiles',['Все файлы']);
     if(seq!==cncCloudSeq)return;
     cncCloudFiles=(data&&Array.isArray(data.files))?data.files:[];
     cloudRenderList();
-    cloudStatus('Файлов в выбранной категории: '+cncCloudFiles.length+(data&&data.truncated?' · показаны первые 500':''));
+    var n=cncCloudFiles.length;
+    cloudStatus('Файлов в облаке: '+n+(data&&data.truncated?' · показаны не все':''));
   }catch(error){
     if(seq!==cncCloudSeq)return;
     cloudStatus(error.message||'Не удалось загрузить облачные файлы.',true);
     if(list)list.innerHTML='<p class="subtle-note">Не удалось получить список файлов.</p>';
   }
 }
+
+// ===== v142.38: группы по номерам, поиск, «Недавние», распознавание программ =====
+var CNC_CLOUD_RECENT_KEY='cncCloudRecent';
+var CLOUD_PAGE=30,CLOUD_PROG_EXT=/^(nc|tap|cnc|txt|eia|mpf|spf|h|min|gcode|nc1)$/,CLOUD_MODEL_EXT=/^(stl|obj|step|stp|dxf)$/;
+// имя без хвостов « 2», « (1)», «.copy»; на Диске ничего не переименовывается
+function cloudCleanName(name){
+  var s=String(name||'').trim(),prev;
+  do{prev=s;s=s.replace(/(\.copy| copy| копия| \(\d{1,2}\)| [2-9])$/i,'').trim();}while(s!==prev&&s);
+  return s||String(name||'');
+}
+function cloudExt(name){var m=/\.([A-Za-z0-9]{1,5})$/.exec(name);return m?m[1].toLowerCase():'';}
+function cloudNumber(name){var m=/^\s*[OОoо](\d{1,6})(?!\d)/.exec(String(name||''));return m?parseInt(m[1],10):null;}
+function cloudInfo(file){
+  var clean=cloudCleanName(file.name),ext=cloudExt(clean),num=cloudNumber(clean),kind='other';
+  var inProg=file.category==='Программы ЧПУ',inOther=file.category==='Другие файлы';
+  if(CLOUD_MODEL_EXT.test(ext))kind='model';
+  else if(inProg||CLOUD_PROG_EXT.test(ext))kind='program';
+  // без расширения (или номер O… с незнакомым хвостом после точки) в «Других файлах» — тоже программа
+  else if(inOther&&(!ext||(num!==null&&!/^(pdf|jpe?g|png|heic|gif|dwg|zip|rar|7z|tar|gz|prt|iges|igs|docx?|xlsx?|mp4|mov)$/.test(ext))))kind='program';
+  var openName=clean;
+  if(kind==='program'&&!CLOUD_PROG_EXT.test(ext))openName=clean+'.nc';
+  return {file:file,kind:kind,clean:clean,openName:openName,num:kind==='program'?num:null};
+}
+function cloudByName(a,b){return a.file.name.localeCompare(b.file.name,'ru',{numeric:true});}
+function cloudMeta(info,withCategory){
+  var f=info.file,size=Number(f.size)||0;
+  var parts=[size>=1048576?(size/1048576).toFixed(1)+' МБ':size>=1024?Math.round(size/1024)+' КБ':size+' Б'];
+  var d=new Date(f.updated);
+  if(!isNaN(d))parts.push(d.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}));
+  if(withCategory||(info.kind==='program'&&f.category==='Другие файлы'))parts.unshift(f.category||'Файл');
+  return parts.join(' · ');
+}
+function cloudRecentLoad(){
+  try{var a=JSON.parse(localStorage.getItem(CNC_CLOUD_RECENT_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}
+}
+function cloudRecentAdd(file){
+  var a=cloudRecentLoad().filter(function(r){return r&&r.id!==file.id&&r.name!==file.name;});
+  a.unshift({id:file.id,name:file.name});
+  try{localStorage.setItem(CNC_CLOUD_RECENT_KEY,JSON.stringify(a.slice(0,10)));}catch(e){}
+}
+function cloudRangeKey(n){var step=n<1000?100:1000;return Math.floor(n/step)*step;}
+function cloudPad(n){return String(n).padStart(4,'0');}
+function cloudRangeTitle(start){var step=start<1000?100:1000;return cloudPad(Math.max(start,start?start:1))+'–'+cloudPad(start+step-1);}
+// строка «ещё»: показывает следующие 30
+function cloudPaged(box,items,key,state,draw,rerender){
+  var lim=state.limit[key]||CLOUD_PAGE;
+  items.slice(0,lim).forEach(function(x){draw(box,x);});
+  if(items.length>lim){
+    var more=document.createElement('button');more.type='button';more.className='ct-more';
+    more.textContent='Показать ещё (осталось '+(items.length-lim)+')';
+    more.onclick=function(){state.limit[key]=lim+CLOUD_PAGE;rerender();};
+    box.appendChild(more);
+  }
+}
+function cloudGroup(box,key,title,count,state,rerender,fill){
+  var head=document.createElement('button');head.type='button';head.className='ct-head';
+  var open=!!state.open[key];head.setAttribute('aria-expanded',open?'true':'false');
+  var mark=document.createElement('span');mark.className='ct-mark';mark.textContent=open?'▾':'▸';
+  var t=document.createElement('span');t.textContent=title;
+  head.appendChild(mark);head.appendChild(t);
+  if(count!==null){var c=document.createElement('span');c.className='ct-count';c.textContent=count;head.appendChild(c);}
+  head.onclick=function(){state.open[key]=!open;rerender();};
+  box.appendChild(head);
+  if(open){var body=document.createElement('div');body.className='ct-body';fill(body);box.appendChild(body);}
+}
+// группы программ: «Недавние», сотни/тысячи номеров, «Без номера»
+function cloudProgramGroups(box,infos,state,draw,rerender){
+  var byId={},byName={},recent=[];
+  infos.forEach(function(i){byId[i.file.id]=i;byName[i.file.name]=i;});
+  cloudRecentLoad().forEach(function(r){var i=r&&(byId[r.id]||byName[r.name]);if(i&&recent.indexOf(i)<0)recent.push(i);});
+  if(recent.length)cloudGroup(box,'recent','★ Недавние',recent.length,state,rerender,function(b){recent.forEach(function(i){draw(b,i);});});
+  var ranges={},free=[];
+  infos.forEach(function(i){
+    if(i.num===null){free.push(i);return;}
+    var k=cloudRangeKey(i.num);
+    if(!ranges[k])ranges[k]={};
+    (ranges[k][i.num]=ranges[k][i.num]||[]).push(i);
+  });
+  Object.keys(ranges).map(Number).sort(function(a,b){return a-b;}).forEach(function(k){
+    var nums=Object.keys(ranges[k]).map(Number).sort(function(a,b){return a-b;});
+    var total=nums.reduce(function(sum,n){return sum+ranges[k][n].length;},0);
+    cloudGroup(box,'r'+k,cloudRangeTitle(k),total,state,rerender,function(b){
+      cloudPaged(b,nums,'r'+k,state,function(bb,n){
+        var same=ranges[k][n].sort(cloudByName);
+        if(same.length===1){draw(bb,same[0]);return;}
+        cloudGroup(bb,'n'+n,String(n),'вариантов: '+same.length,state,rerender,function(v){same.forEach(function(i){draw(v,i);});});
+      },rerender);
+    });
+  });
+  if(free.length){
+    free.sort(cloudByName);
+    cloudGroup(box,'free','Без номера',free.length,state,rerender,function(b){cloudPaged(b,free,'free',state,draw,rerender);});
+  }
+}
+// поиск: по части имени, а по цифрам — ещё и по номеру (152 = O0152 = O00152)
+function cloudFind(infos,query){
+  var q=query.trim().toLowerCase(),m=/^[oо]?0*(\d{1,6})$/.exec(q),num=m?parseInt(m[1],10):null;
+  var hit=infos.filter(function(i){return i.file.name.toLowerCase().includes(q)||(num!==null&&i.num===num);});
+  return hit.sort(function(a,b){
+    var x=(num!==null&&a.num===num)?0:1,y=(num!==null&&b.num===num)?0:1;
+    return x-y||cloudByName(a,b);
+  });
+}
+function cloudNote(box,text){var p=document.createElement('p');p.className='subtle-note';p.textContent=text;box.appendChild(p);}
+
+function cloudSearchInput(){cncCloudView.limit={};cloudRenderList();}
+function cloudTab(btn){
+  cncCloudTab=btn.getAttribute('data-tab');cncCloudView.limit={};cloudRenderList();
+}
+function cloudDocRow(box,info){
+  var file=info.file;
+  var row=document.createElement('div');row.className='cloud-file-row';
+  var meta=document.createElement('div');meta.className='cloud-file-meta';
+  var name=document.createElement('strong');name.textContent=file.name||'Без имени';
+  var details=document.createElement('small');details.textContent=cloudMeta(info,false);
+  meta.appendChild(name);meta.appendChild(details);
+  var actions=document.createElement('div');actions.className='cloud-file-actions';
+  if(info.kind==='program'||info.kind==='model'){
+    var open=document.createElement('button');open.type='button';open.textContent='В 3D Viewer';
+    open.onclick=function(){cloudOpenInViewer(file,info.kind);};
+    actions.appendChild(open);
+  }else if(file.url){
+    var openLink=document.createElement('a');openLink.href=file.url;openLink.target='_blank';openLink.rel='noopener noreferrer';openLink.textContent='Открыть';actions.appendChild(openLink);
+  }
+  var download=document.createElement('button');download.type='button';download.textContent='Скачать';
+  download.onclick=function(){cloudDownload(file,download);};
+  actions.appendChild(download);
+  row.appendChild(meta);row.appendChild(actions);box.appendChild(row);
+}
 function cloudRenderList(){
   var box=document.getElementById('cloudFileList');
   if(!box)return;
-  var q=(document.getElementById('cloudSearch').value||'').trim().toLowerCase();
-  var files=cncCloudFiles.filter(function(file){return !q||String(file.name||'').toLowerCase().includes(q);});
-  if(!files.length){
-    box.innerHTML='<p class="subtle-note">'+(cncCloudFiles.length?'Ничего не найдено.':'В этой категории пока нет файлов.')+'</p>';
+  var infos=cncCloudFiles.map(cloudInfo);
+  var count={program:0,model:0,all:infos.length};
+  infos.forEach(function(i){if(count[i.kind]!==undefined)count[i.kind]++;});
+  var titles={program:'Программы',model:'Модели',all:'Всё'};
+  Array.prototype.forEach.call(document.querySelectorAll('#cloudTabs button'),function(b){
+    var k=b.getAttribute('data-tab');
+    b.textContent=titles[k]+(infos.length?' '+count[k]:'');
+    b.classList.toggle('on',k===cncCloudTab);
+  });
+  box.innerHTML='';
+  var shown=cncCloudTab==='all'?infos:infos.filter(function(i){return i.kind===cncCloudTab;});
+  var query=(document.getElementById('cloudSearch').value||'').trim();
+  if(query){
+    var found=cloudFind(shown,query);
+    if(!found.length){cloudNote(box,'Ничего не найдено.');return;}
+    cloudNote(box,'Найдено: '+found.length);
+    cloudPaged(box,found,'find',cncCloudView,cloudDocRow,cloudRenderList);
     return;
   }
-  box.innerHTML='';
-  files.forEach(function(file){
-    var row=document.createElement('div');row.className='cloud-file-row';
-    var meta=document.createElement('div');meta.className='cloud-file-meta';
-    var name=document.createElement('strong');name.textContent=file.name||'Без имени';
-    var details=document.createElement('small');
-    var size=Number(file.size)||0;
-    var sizeText=size>=1048576?(size/1048576).toFixed(1)+' МБ':size>=1024?Math.round(size/1024)+' КБ':size+' Б';
-    var date='';
-    try{date=new Date(file.updated).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});}catch(e){}
-    details.textContent=(file.category||'Файл')+' · '+sizeText+(date?' · '+date:'');
-    meta.appendChild(name);meta.appendChild(details);
-    var actions=document.createElement('div');actions.className='cloud-file-actions';
-    var ext=String(file.name||'').split('.').pop().toLowerCase();
-    var isProgram=/^(nc|tap|cnc|txt|eia|mpf|spf|h|min|gcode|nc1)$/.test(ext);
-    var isModel=/^(stl|obj|step|stp|dxf)$/.test(ext);
-    if(isProgram||isModel){
-      var open=document.createElement('button');open.type='button';open.textContent='В 3D Viewer';
-      open.onclick=function(){cloudOpenInViewer(file,isProgram?'program':'model');};
-      actions.appendChild(open);
-    }else if(file.url){
-      var openLink=document.createElement('a');openLink.href=file.url;openLink.target='_blank';openLink.rel='noopener noreferrer';openLink.textContent='Открыть';actions.appendChild(openLink);
-    }
-    var download=document.createElement('button');download.type='button';download.textContent='Скачать';
-    download.onclick=function(){cloudDownload(file,download);};
-    actions.appendChild(download);
-    row.appendChild(meta);row.appendChild(actions);box.appendChild(row);
+  if(!shown.length){cloudNote(box,'Здесь пока нет файлов.');return;}
+  if(cncCloudTab==='program'){cloudProgramGroups(box,shown,cncCloudView,cloudDocRow,cloudRenderList);return;}
+  if(cncCloudTab==='model'){
+    cloudPaged(box,shown.sort(cloudByName),'model',cncCloudView,cloudDocRow,cloudRenderList);
+    return;
+  }
+  var progs=shown.filter(function(i){return i.kind==='program';});
+  if(progs.length)cloudGroup(box,'all-program','Программы ЧПУ',progs.length,cncCloudView,cloudRenderList,function(b){
+    cloudProgramGroups(b,progs,cncCloudView,cloudDocRow,cloudRenderList);
+  });
+  ['3D-модели','Чертежи','Архивы','Другие файлы'].forEach(function(cat){
+    var rest=shown.filter(function(i){if(cat==='3D-модели')return i.kind==='model'||(i.kind==='other'&&i.file.category===cat);return i.kind==='other'&&i.file.category===cat;}).sort(cloudByName);
+    if(rest.length)cloudGroup(box,'all-'+cat,cat,rest.length,cncCloudView,cloudRenderList,function(b){cloudPaged(b,rest,'all-'+cat,cncCloudView,cloudDocRow,cloudRenderList);});
   });
 }
 
@@ -3383,12 +3520,13 @@ async function cloudOpenInViewer(file,kind){
     if(kind==='program'){
       var code=new TextDecoder('utf-8').decode(bytes).replace(/^\uFEFF/,'');
       if(!code.trim())throw new Error('Программа пустая.');
-      gcTabsIncoming([{name:String(file.name||'Программа'),text:code}],0,false);
+      gcTabsIncoming([{name:cloudInfo(file).openName||'Программа',text:code}],0,false);
       gc.edTab=gc.act;gcOpenViewer();
+      cloudRecentAdd(file);
       cloudStatus('Программа открыта в 3D Viewer: '+file.name);
       return;
     }
-    var ext=String(file.name||'').split('.').pop().toLowerCase();
+    var ext=cloudExt(cloudCleanName(file.name));
     var buf=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
     var info=document.getElementById('gcModelInfo');
     if(info)info.textContent='Загружаю облачную модель…';
@@ -3473,40 +3611,45 @@ function cloudSourceSheet(fromCloud,fromPhone){
 }
 async function cloudPick(kind,done){
   var sh=cloudSheet(kind==='model'?'Модели в облаке':'Программы в облаке',
-    '<input type="search" class="cloud-pick-search" placeholder="Поиск по имени" aria-label="Поиск по имени" autocomplete="off"><p class="subtle-note cloud-pick-status">Загружаю список…</p><div class="cloud-pick-list"></div>');
+    '<input type="search" class="cloud-pick-search" placeholder="Поиск: номер или название" aria-label="Поиск по облаку" autocomplete="off" autocapitalize="off" spellcheck="false"><p class="subtle-note cloud-pick-status">Загружаю список…</p><div class="cloud-pick-list"></div>');
   var q=sh.querySelector('input'),st=sh.querySelector('.cloud-pick-status'),box=sh.querySelector('.cloud-pick-list');
   function say(t,err){st.textContent=t;st.classList.toggle('cloud-status-error',!!err);}
   if(!cloudConfig()){say('Сначала настрой облако: «Документы» → «Настроить облако».',true);return;}
-  var re=kind==='model'?/\.(stl|obj|step|stp|dxf)$/i:/\.(nc|tap|cnc|txt|eia|mpf|spf|h|min|gcode|nc1)$/i;
-  var files=[],busy=false;
-  function render(){
-    var s=q.value.trim().toLowerCase();
-    var show=files.filter(function(f){return !s||f.name.toLowerCase().includes(s);});
-    box.innerHTML='';
-    show.forEach(function(f){
-      var b=document.createElement('button');b.type='button';b.textContent=f.name;
-      b.onclick=function(){open(f);};box.appendChild(b);
-    });
-    say(show.length?'Файлов: '+show.length:(files.length?'Ничего не найдено.':'В облаке нет подходящих файлов.'));
+  var infos=[],busy=false,state={open:{},limit:{}};
+  function draw(parent,info){
+    var b=document.createElement('button');b.type='button';b.className='ct-item';b.textContent=info.file.name;
+    var m=document.createElement('small');m.textContent=cloudMeta(info,false);b.appendChild(m);
+    b.onclick=function(){open(info);};parent.appendChild(b);
   }
-  async function open(f){
+  function render(){
+    var top=box.scrollTop;
+    box.innerHTML='';
+    var s=q.value.trim();
+    var show=s?cloudFind(infos,s):infos;
+    if(s||kind==='model')cloudPaged(box,show,s?'find':'model',state,draw,render);
+    else cloudProgramGroups(box,show,state,draw,render);
+    box.scrollTop=top;
+    say(show.length?(s?'Найдено: ':'Файлов: ')+show.length:(infos.length?'Ничего не найдено.':'В облаке нет подходящих файлов.'));
+  }
+  async function open(info){
     if(busy)return;
+    var f=info.file;
     busy=true;say('Скачиваю: '+f.name+'…');
     try{
       var data=await cloudApiRun('getFileContent',[f.id]);
       if(!sh.isConnected)return;   // окно закрыли, пока шла загрузка
       if(!data||typeof data.base64!=='string')throw new Error('Облако не вернуло содержимое файла.');
-      var file=new File([cloudBytes(data.base64)],data.name||f.name);
+      var file=new File([cloudBytes(data.base64)],info.openName);
       if(!file.size)throw new Error('Файл пустой.');
+      if(kind==='program')cloudRecentAdd(f);
       cloudSheetClose();done(file);
     }catch(error){busy=false;say(error.message||'Не удалось открыть файл.',true);}
   }
   try{
     var list=await cloudApiRun('listFiles',['Все файлы']);
     if(!sh.isConnected)return;
-    files=list.files.filter(function(f){return re.test(f.name);})
-      .sort(function(a,b){return a.name.localeCompare(b.name,'ru',{numeric:true});});
-    q.oninput=function(){if(!busy)render();};
+    infos=list.files.map(cloudInfo).filter(function(i){return i.kind===kind;}).sort(cloudByName);
+    q.oninput=function(){if(!busy){state.limit={};box.scrollTop=0;render();}};
     render();
   }catch(error){say(error.message||'Не удалось получить список файлов.',true);}
 }
@@ -9002,7 +9145,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.37',APP_DATE='28.11.2026';
+var APP_VERSION='v142.38',APP_DATE='28.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',drawings:'Документы',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
