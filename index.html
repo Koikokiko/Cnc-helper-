@@ -6546,7 +6546,7 @@ function gcPickAtH(cx,cy){
   }
   h[GC_HKEY[st]]=found;
   gc.pick=null;gc.pickMsg='';gcMarkKick();gcWizNext(st);
-  gcModelTx();gcModelUi();gcModelSaveParams();gcDraw();
+  gcModelTx();gcModelUi();gcModelSaveParams();gcDraw();gcZeroCompactIfDone();
   try{gcZeroHBuild();}catch(e){}
 }
 function gcMarksH(ctx,SP,ring){
@@ -6738,7 +6738,7 @@ function gcPickAt(cx,cy){
         if(v3dot(fc.n,al0.ax.n)<0)fc.n=[-fc.n[0],-fc.n[1],-fc.n[2]];
       }
       al0.end=fc;gc.pick=null;gc.pickMsg='';gcMarkKick();gcWizNext('end');
-      gcModelTx();gcModelUi();gcModelSaveParams();gcDraw();return;
+      gcModelTx();gcModelUi();gcModelSaveParams();gcDraw();gcZeroCompactIfDone();return;
     }
   }
   for(i=0;i<t.length;i+=6){
@@ -6770,7 +6770,7 @@ function gcPickAt(cx,cy){
     else if(st==='l2'){al.l2=circ;gc.pick=null;gcWizNext('l2');}
   }
   gcMarkKick();
-  gcModelTx();gcModelUi();gcModelSaveParams();gcDraw();
+  gcModelTx();gcModelUi();gcModelSaveParams();gcDraw();gcZeroCompactIfDone();
 }
 function gcAlFlip(){var m=gc.model;if(!m)return;m.al=m.al||{};m.al.flip=!m.al.flip;gcModelTx();gcModelUi();gcModelSaveParams();gcDraw();}
 function gcAlTgt(){var m=gc.model;if(!m)return;m.al=m.al||{};var o=['+Y','+Z','-Y','-Z'],i=o.indexOf(m.al.tgt||'+Y');m.al.tgt=o[(i+1)%4];gcModelTx();gcModelUi();gcModelSaveParams();gcDraw();}
@@ -7943,14 +7943,15 @@ function gcIssueOpenEditor(it){
 function gcEdIssueGo(index){
   var nav=gc._edIssueNav,ta=document.getElementById('gcEdTa');if(!nav||!ta||!nav.items.length)return;
   nav.index=(index+nav.items.length)%nav.items.length;
-  var it=nav.items[nav.index],orig=gc.lineOrig&&gc.lineOrig[it.line],tab=orig?orig.f:(gc.act||0),line=orig?orig.n:it.line;
+  var it=nav.items[nav.index],issueKey=gcIssueKey(it),orig=gc.lineOrig&&gc.lineOrig[it.line],tab=orig?orig.f:(gc.act||0),line=orig?orig.n:it.line;
+  nav.resolvedKeys=nav.resolvedKeys||{};
   if(tab!==(gc.edTab||0))gcEdTabShow(tab,true);
   ta=document.getElementById('gcEdTa');
-  var lines=ta.value.split(/\r?\n/),originalLine=String(lines[line]===undefined?'':lines[line]);
-  nav.current={tab:tab,line:line,originalLine:originalLine,resolved:false};
-  gcEdMarkLine(line,true);
+  var lines=ta.value.split(/\r?\n/),originalLine=String(lines[line]===undefined?'':lines[line]),resolved=!!nav.resolvedKeys[issueKey];
+  nav.current={tab:tab,line:line,originalLine:originalLine,key:issueKey,resolved:resolved};
+  if(resolved){var oldMark=document.getElementById('gcEdMark');if(oldMark)oldMark.style.display='none';gc._edMarkLn=null;}else gcEdMarkLine(line,true);
   ta.scrollTop=Math.max(0,line*21-80);
-  var found=document.getElementById('gcEdFound');if(found)found.textContent='Замечание '+(nav.index+1)+' / '+nav.items.length+' · строка '+(line+1)+': '+it.msg;
+  var found=document.getElementById('gcEdFound');if(found)found.textContent=(resolved?'Строка изменена · ':'')+'Замечание '+(nav.index+1)+' / '+nav.items.length+' · строка '+(line+1)+': '+it.msg;
   var prev=document.getElementById('gcEdPrev'),next=document.getElementById('gcEdNext');
   if(prev)prev.title='Предыдущее замечание';if(next)next.title='Следующее замечание';
   gcEdMarkSync();
@@ -7960,7 +7961,7 @@ function gcEdIssueEdited(){
   var nav=gc._edIssueNav,cur=nav&&nav.current,ta=document.getElementById('gcEdTa');
   if(!cur||cur.resolved||cur.tab!==(gc.edTab||0)||!ta)return;
   var lines=ta.value.split(/\r?\n/),now=String(lines[cur.line]===undefined?'':lines[cur.line]);
-  if(now!==cur.originalLine){cur.resolved=true;var mark=document.getElementById('gcEdMark');if(mark)mark.style.display='none';gc._edMarkLn=null;var found=document.getElementById('gcEdFound');if(found)found.textContent='Строка '+(cur.line+1)+' изменена · замечание '+(nav.index+1)+' / '+nav.items.length;}
+  if(now!==cur.originalLine){cur.resolved=true;nav.resolvedKeys=nav.resolvedKeys||{};nav.resolvedKeys[cur.key]=true;var mark=document.getElementById('gcEdMark');if(mark)mark.style.display='none';gc._edMarkLn=null;var found=document.getElementById('gcEdFound');if(found)found.textContent='Строка '+(cur.line+1)+' изменена · замечание '+(nav.index+1)+' / '+nav.items.length;}
 }
 function gcJump(idx){
   var P=gc.pts;if(!P.length)return;
@@ -9593,6 +9594,11 @@ function gcWizNext(done){
   var sq=gcWizSeq(),nx=sq[sq.indexOf(done)+1];
   if(!nx){gc.wiz=false;gc.pick=null;gcToast('Привязка готова',3500);if(gc.fs)gcExitFs();return;}
   gc.pick=nx;
+}
+function gcZeroCompactIfDone(){
+  if(!gc.fs||gc.wiz||gc.pick||!gc.model)return;
+  var al=gc.model.al||{},done=gcAxis.ax==='Y'?!!(al.h&&al.h.y&&al.h.d&&al.h.r):!!(al.ax&&al.end&&al.l1&&al.l2);
+  if(done)gcExitFs();
 }
 function gcWizSkip(){if(gc.wiz&&gc.pick){gcWizNext(gc.pick);gcAlUi();gcDraw();}}
 function gcWizBack(){
