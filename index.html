@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+ v142.47 | GPT-6 | 28.11.2026 | Кнопки «Программы», «Модели» и «Всё» работают как раскрывающиеся секции: первый тап показывает список, повторный тап по активной кнопке скрывает его; выбор другой секции переключает список. При открытии «Документов» список изначально свёрнут. Загрузка и операции с файлами не менялись.
  v142.46 | GPT-6 | 28.11.2026 | Убран резервный пункт «Открыть отдельный интерфейс Cloud» из «Документов». Код подключения сделан спокойнее по визуальному акценту, а поясняющее сообщение — компактным и нейтральным. Логика облака не менялась.
  v142.45 | GPT-6 | 28.11.2026 | В меню подключения, если устройство уже подключено, скрыты поля ввода кода и APP_KEY. Оставлены создание кода для нового устройства и локальное отключение. Заголовок меняется на «Облако подключено».
  v142.44 | GPT-6 | 28.11.2026 | Настройки облака вынесены в отдельное адаптивное модальное меню с тремя визуально разделёнными способами подключения; добавлены заголовок, закрытие по кнопке/фону и отдельный статус. Логика авторизации и файловые операции не менялись.
@@ -1843,9 +1844,9 @@ body.gc-fs-on .bug-fab{display:none}
       <input id="cloudSearch" type="search" placeholder="Поиск: номер или название" aria-label="Поиск по облаку" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="cloudSearchInput()">
     </div>
     <div class="cloud-tabs" id="cloudTabs" role="group" aria-label="Раздел облака">
-      <button type="button" data-tab="program" class="on" onclick="cloudTab(this)">Программы</button>
-      <button type="button" data-tab="model" onclick="cloudTab(this)">Модели</button>
-      <button type="button" data-tab="all" onclick="cloudTab(this)">Всё</button>
+      <button type="button" data-tab="program" aria-expanded="false" aria-controls="cloudFileList" onclick="cloudTab(this)">Программы</button>
+      <button type="button" data-tab="model" aria-expanded="false" aria-controls="cloudFileList" onclick="cloudTab(this)">Модели</button>
+      <button type="button" data-tab="all" aria-expanded="false" aria-controls="cloudFileList" onclick="cloudTab(this)">Всё</button>
     </div>
     <div class="cloud-extra">
       <button type="button" id="cloudLastBtn" onclick="cloudShowLastReport()" hidden>Последний отчёт</button>
@@ -3292,7 +3293,7 @@ async function addDrawings() {
 // v142.43: адрес API встроен в приложение; новое устройство подключается одноразовым кодом.
 var CNC_CLOUD_CFG_KEY='cncCloudApi';
 var CNC_CLOUD_API_URL='https://script.google.com/macros/s/AKfycbyzCI2iuva2kadzteJDoOThwgjVedEgPo7mUijjHlN87kp7RO_p1Dh_EE6bajDzp5Azpg/exec';
-var cncCloudFiles=[],cncCloudSeq=0,cncCloudTab='program',cncCloudView={open:{},limit:{}};
+var cncCloudFiles=[],cncCloudSeq=0,cncCloudTab=null,cncCloudView={open:{},limit:{}};
 function cloudStatus(message,isError){
   var el=document.getElementById('cloudStatus');
   if(!el)return;
@@ -3585,7 +3586,9 @@ function cloudNote(box,text){var p=document.createElement('p');p.className='subt
 
 function cloudSearchInput(){cncCloudView.limit={};cloudRenderList();}
 function cloudTab(btn){
-  cncCloudTab=btn.getAttribute('data-tab');cncCloudView.limit={};cloudRenderList();
+  var selected=btn.getAttribute('data-tab');
+  cncCloudTab=(cncCloudTab===selected)?null:selected;
+  cncCloudView.limit={};cloudRenderList();
 }
 function cloudDocRow(box,info){
   var file=info.file;
@@ -3622,8 +3625,11 @@ function cloudRenderList(){
     var k=b.getAttribute('data-tab');
     b.textContent=titles[k]+(infos.length?' '+count[k]:'');
     b.classList.toggle('on',k===cncCloudTab);
+    b.setAttribute('aria-expanded',k===cncCloudTab?'true':'false');
   });
   box.innerHTML='';
+  box.hidden=!cncCloudTab;
+  if(!cncCloudTab)return;
   var shown=cncCloudTab==='all'?infos:infos.filter(function(i){return i.kind===cncCloudTab;});
   var query=(document.getElementById('cloudSearch').value||'').trim();
   if(query){
@@ -9646,7 +9652,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.46',APP_DATE='28.11.2026';
+var APP_VERSION='v142.47',APP_DATE='28.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',drawings:'Документы',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
