@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+ v142.42 | Claude Sonnet 5.5 | 28.11.2026 | Облако, этап 3. «Документы» → «Навести порядок»: сначала список (с галочками), изменения только по «Выполнить»: одинаковые копии программ → «Архив копий»; имена без .nc, « 2», .copy → .nc; программы из «Других файлов» → «Программы ЧПУ»; разные версии одного номера остаются все, дополнительные «(2)», «(3)». Отчёт, прошлый отчёт в localStorage cncCloudTidy. У файла кнопка «⋯»: «Переименовать», «В архив копий». Ничего не удаляется. Требует обновлённый CNC Helper API (planTidy, applyTidy, renameFile, archiveFile). Дальше по плану: карточки деталей; фото.
  v142.41 | Claude Sonnet 5.5 | 28.11.2026 | Облако, этап 2. Загрузка из «Документов»: ход «N из M», окно отчёта (добавлены по папкам, заменены, пропущены, ошибки, «Повторить», «Остановить»), «Последний отчёт» (localStorage cncCloudReport). Защита от копий (API ifExists check/replace/both): такой же файл пропускается; другое содержимое под тем же именем — «Заменить / Оставить обе / Пропустить»; программы без расширения, « 2», .copy сохраняются как .nc. Замена не удаляет: старая версия в папке «Архив копий», в приложении список и «Вернуть». «В облако» из редактора — те же правила. Требует обновлённый CNC Helper API.
  v142.38 | Claude Sonnet 5.5 | 28.11.2026 | Облако, этап 1 из 5. «Документы»: вкладки «Программы / Модели / Всё» вместо выпадающего списка; программы группами по номеру O (до 1000 — по сотням, дальше по тысячам, «Без номера»), по 30 строк + «Ещё», «Недавние» (10, localStorage cncCloudRecent), варианты одного номера свёрнуты. Поиск по имени и номеру. То же в окне «Из облака». Программами считаются и файлы без расширения, с « 2» и «.copy» из «Других файлов». Файлы на Диске не меняются. Дальше по плану: отчёт о загрузке и защита от копий; переименование и «Архив копий»; карточки деталей; фото.
  v142.40 | GPT-6 | 28.11.2026 | Кнопка «Разобрать файлы» в «Документах» всегда видима; счётчик входящей папки обновляется при первой загрузке облачного каталога и при каждом обновлении.
@@ -1670,6 +1671,13 @@ body.gc-fs-on .bug-fab{display:none}
 .cloud-sheet .gc-zero-close{width:100%;min-height:44px;margin-top:8px}
 .cloud-setup[hidden],.cloud-setup .btn[hidden]{display:none}
 .cloud-file-actions button{font:inherit;font-size:.8rem;color:var(--accent);background:none;border:0;padding:4px 0;white-space:nowrap}
+.cloud-file-actions button.cloud-more{min-width:28px;font-size:1.1rem;line-height:1}
+.cloud-check{display:flex;align-items:flex-start;gap:10px;min-height:40px;padding:8px 0;color:var(--text);cursor:pointer}
+.cloud-check input{flex:0 0 auto;width:20px;height:20px;margin:0;accent-color:var(--accent)}
+.cloud-check span{min-width:0;overflow-wrap:anywhere}
+.cloud-check-all{font-weight:700;border-bottom:1px solid var(--line)}
+.gc-zero-card .cloud-choice button:disabled{opacity:.45}
+.cloud-tidy-go{position:sticky;bottom:-16px;z-index:1;padding-bottom:8px;background:#151619}
 @media(max-width:390px){.cloud-file-row{align-items:flex-start}.cloud-file-actions{gap:8px}}
 
 </style>
@@ -1792,6 +1800,7 @@ body.gc-fs-on .bug-fab{display:none}
     </div>
     <div class="cloud-extra">
       <button type="button" id="cloudLastBtn" onclick="cloudShowLastReport()" hidden>Последний отчёт</button>
+      <button type="button" onclick="cloudTidyOpen()">Навести порядок</button>
       <button type="button" onclick="cloudArchiveOpen()">Архив копий</button>
     </div>
     <input id="cloudUploadInput" type="file" multiple hidden onchange="cloudUploadSelected()">
@@ -3300,6 +3309,9 @@ async function cloudApiRun(functionName,parameters,config){
   else if(functionName==='getFileContent')body.fileId=p[0];
   else if(functionName==='restoreFile'){body.fileId=p[0];body.ifExists=p[1];}
   else if(functionName==='uploadFile'){body.fileName=p[0];body.mimeType=p[1];body.base64=p[2];body.ifExists=p[3];}
+  else if(functionName==='applyTidy')body.items=p[0];
+  else if(functionName==='renameFile'){body.fileId=p[0];body.newName=p[1];}
+  else if(functionName==='archiveFile')body.fileId=p[0];
   var response,payload;
   try{
     // text/plain: без предварительного запроса браузера, который Apps Script не принимает
@@ -3493,6 +3505,10 @@ function cloudDocRow(box,info){
   var download=document.createElement('button');download.type='button';download.textContent='Скачать';
   download.onclick=function(){cloudDownload(file,download);};
   actions.appendChild(download);
+  var more=document.createElement('button');more.type='button';more.className='cloud-more';more.textContent='⋯';
+  more.setAttribute('aria-label','Переименовать или убрать в архив: '+file.name);
+  more.onclick=function(){cloudFileMenu(file);};
+  actions.appendChild(more);
   row.appendChild(meta);row.appendChild(actions);box.appendChild(row);
 }
 function cloudRenderList(){
@@ -3803,6 +3819,175 @@ function cloudArchiveOpen(){
     }catch(error){busy=false;if(sh.isConnected){render();say(error.message||'Не удалось вернуть файл.',true);}}
   }
   load();
+}
+
+// ===== v142.42: порядок в программах, переименование и «В архив» =====
+var CNC_CLOUD_TIDY_KEY='cncCloudTidy',CLOUD_TIDY_BATCH=20;
+var cloudTidying=false;
+function cloudErrorText(error,fallback){
+  var t=(error&&error.message)||fallback;
+  return t==='Неизвестная команда.'?'CNC Helper API ещё старой версии: его нужно обновить.':t;
+}
+// меню одного файла
+function cloudFileMenu(file){
+  if(!cloudReady()||cloudTidying||cloudUploading)return;
+  var sh=cloudSheet('Файл','<div class="cloud-modal-body"></div>'),box=sh.querySelector('.cloud-modal-body'),busy=false;
+  function say(t,err){var st=box.querySelector('.cloud-say');if(st){st.textContent=t;st.classList.toggle('cloud-status-error',!!err);}}
+  async function run(action,params,wait,okText){
+    if(busy)return;
+    busy=true;say(wait);
+    try{
+      var r=await cloudApiRun(action,params);
+      if(!r||!r.success)throw new Error('Облако не подтвердило изменение.');
+      if(sh.isConnected)cloudSheetClose();
+      try{gcToast(okText(r),7000);}catch(e){}
+      cloudRefresh();
+    }catch(error){busy=false;say(cloudErrorText(error,'Не получилось.'),true);}
+  }
+  function start(){
+    box.innerHTML='';
+    box.appendChild(cloudEl('div','cloud-line',file.name));
+    cloudButtons(box,[{text:'Переименовать',run:rename},{text:'В архив копий',run:archive}]);
+  }
+  function rename(){
+    box.innerHTML='';
+    box.appendChild(cloudEl('div','cloud-line','Новое имя для '+file.name));
+    var input=cloudEl('input','cloud-pick-search');input.type='text';input.value=file.name;input.maxLength=120;
+    input.setAttribute('aria-label','Новое имя');input.autocomplete='off';input.spellcheck=false;input.setAttribute('autocapitalize','off');
+    box.appendChild(input);box.appendChild(cloudEl('div','cloud-line cloud-say'));
+    function save(){
+      var name=input.value.trim();
+      if(!name){say('Введи имя.',true);return;}
+      run('renameFile',[file.id,name],'Переименовываю…',function(r){return r.status==='same'?'Имя не изменилось':'Переименовано: '+r.name;});
+    }
+    input.onkeydown=function(e){if(e.key==='Enter')save();};
+    cloudButtons(box,[{text:'Сохранить',primary:true,run:save},{text:'Назад',run:function(){if(!busy)start();}}]);
+    input.focus();
+    var dot=file.name.lastIndexOf('.');try{input.setSelectionRange(0,dot>0?dot:file.name.length);}catch(e){}
+  }
+  function archive(){
+    box.innerHTML='';
+    box.appendChild(cloudEl('div','cloud-line','Убрать '+file.name+' в «Архив копий»? Файл не удаляется, его можно вернуть.'));
+    box.appendChild(cloudEl('div','cloud-line cloud-say'));
+    cloudButtons(box,[
+      {text:'В архив',primary:true,run:function(){run('archiveFile',[file.id],'Переношу…',function(r){return 'В архиве: '+r.name;});}},
+      {text:'Назад',run:function(){if(!busy)start();}}
+    ]);
+  }
+  start();
+}
+function cloudTidyLoad(){try{var r=JSON.parse(localStorage.getItem(CNC_CLOUD_TIDY_KEY)||'null');return r&&Array.isArray(r.items)?r:null;}catch(e){return null;}}
+function cloudTidySave(rep){try{localStorage.setItem(CNC_CLOUD_TIDY_KEY,JSON.stringify(rep));}catch(e){}}
+function cloudTidyText(op){
+  if(op.type==='archive')return op.name+' → в архив (такая же, как '+op.keepName+')';
+  var other=op.category==='Другие файлы'?' (из «Других файлов»)':'';
+  return op.name===op.newName?op.name+' → в программы':op.name+' → '+op.newName+other;
+}
+// группа отчёта: заголовок, первые строки и «Показать все»
+function cloudListGroup(box,title,lines,openAll){
+  var el=cloudEl('div','cloud-rep-group'),head=cloudEl('b');
+  head.appendChild(cloudEl('span','',title));head.appendChild(cloudEl('span','',lines.length));el.appendChild(head);
+  var n=openAll?lines.length:3;
+  lines.slice(0,n).forEach(function(t){el.appendChild(cloudEl('div','',t));});
+  if(lines.length>n){
+    var more=cloudEl('details');more.appendChild(cloudEl('summary','','Показать все ('+lines.length+')'));
+    lines.slice(n).forEach(function(t){more.appendChild(cloudEl('div','',t));});el.appendChild(more);
+  }
+  box.appendChild(el);
+}
+function cloudTidyReportBody(box,rep){
+  function pick(status){return rep.items.filter(function(x){return x.status===status;}).map(function(x){return x.reason?x.text+' — '+x.reason:x.text;});}
+  var fixed=pick('fixed'),archived=pick('archived'),skipped=pick('skipped');
+  if(skipped.length)cloudListGroup(box,'✕ Не выполнено',skipped,true);
+  if(fixed.length)cloudListGroup(box,'✓ Переименованы и перенесены',fixed);
+  if(archived.length)cloudListGroup(box,'⇄ Убраны в архив',archived);
+}
+// «Навести порядок»: сначала список, изменения — только по кнопке
+async function cloudTidyOpen(){
+  if(!cloudReady()||cloudTidying||cloudUploading)return;
+  var sh=cloudSheet('Навести порядок','<div class="cloud-modal-body"></div>'),box=sh.querySelector('.cloud-modal-body');
+  box.appendChild(cloudEl('div','cloud-line','Проверяю программы… Это может занять до пары минут. В облаке пока ничего не меняется.'));
+  var plan;
+  try{
+    plan=await cloudApiRun('planTidy',[]);
+    if(!plan||!Array.isArray(plan.archive)||!Array.isArray(plan.fix))throw new Error('Облако не вернуло список.');
+  }catch(error){
+    if(sh.isConnected){box.innerHTML='';box.appendChild(cloudEl('div','cloud-line cloud-status-error',cloudErrorText(error,'Не удалось проверить программы.')));}
+    return;
+  }
+  if(!sh.isConnected)return;
+  box.innerHTML='';
+  var chosen=[],total=plan.fix.length+plan.archive.length,runBtn=null;
+  function count(){
+    var n=chosen.filter(function(c){return c.input.checked;}).length;
+    if(runBtn){runBtn.textContent='Выполнить ('+n+')';runBtn.disabled=!n;}
+  }
+  function group(title,hint,ops){
+    if(!ops.length)return;
+    var el=cloudEl('div','cloud-rep-group'),head=cloudEl('b');
+    head.appendChild(cloudEl('span','',title));head.appendChild(cloudEl('span','',ops.length));el.appendChild(head);
+    el.appendChild(cloudEl('div','',hint));
+    var more=cloudEl('details'),mine=[];
+    more.appendChild(cloudEl('summary','','Посмотреть и выбрать'));
+    function check(text,cls){
+      var l=cloudEl('label','cloud-check'+(cls||'')),i=document.createElement('input');i.type='checkbox';i.checked=true;
+      l.appendChild(i);l.appendChild(cloudEl('span','',text));more.appendChild(l);return i;
+    }
+    var all=check('Все',' cloud-check-all');
+    ops.forEach(function(op){var i=check(cloudTidyText(op));var c={op:op,input:i};mine.push(c);chosen.push(c);
+      i.onchange=function(){var on=mine.filter(function(c){return c.input.checked;}).length;all.checked=on===mine.length;all.indeterminate=on>0&&on<mine.length;count();};});
+    all.onchange=function(){mine.forEach(function(c){c.input.checked=all.checked;});count();};
+    el.appendChild(more);box.appendChild(el);
+  }
+  if(!total)box.appendChild(cloudEl('div','cloud-line','Порядок уже наведён: менять нечего.'));
+  // архив выполняется первым: он освобождает имена
+  group('Одинаковые копии → в архив','Содержимое совпадает до байта. Одна остаётся, лишние уходят в «Архив копий».',plan.archive);
+  group('Переименовать и перенести','Имена получают .nc, программы из «Других файлов» переезжают в программы.',plan.fix);
+  if(plan.versions)box.appendChild(cloudEl('div','cloud-line','Номеров с разными версиями: '+plan.versions+'. Все версии остаются, дополнительные — с «(2)», «(3)» в имени.'));
+  var last=cloudTidyLoad();
+  if(last){
+    var d=new Date(last.time),old=cloudEl('details','cloud-rep-group');
+    old.appendChild(cloudEl('summary','','Прошлый раз'+(isNaN(d)?'':' · '+d.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))));
+    cloudTidyReportBody(old,last);box.appendChild(old);
+  }
+  if(total){
+    cloudButtons(box,[{text:'',primary:true,run:function(){
+      var ops=chosen.filter(function(c){return c.input.checked;}).map(function(c){return c.op;});
+      if(ops.length)cloudTidyRun(ops);
+    }}]);
+    runBtn=box.querySelector('.cloud-choice .primary');runBtn.parentNode.classList.add('cloud-tidy-go');count();
+  }
+}
+async function cloudTidyRun(ops){
+  if(cloudTidying)return;
+  cloudTidying=true;
+  var rep={time:Date.now(),items:[]},stop=false,failed='',done=0;
+  var m=cloudModal('Навожу порядок');
+  function progress(){
+    m.body.innerHTML='';
+    m.body.appendChild(cloudEl('div','cloud-line','Выполнено '+done+' из '+ops.length+'. Не закрывай приложение.'));
+    var bar=cloudEl('div','cloud-bar'),fill=cloudEl('i');fill.style.width=Math.round(done/ops.length*100)+'%';bar.appendChild(fill);m.body.appendChild(bar);
+    cloudButtons(m.body,[{text:stop?'Останавливаю…':'Остановить',run:function(){stop=true;this.textContent='Останавливаю…';}}]);
+  }
+  while(done<ops.length&&!stop){
+    progress();
+    var part=ops.slice(done,done+CLOUD_TIDY_BATCH);
+    try{
+      var r=await cloudApiRun('applyTidy',[part.map(function(o){return {type:o.type,id:o.id,name:o.name,newName:o.newName,keepId:o.keepId};})]);
+      if(!r||!Array.isArray(r.results)||r.results.length!==part.length)throw new Error('Облако не вернуло отчёт.');
+      r.results.forEach(function(x,i){rep.items.push({status:x.status,reason:x.reason||'',text:cloudTidyText(part[i])});});
+    }catch(error){failed=cloudErrorText(error,'Связь прервалась.');break;}
+    done+=part.length;
+    cloudTidySave(rep);
+  }
+  cloudTidying=false;
+  if(rep.items.length)cloudTidySave(rep);
+  var out=cloudModal(done<ops.length?'Выполнено не всё':'Порядок наведён'),box=out.body;
+  if(failed)box.appendChild(cloudEl('div','cloud-line cloud-status-error',failed+' Часть последней порции могла выполниться: нажми «Навести порядок» ещё раз, список составится заново.'));
+  else if(done<ops.length)box.appendChild(cloudEl('div','cloud-line','Остановлено. Осталось: '+(ops.length-done)+'.'));
+  cloudTidyReportBody(box,rep);
+  cloudButtons(box,[{text:'Готово',primary:true,run:function(){cloudSheetClose();}}]);
+  cloudRefresh();
 }
 
 // ===== v142.37: выбор файла из облака и отправка программы =====
@@ -9361,7 +9546,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.41',APP_DATE='28.11.2026';
+var APP_VERSION='v142.42',APP_DATE='28.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',drawings:'Документы',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
