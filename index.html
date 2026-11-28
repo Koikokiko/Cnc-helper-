@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+ v142.46 | GPT-6 | 28.11.2026 | Убран резервный пункт «Открыть отдельный интерфейс Cloud» из «Документов». Код подключения сделан спокойнее по визуальному акценту, а поясняющее сообщение — компактным и нейтральным. Логика облака не менялась.
  v142.45 | GPT-6 | 28.11.2026 | В меню подключения, если устройство уже подключено, скрыты поля ввода кода и APP_KEY. Оставлены создание кода для нового устройства и локальное отключение. Заголовок меняется на «Облако подключено».
  v142.44 | GPT-6 | 28.11.2026 | Настройки облака вынесены в отдельное адаптивное модальное меню с тремя визуально разделёнными способами подключения; добавлены заголовок, закрытие по кнопке/фону и отдельный статус. Логика авторизации и файловые операции не менялись.
  v142.43 | GPT-6 | 28.11.2026 | Подключение нового устройства по одноразовому 8-значному коду (5 минут); отдельный токен устройства, на сервере только хеш; старый APP_KEY сохранён. Адрес API встроен в приложение. Не проверено на реальном Apps Script/iPhone.
@@ -1687,11 +1688,11 @@ body.gc-fs-on .bug-fab{display:none}
 .cloud-setup-description{margin:0;color:var(--muted);font-size:.82rem;line-height:1.45}
 .cloud-setup-section .btn{width:100%;min-height:44px}
 .cloud-setup-section input:not([hidden]){width:100%;min-height:46px}
-.cloud-pair-code{margin:0;padding:13px;border:1px solid rgba(75,144,208,.35);border-radius:12px;background:rgba(75,144,208,.09);color:var(--text);font-size:1.35rem;font-weight:800;letter-spacing:.2em;text-align:center}
+.cloud-pair-code{margin:0;padding:11px;border:1px solid var(--border);border-radius:10px;background:rgba(255,255,255,.025);color:var(--text);font-size:1.15rem;font-weight:600;letter-spacing:.14em;text-align:center}
 .cloud-setup-device{padding-top:14px}
 .cloud-setup-device .btn{width:100%;min-height:42px}
 .cloud-setup-status:empty{display:none}
-.cloud-setup-status{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:#202125;line-height:1.4}
+.cloud-setup-status{margin:8px 0 0;padding:0;border:0;border-radius:0;background:transparent;color:var(--muted);font-size:.78rem;line-height:1.4}
 .cloud-setup-overlay .btn[hidden]{display:none}
 @media(min-width:600px){.cloud-setup-overlay{align-items:center}.cloud-setup-card{max-height: min(86vh,820px)}}
 @media(max-width:390px){.cloud-setup-overlay{padding:8px}.cloud-setup-card{max-height:92dvh;border-radius:18px}.cloud-setup-head{padding:16px 16px 13px}.cloud-setup-body{padding:14px 16px max(16px,env(safe-area-inset-bottom))}}
@@ -1797,10 +1798,6 @@ body.gc-fs-on .bug-fab{display:none}
 <div class="screen" id="drawings">
   <button class="back" onclick="go('home')">← Назад</button>
   <header><h1>Документы</h1><p>Чертежи, программы и модели</p></header>
-  <a class="menu-btn" href="https://script.google.com/macros/s/AKfycbxMHZSIByOQucIoI7ioVtidHHwbExdi34Ih4oIZEdcwZp9h7CxQPcaG4ToSLfG0pwIx/exec" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
-    <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4 4 0 0 1-.4-8A5.5 5.5 0 0 1 17 8.5a4.5 4.5 0 0 1 .5 9.5H7Z"/><path d="M12 12v7m-3-3 3 3 3-3"/></svg></div>
-    <div><div>Открыть отдельный интерфейс Cloud</div><div style="font-size:.78rem;color:var(--muted);margin-top:2px">Резервный доступ к Google Drive</div></div>
-  </a>
   <div class="card cloud-panel" id="cloudPanel">
     <div class="section-title">Файлы CNC Helper Cloud</div>
     <div class="cloud-actions">
@@ -9649,7 +9646,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.45',APP_DATE='28.11.2026';
+var APP_VERSION='v142.46',APP_DATE='28.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',drawings:'Документы',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
