@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+ v142.48 | GPT-6 | 28.11.2026 | В «Документах» убран отдельный блок локальной загрузки файлов. Пункты «Чертежи», «Программы» и «Модели» вынесены в отдельные экраны с возвратом в «Документы»; списки обновляются при открытии. Облачные функции и хранение не менялись.
  v142.47 | GPT-6 | 28.11.2026 | Кнопки «Программы», «Модели» и «Всё» работают как раскрывающиеся секции: первый тап показывает список, повторный тап по активной кнопке скрывает его; выбор другой секции переключает список. При открытии «Документов» список изначально свёрнут. Загрузка и операции с файлами не менялись.
  v142.46 | GPT-6 | 28.11.2026 | Убран резервный пункт «Открыть отдельный интерфейс Cloud» из «Документов». Код подключения сделан спокойнее по визуальному акценту, а поясняющее сообщение — компактным и нейтральным. Логика облака не менялась.
  v142.45 | GPT-6 | 28.11.2026 | В меню подключения, если устройство уже подключено, скрыты поля ввода кода и APP_KEY. Оставлены создание кода для нового устройства и локальное отключение. Заголовок меняется на «Облако подключено».
@@ -1857,21 +1858,38 @@ body.gc-fs-on .bug-fab{display:none}
     <p class="subtle-note" id="cloudStatus">Подключи устройство по одноразовому коду или используй прежний APP_KEY.</p>
     <div id="cloudFileList"><p class="subtle-note">Облачный каталог пока не загружен.</p></div>
   </div>
-  <input id="drawingFiles" type="file" accept=".pdf,image/png,image/jpeg,application/pdf,.nc,.cnc,.txt,.mpf,.h,.min,.stl,.obj,.step,.stp,.dxf,*/*" multiple hidden onchange="addDrawings()">
-  <button class="menu-btn" type="button" onclick="document.getElementById('drawingFiles').click()">
-    <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M32 46V18M20 30l12-12 12 12" stroke="#5eead4" /><path d="M12 42v12h40V42" stroke="#cdd8e6" /></svg></div>
-    <div><div>Загрузить файлы</div><div style="font-size:.78rem;color:var(--muted);margin-top:2px">PDF, JPG, PNG · NC, TXT · STL, OBJ, STEP, DXF</div></div>
+  <button class="menu-btn" type="button" onclick="go('drawingDocs')">
+    <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.75h8l4 4v12.5H6z"/><path d="M14 3.75v4h4M8.5 12h7M8.5 15.5h7"/></svg></div>
+    <div><div>Чертежи</div><div style="font-size:.78rem;color:var(--muted);margin-top:2px">PDF и изображения</div></div>
   </button>
-  <div class="card"><div class="section-title">Чертежи</div><div id="drawingList"><p class="subtle-note">Пока нет загруженных чертежей.</p></div></div>
-  <div class="prog-folder">
-    <div class="prog-folder-title">ПРОГРАММЫ</div>
-    <div class="prog-list" id="progList"><div class="prog-empty">Нет сохранённых программ</div></div>
-  </div>
-  <div class="prog-folder">
-    <div class="prog-folder-title">МОДЕЛИ</div>
-    <div class="prog-list" id="modelList"><div class="prog-empty">Нет сохранённых моделей</div></div>
-  </div>
+  <button class="menu-btn" type="button" onclick="go('programDocs')">
+    <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="m8 8 2 2-2 2M12 12h4M8 16h8"/></svg></div>
+    <div><div>Программы</div><div style="font-size:.78rem;color:var(--muted);margin-top:2px">Сохранённые программы ЧПУ</div></div>
+  </button>
+  <button class="menu-btn" type="button" onclick="go('modelDocs')">
+    <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9M8 5.2l8 4.6"/></svg></div>
+    <div><div>Модели</div><div style="font-size:.78rem;color:var(--muted);margin-top:2px">Сохранённые 3D-модели</div></div>
+  </button>
+</div>
+
+<!-- DOCUMENT SUBSCREENS -->
+<div class="screen" id="drawingDocs">
+  <button class="back" onclick="go('drawings')">← Назад</button>
+  <header><h1>Чертежи</h1><p>Сохранённые чертежи и изображения</p></header>
+  <div class="card"><div id="drawingList"><p class="subtle-note">Пока нет загруженных чертежей.</p></div></div>
   <div class="card" id="drawingViewerCard" hidden><div class="section-title" id="drawingViewerTitle">Просмотр</div><div id="drawingViewer"></div><button class="btn btn-secondary" onclick="closeDrawing()">Закрыть просмотр</button></div>
+</div>
+
+<div class="screen" id="programDocs">
+  <button class="back" onclick="go('drawings')">← Назад</button>
+  <header><h1>Программы</h1><p>Сохранённые программы ЧПУ</p></header>
+  <div class="prog-folder"><div class="prog-list" id="progList"><div class="prog-empty">Нет сохранённых программ</div></div></div>
+</div>
+
+<div class="screen" id="modelDocs">
+  <button class="back" onclick="go('drawings')">← Назад</button>
+  <header><h1>Модели</h1><p>Сохранённые 3D-модели</p></header>
+  <div class="prog-folder"><div class="prog-list" id="modelList"><div class="prog-empty">Нет сохранённых моделей</div></div></div>
 </div>
 
 <!-- REFERENCE -->
@@ -4351,6 +4369,9 @@ function go(id, fromPop) {
   if(id==='progPoints'&&typeof renderPoints==='function')renderPoints();
   if(id==='schedule')shInit();
   if(id==='drawings')cloudOnShow();
+  if(id==='drawingDocs')renderDrawings();
+  if(id==='programDocs')progRender();
+  if(id==='modelDocs')modelLibRender();
   if(!fromPop){
     try{
       if(history.state&&history.state.s===id)history.replaceState({s:id},'');
@@ -9652,9 +9673,9 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.47',APP_DATE='28.11.2026';
+var APP_VERSION='v142.48',APP_DATE='28.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
-var BUG_SCREENS={home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',drawings:'Документы',reference:'Справочник'};
+var BUG_SCREENS={home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
 function bugSave(a){try{localStorage.setItem(BUG_KEY,JSON.stringify(a));return true;}catch(e){try{gcToast('Не удалось сохранить запись',4000);}catch(_){}return false;}}
 function bugNextId(){var n=0;try{n=+localStorage.getItem(BUG_N)||0;}catch(e){}n++;try{localStorage.setItem(BUG_N,String(n));}catch(e){}return 'B'+n;}
