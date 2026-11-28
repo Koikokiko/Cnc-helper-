@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v142.57 | GPT-6 | 29.11.2026 | В меню выбора программы и модели пункт «Из приложения» переименован в «Из Local storage». Убран пункт «Комплект файлов · подпрограммы» и связанная подсказка; логика обработки комплектов файлов не удалялась.
  v142.56 | GPT-6 | 29.11.2026 | Уведомления о загрузке перенесены наверх без изменения стиля. После завершения обнуления 3D-модели просмотр возвращается в компактный режим. Сохранена выбранная модель при загрузке новой программы. Замечания открываются в редакторе с жёлтой подсветкой строки и навигацией стрелками; подсветка снимается после изменения строки. Добавлен выбор локальных программ и моделей; локальные списки и общий список Cloud для выбора программы/модели кешируются и повторно загружаются только после обновления каталога. Устранено смещение главного экрана при обновлении объёма памяти.
  v142.54 | GPT-6 | 29.11.2026 | Облачный каталог загружается при первом входе в раздел за сеанс; повторные входы используют уже полученный список. Ручная кнопка «Обновить» повторно загружает каталог. В углу заголовка компактно показывается время последнего обновления.
  v142.53 | GPT-6 | 29.11.2026 | Локальное сохранение программ обновляет существующую запись вместо создания копий; сохраняется исходное имя и связь с облачной программой, статус изменений пересчитывается после сохранения. Успешный статус отправки скрывается через 4 секунды; при обновлении каталога сохраняются раскрытые группы и прокрутка. Локальные разделы подписаны LOCAL STORAGE и упорядочены: Программы, Модели, Чертежи.
@@ -2520,11 +2521,9 @@ body.gc-fs-on .bug-fab{display:none}
       <div class="gc-zero-title">Открыть программу</div>
       <div class="gc-zero-grid">
         <button type="button" onclick="gcFileFromCloud()">Из облака</button>
-        <button type="button" onclick="gcFileFromApp()">Из приложения</button>
+        <button type="button" onclick="gcFileFromApp()">Из Local storage</button>
         <button type="button" onclick="gcFileFromPhone()">С телефона</button>
       </div>
-      <button type="button" class="gc-zero-more" onclick="gcSetOpen()">Комплект файлов · подпрограммы</button>
-      <p class="subtle-note" style="margin:8px 0 0;font-size:.72rem;text-align:center">С телефона можно выбрать сразу несколько файлов: основные программы и подпрограммы</p>
       <button type="button" class="gc-zero-close" onclick="gcFileSheetClose()">Закрыть</button>
     </div>
   </div>
@@ -2542,7 +2541,7 @@ body.gc-fs-on .bug-fab{display:none}
       <div class="gc-zero-title">Открыть модель</div>
       <div class="gc-zero-grid">
         <button type="button" onclick="gcModelFromCloud()">Из облака</button>
-        <button type="button" onclick="gcModelFromApp()">Из приложения</button>
+        <button type="button" onclick="gcModelFromApp()">Из Local storage</button>
         <button type="button" onclick="gcModelFromPhone()">С телефона</button>
       </div>
       <p class="subtle-note" style="margin:8px 0 0;font-size:.72rem;text-align:center">Модель из облака открывается без привязки</p>
@@ -9943,7 +9942,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.56',APP_DATE='29.11.2026';
+var APP_VERSION='v142.57',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
