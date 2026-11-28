@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+ v142.45 | GPT-6 | 28.11.2026 | В меню подключения, если устройство уже подключено, скрыты поля ввода кода и APP_KEY. Оставлены создание кода для нового устройства и локальное отключение. Заголовок меняется на «Облако подключено».
  v142.44 | GPT-6 | 28.11.2026 | Настройки облака вынесены в отдельное адаптивное модальное меню с тремя визуально разделёнными способами подключения; добавлены заголовок, закрытие по кнопке/фону и отдельный статус. Логика авторизации и файловые операции не менялись.
  v142.43 | GPT-6 | 28.11.2026 | Подключение нового устройства по одноразовому 8-значному коду (5 минут); отдельный токен устройства, на сервере только хеш; старый APP_KEY сохранён. Адрес API встроен в приложение. Не проверено на реальном Apps Script/iPhone.
  v142.42 | Claude Sonnet 5.5 | 28.11.2026 | Облако, этап 3. «Документы» → «Навести порядок»: сначала список (с галочками), изменения только по «Выполнить»: одинаковые копии программ → «Архив копий»; имена без .nc, « 2», .copy → .nc; программы из «Других файлов» → «Программы ЧПУ»; разные версии одного номера остаются все, дополнительные «(2)», «(3)». Отчёт, прошлый отчёт в localStorage cncCloudTidy. У файла кнопка «⋯»: «Переименовать», «В архив копий». Ничего не удаляется. Требует обновлённый CNC Helper API (planTidy, applyTidy, renameFile, archiveFile). Дальше по плану: карточки деталей; фото.
@@ -1814,7 +1815,7 @@ body.gc-fs-on .bug-fab{display:none}
           <button type="button" class="cloud-setup-close" onclick="cloudSetupToggle()" aria-label="Закрыть">✕</button>
         </div>
         <div class="cloud-setup-body">
-          <section class="cloud-setup-section">
+          <section class="cloud-setup-section" id="cloudPairSection">
             <div class="cloud-setup-section-title">Подключить новое устройство</div>
             <p class="cloud-setup-description">Введи одноразовый код, созданный на уже подключённом устройстве.</p>
             <input id="cloudPairInput" type="text" inputmode="numeric" maxlength="8" placeholder="8-значный код" aria-label="Код подключения" autocomplete="one-time-code">
@@ -1826,7 +1827,7 @@ body.gc-fs-on .bug-fab{display:none}
             <button class="btn btn-secondary" type="button" id="cloudCreateCodeBtn" onclick="cloudCreateDeviceCode()">Создать код подключения</button>
             <p id="cloudPairCode" class="cloud-pair-code" hidden></p>
           </section>
-          <section class="cloud-setup-section cloud-setup-legacy">
+          <section class="cloud-setup-section cloud-setup-legacy" id="cloudLegacySection">
             <div class="cloud-setup-section-title">Старый способ подключения</div>
             <p class="cloud-setup-description">Используй APP_KEY, если подключаешь устройство без одноразового кода.</p>
             <input id="cloudApiUrl" type="url" placeholder="Адрес API" aria-label="Адрес API" autocomplete="off" autocapitalize="off" spellcheck="false" hidden>
@@ -3326,8 +3327,12 @@ function cloudSetupToggle(){
   key.placeholder=c?(c.deviceToken?'На этом устройстве уже используется код':'Ключ сохранён (пусто — не менять)'):'Ключ APP_KEY';
   document.getElementById('cloudForgetBtn').hidden=!c;
   document.getElementById('cloudCreateCodeBtn').hidden=!c;
+  document.getElementById('cloudPairSection').hidden=!!c;
+  document.getElementById('cloudLegacySection').hidden=!!c;
   document.getElementById('cloudPairInput').value='';
   document.getElementById('cloudPairCode').hidden=true;
+  var title=document.getElementById('cloudSetupTitle');
+  if(title)title.textContent=c?'Облако подключено':'Подключение';
   var st=document.getElementById('cloudSetupStatus');
   if(st){st.textContent='';st.classList.remove('cloud-status-error');}
 }
@@ -9643,7 +9648,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.44',APP_DATE='28.11.2026';
+var APP_VERSION='v142.45',APP_DATE='28.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',drawings:'Документы',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
