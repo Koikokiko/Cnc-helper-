@@ -58,7 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
- v142.42 | Claude Sonnet 5.5 | 28.11.2026 | Облако, этап 3. «Документы» → «Навести порядок»: сначала список (с галочками), изменения только по «Выполнить»: одинаковые копии программ → «Архив копий»; имена без .nc, « 2», .copy → .nc; программы из «Других файлов» → «Программы ЧПУ»; разные версии одного номера остаются все, дополнительные «(2)», «(3)». Отчёт, прошлый отчёт в localStorage cncCloudTidy. У файла кнопка «⋯»: «Переименовать», «В архив копий». Ничего не удаляется. Требует обновлённый CNC Helper API (planTidy, applyTidy, renameFile, archiveFile). Дальше по плану: карточки деталей; фото.
+ v142.43 | GPT-6 | 28.11.2026 | Подключение нового устройства по одноразовому 8-значному коду (5 минут); отдельный токен устройства, на сервере только хеш; старый APP_KEY сохранён. Адрес API встроен в приложение. Не проверено на реальном Apps Script/iPhone.\n v142.42 | Claude Sonnet 5.5 | 28.11.2026 | Облако, этап 3. «Документы» → «Навести порядок»: сначала список (с галочками), изменения только по «Выполнить»: одинаковые копии программ → «Архив копий»; имена без .nc, « 2», .copy → .nc; программы из «Других файлов» → «Программы ЧПУ»; разные версии одного номера остаются все, дополнительные «(2)», «(3)». Отчёт, прошлый отчёт в localStorage cncCloudTidy. У файла кнопка «⋯»: «Переименовать», «В архив копий». Ничего не удаляется. Требует обновлённый CNC Helper API (planTidy, applyTidy, renameFile, archiveFile). Дальше по плану: карточки деталей; фото.
  v142.41 | Claude Sonnet 5.5 | 28.11.2026 | Облако, этап 2. Загрузка из «Документов»: ход «N из M», окно отчёта (добавлены по папкам, заменены, пропущены, ошибки, «Повторить», «Остановить»), «Последний отчёт» (localStorage cncCloudReport). Защита от копий (API ifExists check/replace/both): такой же файл пропускается; другое содержимое под тем же именем — «Заменить / Оставить обе / Пропустить»; программы без расширения, « 2», .copy сохраняются как .nc. Замена не удаляет: старая версия в папке «Архив копий», в приложении список и «Вернуть». «В облако» из редактора — те же правила. Требует обновлённый CNC Helper API.
  v142.38 | Claude Sonnet 5.5 | 28.11.2026 | Облако, этап 1 из 5. «Документы»: вкладки «Программы / Модели / Всё» вместо выпадающего списка; программы группами по номеру O (до 1000 — по сотням, дальше по тысячам, «Без номера»), по 30 строк + «Ещё», «Недавние» (10, localStorage cncCloudRecent), варианты одного номера свёрнуты. Поиск по имени и номеру. То же в окне «Из облака». Программами считаются и файлы без расширения, с « 2» и «.copy» из «Других файлов». Файлы на Диске не меняются. Дальше по плану: отчёт о загрузке и защита от копий; переименование и «Архив копий»; карточки деталей; фото.
  v142.40 | GPT-6 | 28.11.2026 | Кнопка «Разобрать файлы» в «Документах» всегда видима; счётчик входящей папки обновляется при первой загрузке облачного каталога и при каждом обновлении.
@@ -1785,10 +1785,16 @@ body.gc-fs-on .bug-fab{display:none}
       <button class="btn btn-secondary" type="button" onclick="cloudChooseUpload()">Загрузить в Cloud</button>
     </div>
     <div class="cloud-controls cloud-setup" id="cloudSetup" hidden>
-      <input id="cloudApiUrl" type="url" placeholder="Адрес API (…/exec)" aria-label="Адрес API" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <input id="cloudApiUrl" type="url" placeholder="Адрес API" aria-label="Адрес API" autocomplete="off" autocapitalize="off" spellcheck="false" hidden>
       <input id="cloudApiKey" type="password" placeholder="Ключ APP_KEY" aria-label="Ключ APP_KEY" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <button class="btn btn-secondary" type="button" id="cloudSaveBtn" onclick="cloudSetupSave()">Проверить и сохранить</button>
-      <button class="btn btn-secondary" type="button" id="cloudForgetBtn" onclick="cloudSetupForget()">Забыть ключ</button>
+      <button class="btn btn-secondary" type="button" id="cloudSaveBtn" onclick="cloudSetupSave()">Подключить по ключу APP_KEY</button>
+      <div class="cloud-pairing" style="display:grid;gap:8px;margin-top:8px">
+        <button class="btn btn-secondary" type="button" id="cloudCreateCodeBtn" onclick="cloudCreateDeviceCode()">Создать код для нового устройства</button>
+        <p id="cloudPairCode" class="subtle-note" hidden style="font-size:1.15rem;font-weight:700;letter-spacing:.18em;text-align:center"></p>
+        <input id="cloudPairInput" type="text" inputmode="numeric" maxlength="8" placeholder="8-значный код с другого устройства" aria-label="Код подключения" autocomplete="one-time-code">
+        <button class="btn btn-secondary" type="button" id="cloudPairBtn" onclick="cloudPairDevice()">Подключить это устройство</button>
+      </div>
+      <button class="btn btn-secondary" type="button" id="cloudForgetBtn" onclick="cloudSetupForget()">Отключить это устройство</button>
     </div>
     <div class="cloud-controls">
       <input id="cloudSearch" type="search" placeholder="Поиск: номер или название" aria-label="Поиск по облаку" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="cloudSearchInput()">
@@ -1804,7 +1810,7 @@ body.gc-fs-on .bug-fab{display:none}
       <button type="button" onclick="cloudArchiveOpen()">Архив копий</button>
     </div>
     <input id="cloudUploadInput" type="file" multiple hidden onchange="cloudUploadSelected()">
-    <p class="subtle-note" id="cloudStatus">Нажми «Настроить облако» и один раз введи адрес API и ключ.</p>
+    <p class="subtle-note" id="cloudStatus">Подключи устройство по одноразовому коду или используй прежний APP_KEY.</p>
     <div id="cloudFileList"><p class="subtle-note">Облачный каталог пока не загружен.</p></div>
   </div>
   <input id="drawingFiles" type="file" accept=".pdf,image/png,image/jpeg,application/pdf,.nc,.cnc,.txt,.mpf,.h,.min,.stl,.obj,.step,.stp,.dxf,*/*" multiple hidden onchange="addDrawings()">
@@ -3242,6 +3248,7 @@ async function addDrawings() {
 /* CNC Helper Cloud API integration */
 // v142.36: вход Google не нужен. Адрес API и ключ вводятся один раз и хранятся только в этом браузере.
 var CNC_CLOUD_CFG_KEY='cncCloudApi';
+var CNC_CLOUD_API_URL='https://script.google.com/macros/s/AKfycbyzCI2iuva2kadzteJDoOThwgjVedEgPo7mUijjHlN87kp7RO_p1Dh_EE6bajDzp5Azpg/exec';
 var cncCloudFiles=[],cncCloudSeq=0,cncCloudTab='program',cncCloudView={open:{},limit:{}};
 function cloudStatus(message,isError){
   var el=document.getElementById('cloudStatus');
@@ -3253,7 +3260,7 @@ function cloudUrlOk(url){return /^https:\/\/script\.google\.com\/macros\/s\/[\w-
 function cloudConfig(){
   try{
     var c=JSON.parse(localStorage.getItem(CNC_CLOUD_CFG_KEY)||'null');
-    if(c&&cloudUrlOk(c.url)&&c.key)return c;
+    if(c&&cloudUrlOk(c.url)&&(c.key||c.deviceToken))return c;
   }catch(e){}
   return null;
 }
@@ -3267,18 +3274,60 @@ function cloudSetupToggle(){
   box.hidden=!box.hidden;
   if(box.hidden)return;
   var c=cloudConfig();
-  document.getElementById('cloudApiUrl').value=c?c.url:'';
+  document.getElementById('cloudApiUrl').value=CNC_CLOUD_API_URL;
   var key=document.getElementById('cloudApiKey');
   key.value='';
-  key.placeholder=c?'Ключ сохранён (пусто — не менять)':'Ключ APP_KEY';
+  key.placeholder=c?(c.deviceToken?'Устройство подключено':'Ключ сохранён (пусто — не менять)'):'Ключ APP_KEY (старый способ)';
   document.getElementById('cloudForgetBtn').hidden=!c;
+  document.getElementById('cloudCreateCodeBtn').hidden=!c;
+  document.getElementById('cloudPairInput').value='';
+  document.getElementById('cloudPairCode').hidden=true;
+}
+async function cloudCreateDeviceCode(){
+  var c=cloudConfig();
+  if(!c){cloudStatus('Сначала подключи это устройство по APP_KEY.',true);return;}
+  var btn=document.getElementById('cloudCreateCodeBtn');
+  btn.disabled=true;cloudStatus('Создаю одноразовый код…');
+  try{
+    var result=await cloudApiRun('createDeviceCode');
+    var output=document.getElementById('cloudPairCode');
+    output.textContent=result.code+' · действует 5 минут';
+    output.hidden=false;
+    cloudStatus('Введи этот код на новом устройстве. Код можно использовать только один раз.');
+  }catch(e){cloudStatus(e.message,true);}
+  btn.disabled=false;
+}
+async function cloudPairDevice(){
+  var code=document.getElementById('cloudPairInput').value.replace(/\\s+/g,'');
+  var btn=document.getElementById('cloudPairBtn');
+  if(!/^\\d{8}$/.test(code)){cloudStatus('Введи восьмизначный код.',true);return;}
+  btn.disabled=true;cloudStatus('Подключаю устройство…');
+  try{
+    var response=await fetch(CNC_CLOUD_API_URL,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({action:'redeemDeviceCode',code:code})});
+    var payload=await response.json();
+    if(!payload||!payload.ok||!payload.result||!payload.result.deviceToken)
+      throw new Error((payload&&payload.error)||'Не удалось подключить устройство.');
+    var cfg={url:CNC_CLOUD_API_URL,deviceToken:payload.result.deviceToken};
+    localStorage.setItem(CNC_CLOUD_CFG_KEY,JSON.stringify(cfg));
+    document.getElementById('cloudApiKey').value='';
+    document.getElementById('cloudPairInput').value='';
+    document.getElementById('cloudSetup').hidden=true;
+    await cloudRefresh();
+    cloudStatus('Устройство подключено. Код больше не действует.');
+  }catch(e){cloudStatus(e.message||'Ошибка подключения.',true);}
+  btn.disabled=false;
 }
 async function cloudSetupSave(){
   var old=cloudConfig();
-  var url=document.getElementById('cloudApiUrl').value.trim();
+  var url=CNC_CLOUD_API_URL;
   var key=document.getElementById('cloudApiKey').value.trim()||(old?old.key:'');
   if(!cloudUrlOk(url)){cloudStatus('Адрес должен начинаться с https://script.google.com/macros/s/ и заканчиваться на /exec',true);return;}
-  if(!key){cloudStatus('Введи ключ APP_KEY.',true);return;}
+  if(!key){
+    if(old&&old.deviceToken){cloudStatus('Это устройство уже подключено по коду. Для нового устройства введи код ниже.',true);return;}
+    cloudStatus('Введи APP_KEY или код подключения.',true);return;
+  }
   var btn=document.getElementById('cloudSaveBtn');
   btn.disabled=true;cloudStatus('Проверяю адрес и ключ…');
   try{
@@ -3304,7 +3353,7 @@ function cloudSetupForget(){
 async function cloudApiRun(functionName,parameters,config){
   var c=config||cloudConfig();
   if(!c)throw new Error('Сначала нажми «Настроить облако».');
-  var p=parameters||[],body={key:c.key,action:functionName};
+  var p=parameters||[],body={key:c.key||'',deviceToken:c.deviceToken||'',action:functionName};
   if(functionName==='listFiles')body.category=p[0];
   else if(functionName==='getFileContent')body.fileId=p[0];
   else if(functionName==='restoreFile'){body.fileId=p[0];body.ifExists=p[1];}
@@ -9546,7 +9595,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.42',APP_DATE='28.11.2026';
+var APP_VERSION='v142.43',APP_DATE='28.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',drawings:'Документы',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
