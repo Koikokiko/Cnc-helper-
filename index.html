@@ -3309,7 +3309,10 @@ async function cloudOrganizeFiles(){
     cloudStatus(report,result.skipped>0);
     try{gcToast(report,10000);}catch(e){}
   }catch(error){
-    cloudUpdateInboxButton(1);
+    try{
+      var inbox=await cloudApiRun('getInboxStatus');
+      cloudUpdateInboxButton(inbox&&inbox.count||0);
+    }catch(statusError){ cloudUpdateInboxButton(0); }
     cloudStatus(error.message||'Не удалось разобрать файлы.',true);
   }
 }
@@ -3331,6 +3334,7 @@ async function cloudRefresh(){
       var inbox=await cloudApiRun('getInboxStatus');
       inboxCount=inbox&&Number(inbox.count)||0;
     }catch(inboxError){ cloudUpdateInboxButton(0); }
+    if(seq!==cncCloudSeq)return;
     cloudUpdateInboxButton(inboxCount);
     cloudStatus('Файлов в облаке: '+n+(data&&data.truncated?' · показаны не все':''));
   }catch(error){
