@@ -58,7 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
- v142.39 | GPT-6 | 28.11.2026 | В «Документы» добавлена входящая папка «На разбор»: кнопка «Разобрать файлы (N)» показывается только при наличии файлов; API автоматически создаёт папку при первой проверке, перемещает файлы по категориям, пропускает совпадающие имена и возвращает отчёт. Без расширения файл распознаётся как программа только при имени O…; добавлены расширения H, MIN, GCODE, NC1. Не проверено на реальном Google Drive и iPhone.\n v142.38 | Claude Sonnet 5.5 | 28.11.2026 | Облако, этап 1 из 5. «Документы»: вкладки «Программы / Модели / Всё» вместо выпадающего списка; программы группами по номеру O (до 1000 — по сотням, дальше по тысячам, «Без номера»), по 30 строк + «Ещё», «Недавние» (10, localStorage cncCloudRecent), варианты одного номера свёрнуты. Поиск по имени и номеру. То же в окне «Из облака». Программами считаются и файлы без расширения, с « 2» и «.copy» из «Других файлов». Файлы на Диске не меняются. Дальше по плану: отчёт о загрузке и защита от копий; переименование и «Архив копий»; карточки деталей; фото.
+ v142.40 | GPT-6 | 28.11.2026 | Кнопка «Разобрать файлы» в «Документах» всегда видима; счётчик входящей папки обновляется при первой загрузке облачного каталога и при каждом обновлении.\n v142.39 | GPT-6 | 28.11.2026 | В «Документы» добавлена входящая папка «На разбор»: кнопка «Разобрать файлы (N)» показывается только при наличии файлов; API автоматически создаёт папку при первой проверке, перемещает файлы по категориям, пропускает совпадающие имена и возвращает отчёт. Без расширения файл распознаётся как программа только при имени O…; добавлены расширения H, MIN, GCODE, NC1. Не проверено на реальном Google Drive и iPhone.\n v142.38 | Claude Sonnet 5.5 | 28.11.2026 | Облако, этап 1 из 5. «Документы»: вкладки «Программы / Модели / Всё» вместо выпадающего списка; программы группами по номеру O (до 1000 — по сотням, дальше по тысячам, «Без номера»), по 30 строк + «Ещё», «Недавние» (10, localStorage cncCloudRecent), варианты одного номера свёрнуты. Поиск по имени и номеру. То же в окне «Из облака». Программами считаются и файлы без расширения, с « 2» и «.copy» из «Других файлов». Файлы на Диске не меняются. Дальше по плану: отчёт о загрузке и защита от копий; переименование и «Архив копий»; карточки деталей; фото.
  v142.37 | Claude Sonnet 5.5 | 28.11.2026 | (1) Меню ⋯ редактора → «В облако»: активная вкладка как O….nc (без номера — спросить название); если имя занято — «Заменить?», старая версия в корзину Диска (API ifExists ask/replace). (2) В окнах «Файл» и «Модель» кнопка «Из облака» вместо «Из приложения» (сохранённое в приложении доступно в «Документах»); «Загрузить» в редакторе — выбор «Из облака / С телефона».
  v142.36 | Claude Sonnet 5.5 | 28.11.2026 | Облако без повторного входа: вместо Google OAuth и scripts.run — отдельный проект Apps Script «CNC Helper API» (доступ «Все», проверка по ключу APP_KEY). Адрес /exec и ключ вводятся один раз («Настроить облако»), localStorage cncCloudApi; НИКОГДА не вписывать их в файл или репозиторий. Список загружается при открытии «Документы»; «Скачать» идёт через API.
  v142.35 | GPT-6 | 28.11.2026 | Исправлен адрес Apps Script API: вместо ID веб-развёртывания используется ID проекта Apps Script для вызовов listFiles, uploadFile и getFileContent.
@@ -1758,7 +1758,7 @@ body.gc-fs-on .bug-fab{display:none}
     <div class="cloud-actions">
       <button class="btn btn-secondary" type="button" id="cloudSetupBtn" onclick="cloudSetupToggle()">Настроить облако</button>
       <button class="btn btn-secondary" type="button" onclick="cloudRefresh()">Обновить</button>
-      <button class="btn btn-secondary" type="button" id="cloudOrganizeBtn" onclick="cloudOrganizeFiles()" hidden>Разобрать файлы</button>
+      <button class="btn btn-secondary" type="button" id="cloudOrganizeBtn" onclick="cloudOrganizeFiles()">Разобрать файлы (0)</button>
       <button class="btn btn-secondary" type="button" onclick="cloudChooseUpload()">Загрузить в Cloud</button>
     </div>
     <div class="cloud-controls cloud-setup" id="cloudSetup" hidden>
@@ -3294,7 +3294,7 @@ function cloudUpdateInboxButton(count){
   var btn=document.getElementById('cloudOrganizeBtn');
   if(!btn)return;
   count=Math.max(0,Number(count)||0);
-  btn.hidden=count===0;
+  btn.hidden=false;
   btn.disabled=false;
   btn.textContent='Разобрать файлы ('+count+(count>=2000?'+':'')+')';
 }
@@ -9182,7 +9182,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.39',APP_DATE='28.11.2026';
+var APP_VERSION='v142.40',APP_DATE='28.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',drawings:'Документы',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
