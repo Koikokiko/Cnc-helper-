@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v142.59 | GPT-6 | 29.11.2026 | Все три источника загрузки в редакторе раскрываются в общей панели на одном уровне под кнопками. Списки облака и Local storage показываются внутри редактора; выбор локальной программы заменяет набор вкладок только выбранной программой. Убрана постоянная подсветка кнопки Local storage, вкладки перемещены под блок загрузки.
   v142.58 | GPT-6 | 29.11.2026 | Выбор программы из Local storage открывает только выбранную программу. Добавлены массовое закрытие вкладок слева, справа или всех, загрузка из Local storage прямо в редакторе и единый ряд из трёх источников загрузки.
   v142.57 | GPT-6 | 29.11.2026 | В меню выбора программы и модели пункт «Из приложения» переименован в «Из Local storage». Убран пункт «Комплект файлов · подпрограммы» и связанная подсказка; логика обработки комплектов файлов не удалялась.
  v142.56 | GPT-6 | 29.11.2026 | Уведомления о загрузке перенесены наверх без изменения стиля. После завершения обнуления 3D-модели просмотр возвращается в компактный режим. Сохранена выбранная модель при загрузке новой программы. Замечания открываются в редакторе с жёлтой подсветкой строки и навигацией стрелками; подсветка снимается после изменения строки. Добавлен выбор локальных программ и моделей; локальные списки и общий список Cloud для выбора программы/модели кешируются и повторно загружаются только после обновления каталога. Устранено смещение главного экрана при обновлении объёма памяти.
@@ -1743,7 +1744,15 @@ body.gc-fs-on .bug-fab{display:none}
 .gc-zero-sheet#gcFileSheet .gc-zero-grid button,.gc-zero-sheet#gcModelSrcSheet .gc-zero-grid button{min-width:0;padding:9px 5px;line-height:1.2;font-size:.78rem;white-space:normal}
 .gc-ed-source-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:5px 12px 8px}
 .gc-ed-source-actions button{min-width:0;min-height:36px;padding:0 5px;border:1px solid var(--line);border-radius:999px;background:var(--card2);color:var(--text);font-size:.78rem;font-weight:600;white-space:nowrap}
-.gc-ed-source-actions button:nth-child(2){border-color:var(--accent);color:var(--accent)}
+.gc-ed-source-actions button.on{border-color:var(--accent);color:var(--accent)}
+.gc-ed-source-panel{margin:0 12px 6px;padding:9px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.gc-ed-source-panel .cloud-pick-search{width:100%;min-height:38px;margin:0 0 7px;padding:0 11px;border:1px solid var(--line);border-radius:10px;background:var(--card2);color:var(--text);font:inherit;font-size:16px}
+.gc-ed-source-panel .cloud-pick-status{margin:3px 2px 7px;font-size:.76rem;color:var(--muted)}
+.gc-ed-source-panel .cloud-pick-list{max-height:30vh;max-height:30dvh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.gc-ed-source-panel .ct-head{min-height:38px;font-size:.82rem}
+.gc-ed-source-panel .ct-item{min-height:40px;font-size:.82rem}
+.gc-ed-source-note{padding:7px 2px 10px;color:var(--muted);font-size:.8rem}
+.gc-ed-source-select{width:100%;min-height:38px;border:1px solid var(--line);border-radius:999px;background:var(--card2);color:var(--text);font:inherit;font-size:.82rem;font-weight:600}
 .gc-ed-tabs .gc-tabmanage{flex:0 0 auto;min-width:38px;min-height:34px;padding:0 10px;border-radius:999px;border:1px dashed var(--line);background:transparent;color:var(--muted);font-size:1.05rem;font-weight:700}
 </style>
 </head>
@@ -2848,8 +2857,9 @@ body.gc-fs-on .bug-fab{display:none}
     <div class="gc-ed-m0foot"><button type="button" id="gcEdTlApply" onclick="gcEdTlApply()">Применить</button></div>
   </div>
   <input type="file" id="gcEdLoadFile" hidden multiple accept=".nc,.cnc,.txt,.mpf,.h,.min,.NC,.TXT,.CNC,text/plain,*/*" onchange="gcEdLoadPicked(this)">
-  <div class="gc-ed-tabs" id="gcEdTabs"></div>
   <div class="gc-ed-source-actions"><button type="button" onclick="gcEdLoadCloud()">Из облака</button><button type="button" onclick="gcEdLoadLocal()">Local storage</button><button type="button" onclick="gcEdLoadPhone()">С телефона</button></div>
+  <div class="gc-ed-source-panel" id="gcEdSourcePanel" style="display:none"></div>
+  <div class="gc-ed-tabs" id="gcEdTabs"></div>
   <div class="gc-ed-wrap">
     <div class="gc-ed-mark" id="gcEdMark" style="display:none"></div>
     <textarea id="gcEdTa" class="gc-ed-ta" wrap="off" spellcheck="false" autocapitalize="characters" autocorrect="off" autocomplete="off" oninput="gcEdChanged()" onscroll="gcEdMarkSync()"></textarea>
@@ -8517,10 +8527,98 @@ function gcEdTabAdd(){
   gcEdTabLoad();
   try{ta.focus();}catch(e){}
 }
+var gcEdSourceKind='',gcEdSourceSeq=0;
+function gcEdSourceClose(){
+  gcEdSourceSeq++;
+  gcEdSourceKind='';
+  var panel=document.getElementById('gcEdSourcePanel');if(panel){panel.style.display='none';panel.innerHTML='';}
+  var actions=document.querySelector('.gc-ed-source-actions');if(actions)actions.querySelectorAll('button').forEach(function(b){b.classList.remove('on');});
+}
+function gcEdSourceOpen(kind){
+  var m=document.getElementById('gcEdMenu');if(m)m.classList.remove('on');
+  if(gcEdSourceKind===kind){gcEdSourceClose();return;}
+  gcEdSourceClose();
+  var panel=document.getElementById('gcEdSourcePanel'),actions=document.querySelector('.gc-ed-source-actions');
+  if(!panel)return;
+  gcEdSourceKind=kind;
+  var buttons=actions?actions.querySelectorAll('button'):[];
+  if(buttons.length)buttons[kind==='cloud'?0:kind==='local'?1:2].classList.add('on');
+  panel.style.display='block';
+  if(kind==='cloud')gcEdSourceCloud(panel);
+  else if(kind==='local')gcEdSourceLocal(panel);
+  else panel.innerHTML='<div class="gc-ed-source-note">Выберите файл программы на телефоне.</div><button type="button" class="gc-ed-source-select" onclick="document.getElementById(\'gcEdLoadFile\').click()">Выбрать файлы</button>';
+}
+function gcEdSourceCloud(panel){
+  var seq=gcEdSourceSeq,kind='program';
+  panel.innerHTML='<input type="search" class="cloud-pick-search" placeholder="Поиск: номер или название" aria-label="Поиск по облаку" autocomplete="off" autocapitalize="off" spellcheck="false"><p class="subtle-note cloud-pick-status">Загружаю список…</p><div class="cloud-pick-list"></div>';
+  var q=panel.querySelector('input'),st=panel.querySelector('.cloud-pick-status'),box=panel.querySelector('.cloud-pick-list');
+  function say(t,err){if(!st)return;st.textContent=t;st.classList.toggle('cloud-status-error',!!err);}
+  if(!cloudConfig()){say('Сначала настрой облако: «Документы» → «Настроить облако».',true);return;}
+  var infos=[],busy=false,state={open:{},limit:{}};
+  function draw(parent,info){
+    var b=document.createElement('button');b.type='button';b.className='ct-item';b.textContent=info.file.name;
+    var meta=document.createElement('small');meta.textContent=cloudMeta(info,false);b.appendChild(meta);
+    b.onclick=function(){open(info);};parent.appendChild(b);
+  }
+  function render(){
+    if(seq!==gcEdSourceSeq||gcEdSourceKind!=='cloud')return;
+    var top=box.scrollTop;box.innerHTML='';
+    var query=q.value.trim(),shown=query?cloudFind(infos,query):infos;
+    if(query)cloudPaged(box,shown,'find',state,draw,render);
+    else cloudProgramGroups(box,shown,state,draw,render);
+    box.scrollTop=top;
+    say(shown.length?(query?'Найдено: ':'Файлов: ')+shown.length:(infos.length?'Ничего не найдено.':'В облаке нет подходящих файлов.'));
+  }
+  async function open(info){
+    if(busy)return;busy=true;say('Скачиваю: '+info.file.name+'…');
+    try{
+      var data=await cloudApiRun('getFileContent',[info.file.id]);
+      if(seq!==gcEdSourceSeq||gcEdSourceKind!=='cloud')return;
+      if(!data||typeof data.base64!=='string')throw new Error('Облако не вернуло содержимое файла.');
+      var file=new File([cloudBytes(data.base64)],info.openName);
+      if(!file.size)throw new Error('Файл пустой.');
+      cloudRecentAdd(info.file);
+      gcEdSourceClose();
+      gcEdLoadPicked({files:[file],value:''});
+    }catch(error){busy=false;say(error.message||'Не удалось открыть файл.',true);}
+  }
+  q.oninput=function(){if(!busy){state.limit={};box.scrollTop=0;render();}};
+  gcCloudPickerList().then(function(list){
+    if(seq!==gcEdSourceSeq||gcEdSourceKind!=='cloud')return;
+    infos=list.map(cloudInfo).filter(function(i){return i.kind===kind;}).sort(cloudByName);
+    render();
+  }).catch(function(error){say(error.message||'Не удалось получить список файлов.',true);});
+}
+function gcEdSourceLocal(panel){
+  var progs=gcPickerPrograms();
+  panel.innerHTML='<input type="search" class="cloud-pick-search" placeholder="Поиск по названию" aria-label="Поиск по Local storage" autocomplete="off"><p class="subtle-note cloud-pick-status"></p><div class="cloud-pick-list"></div>';
+  var q=panel.querySelector('input'),st=panel.querySelector('.cloud-pick-status'),box=panel.querySelector('.cloud-pick-list');
+  function render(){
+    if(gcEdSourceKind!=='local')return;
+    var query=q.value.trim().toLowerCase(),items=progs.filter(function(p){return String(p.name||'').toLowerCase().indexOf(query)>=0;});
+    box.innerHTML='';
+    if(!items.length){st.textContent=progs.length?'Ничего не найдено.':'Нет сохранённых программ';return;}
+    st.textContent='Программ: '+items.length;
+    items.forEach(function(p){
+      var b=document.createElement('button');b.type='button';b.className='ct-item';b.textContent=p.name||'Без имени';
+      b.onclick=function(){gcEdOpenLocal(p.id);};box.appendChild(b);
+    });
+  }
+  q.oninput=render;render();
+}
+function gcEdOpenLocal(id){
+  var list=gcPickerPrograms(),p=null;
+  for(var i=0;i<list.length;i++)if(list[i].id===id){p=list[i];break;}
+  if(!p)return;
+  gcEdSourceClose();
+  gcTabsIncoming([{name:p.name||'',text:p.code||''}],0,false,true);
+  gc.edTab=gc.act||0;gcEdTabLoad();
+  gcApplyTitle(String(gc.files[gc.act].text||''));gcCodeBuild();gcDraw();
+}
 function gcEdLoadPick(){gcEdLoadCloud();}
-function gcEdLoadCloud(){var m=document.getElementById('gcEdMenu');if(m)m.classList.remove('on');cloudPick('program',function(f){gcEdLoadPicked({files:[f],value:''});});}
-function gcEdLoadLocal(){var m=document.getElementById('gcEdMenu');if(m)m.classList.remove('on');gcFileFromApp();}
-function gcEdLoadPhone(){var m=document.getElementById('gcEdMenu');if(m)m.classList.remove('on');var fi=document.getElementById('gcEdLoadFile');if(fi)fi.click();}
+function gcEdLoadCloud(){gcEdSourceOpen('cloud');}
+function gcEdLoadLocal(){gcEdSourceOpen('local');}
+function gcEdLoadPhone(){gcEdSourceOpen('phone');}
 // «Загрузить программу»: каждый выбранный файл — в новую вкладку (пустую текущую вкладку занимает первый файл)
 function gcEdLoadPicked(input){
   var list=input.files;if(!list||!list.length)return;
@@ -9950,7 +10048,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.58',APP_DATE='29.11.2026';
+var APP_VERSION='v142.59',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
