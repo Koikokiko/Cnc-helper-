@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+ v142.53 | GPT-6 | 29.11.2026 | Локальное сохранение программ обновляет существующую запись вместо создания копий; сохраняется исходное имя и связь с облачной программой, статус изменений пересчитывается после сохранения. Успешный статус отправки скрывается через 4 секунды; при обновлении каталога сохраняются раскрытые группы и прокрутка. Локальные разделы подписаны LOCAL STORAGE и упорядочены: Программы, Модели, Чертежи.
  v142.52 | GPT-6 | 28.11.2026 | Добавлены строки состояния отправки программ в облако: отображаются процесс загрузки, успешное завершение и ошибка для одиночной и массовой отправки.
  v142.51 | GPT-6 | 28.11.2026 | Добавлена страница «Память» с распределением занятого места и безопасной очисткой кеша; строка памяти размещена компактно под версией. В «Документах» индикатор изменений сделан компактным, действия перенесены на отдельную строку на телефоне, меню файла оформлено компактной нижней панелью.
  v142.50 | GPT-6 | 28.11.2026 | Добавлена загрузка обновлённой облачной программы на телефон с защитой от перезаписи локальных правок; на главном экране под версией показан примерный объём хранилища браузера. Сохранена пакетная отправка локально изменённых программ в Cloud.
@@ -1505,6 +1506,7 @@ body.ed-open .bug-fab{top:calc(10px + env(safe-area-inset-top));right:112px}
 .app-ver{text-align:center;color:var(--muted);font-size:.74rem;margin:16px 0 1px;opacity:.7}
 .app-storage-btn{display:block;width:100%;margin:0 0 10px;padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:.72rem;line-height:1.35;opacity:.72;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .app-storage-btn:active{opacity:1;color:var(--text)}
+.local-storage-label{margin:18px 4px 8px;color:var(--muted);font-size:.65rem;font-weight:500;letter-spacing:.13em;line-height:1.2;opacity:.62}
 .bug-sheet{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;padding-top:env(safe-area-inset-top);overscroll-behavior:none;-webkit-overflow-scrolling:touch}
 .bug-card{width:100%;max-width:440px;max-height:min(88vh,calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#151619;border:1px solid var(--line);border-radius:26px 26px 0 0;padding:max(16px,env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
 .bug-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
@@ -1881,10 +1883,7 @@ body.gc-fs-on .bug-fab{display:none}
     <p class="subtle-note" id="cloudStatus">Подключи устройство по одноразовому коду или используй прежний APP_KEY.</p>
     <div id="cloudFileList"><p class="subtle-note">Облачный каталог пока не загружен.</p></div>
   </div>
-  <button class="menu-btn" type="button" onclick="go('drawingDocs')">
-    <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.75h8l4 4v12.5H6z"/><path d="M14 3.75v4h4M8.5 12h7M8.5 15.5h7"/></svg></div>
-    <div><div>Чертежи</div><div style="font-size:.78rem;color:var(--muted);margin-top:2px">PDF и изображения</div></div>
-  </button>
+  <div class="local-storage-label">LOCAL STORAGE</div>
   <button class="menu-btn" type="button" onclick="go('programDocs')">
     <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="m8 8 2 2-2 2M12 12h4M8 16h8"/></svg></div>
     <div><div>Программы</div><div style="font-size:.78rem;color:var(--muted);margin-top:2px">Сохранённые программы ЧПУ</div></div>
@@ -1892,6 +1891,10 @@ body.gc-fs-on .bug-fab{display:none}
   <button class="menu-btn" type="button" onclick="go('modelDocs')">
     <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9M8 5.2l8 4.6"/></svg></div>
     <div><div>Модели</div><div style="font-size:.78rem;color:var(--muted);margin-top:2px">Сохранённые 3D-модели</div></div>
+  </button>
+  <button class="menu-btn" type="button" onclick="go('drawingDocs')">
+    <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.75h8l4 4v12.5H6z"/><path d="M14 3.75v4h4M8.5 12h7M8.5 15.5h7"/></svg></div>
+    <div><div>Чертежи</div><div style="font-size:.78rem;color:var(--muted);margin-top:2px">PDF и изображения</div></div>
   </button>
 </div>
 
@@ -3507,7 +3510,20 @@ var cncCloudSyncState={safe:[],conflicts:[],cloudChanged:[]};
 var cncCloudSyncProgress={};
 function cloudSyncProgressSet(fileId,state,message){
   var id=String(fileId||'');if(!id)return;
-  cncCloudSyncProgress[id]={state:state,text:message||''};
+  if(state==='success'){
+    Object.keys(cncCloudSyncProgress).forEach(function(k){
+      if(k!==id&&cncCloudSyncProgress[k]&&cncCloudSyncProgress[k].state==='sending')delete cncCloudSyncProgress[k];
+    });
+  }
+  var previous=cncCloudSyncProgress[id];
+  if(previous&&previous.timer)clearTimeout(previous.timer);
+  var entry={state:state,text:message||''};
+  cncCloudSyncProgress[id]=entry;
+  if(state==='success'){
+    entry.timer=setTimeout(function(){
+      if(cncCloudSyncProgress[id]===entry){delete cncCloudSyncProgress[id];if(typeof cloudRenderList==='function')cloudRenderList();}
+    },4000);
+  }
   if(typeof cloudRenderList==='function')cloudRenderList();
 }
 function cloudLocalHash(value){
@@ -3551,8 +3567,9 @@ async function cloudSyncOne(tabId){
   var blob=new Blob([String(tab.text||'')],{type:'text/plain;charset=utf-8'});
   var base64=await cloudReadBase64(new File([blob],tab.name||'program.nc',{type:'text/plain'}));
   var result=await cloudApiRun('syncUpdateFile',[tab.cloudId,tab.cloudUpdated,tab.cloudChecksum,tab.name||'program.nc','text/plain',base64]);
+  var previousCloudId=tab.cloudId;
   tab.cloudId=String(result.id||'');tab.cloudUpdated=String(result.updated||'');tab.cloudChecksum=String(result.checksum||'');tab.cloudBaseHash=cloudLocalHash(tab.text);
-  tabsSave();
+  tabsSave();progCloudMetaSync(tab,previousCloudId);
   return result;
 }
 async function cloudSyncFromCloud(file){
@@ -3569,7 +3586,7 @@ async function cloudSyncFromCloud(file){
   tab.text=code;tab.name=cloudInfo(file).openName||tab.name||file.name;
   tab.cloudId=String(data.id||file.id);tab.cloudUpdated=String(data.updated||file.updated||'');
   tab.cloudChecksum=String(data.checksum||'');tab.cloudBaseHash=cloudLocalHash(code);
-  tabsSave();
+  tabsSave();progCloudMetaSync(tab,file.id);
   if(index===(gc.act|0))gcLoad(code,gc.files,index);
   return true;
 }
@@ -3595,8 +3612,6 @@ async function cloudSyncAll(){
 async function cloudRefresh(){
   if(!cloudReady())return;
   var seq=++cncCloudSeq;   // ответ на старый запрос не перетирает новый
-  var list=document.getElementById('cloudFileList');
-  if(list)list.innerHTML='<p class="subtle-note">Загружаю файлы…</p>';
   cloudStatus('Обновляю список файлов…');
   try{
     var data=await cloudApiRun('listFiles',['Все файлы']);
@@ -3763,6 +3778,8 @@ function cloudDocRow(box,info){
 function cloudRenderList(){
   var box=document.getElementById('cloudFileList');
   if(!box)return;
+  var keepScroll=box.scrollTop;
+  var restoreScroll=function(){box.scrollTop=keepScroll;};
   var infos=cncCloudFiles.map(cloudInfo);
   var count={program:0,model:0,all:infos.length};
   infos.forEach(function(i){if(count[i.kind]!==undefined)count[i.kind]++;});
@@ -3775,21 +3792,21 @@ function cloudRenderList(){
   });
   box.innerHTML='';
   box.hidden=!cncCloudTab;
-  if(!cncCloudTab)return;
+  if(!cncCloudTab){restoreScroll();return;}
   var shown=cncCloudTab==='all'?infos:infos.filter(function(i){return i.kind===cncCloudTab;});
   var query=(document.getElementById('cloudSearch').value||'').trim();
   if(query){
     var found=cloudFind(shown,query);
-    if(!found.length){cloudNote(box,'Ничего не найдено.');return;}
+    if(!found.length){cloudNote(box,'Ничего не найдено.');restoreScroll();return;}
     cloudNote(box,'Найдено: '+found.length);
     cloudPaged(box,found,'find',cncCloudView,cloudDocRow,cloudRenderList);
-    return;
+    restoreScroll();return;
   }
-  if(!shown.length){cloudNote(box,'Здесь пока нет файлов.');return;}
-  if(cncCloudTab==='program'){cloudProgramGroups(box,shown,cncCloudView,cloudDocRow,cloudRenderList);return;}
+  if(!shown.length){cloudNote(box,'Здесь пока нет файлов.');restoreScroll();return;}
+  if(cncCloudTab==='program'){cloudProgramGroups(box,shown,cncCloudView,cloudDocRow,cloudRenderList);restoreScroll();return;}
   if(cncCloudTab==='model'){
     cloudPaged(box,shown.sort(cloudByName),'model',cncCloudView,cloudDocRow,cloudRenderList);
-    return;
+    restoreScroll();return;
   }
   var progs=shown.filter(function(i){return i.kind==='program';});
   if(progs.length)cloudGroup(box,'all-program','Программы ЧПУ',progs.length,cncCloudView,cloudRenderList,function(b){
@@ -3799,6 +3816,7 @@ function cloudRenderList(){
     var rest=shown.filter(function(i){if(cat==='3D-модели')return i.kind==='model'||(i.kind==='other'&&i.file.category===cat);return i.kind==='other'&&i.file.category===cat;}).sort(cloudByName);
     if(rest.length)cloudGroup(box,'all-'+cat,cat,rest.length,cncCloudView,cloudRenderList,function(b){cloudPaged(b,rest,'all-'+cat,cncCloudView,cloudDocRow,cloudRenderList);});
   });
+  restoreScroll();
 }
 
 function cloudBytes(base64){
@@ -8592,19 +8610,64 @@ function gcEdCalcTime(){
   gcEdPush();ta.value=body+'\n'+comment;gcEdPersist();
   f.textContent=comment.slice(1,-1)+' · без смены инструмента, разгона шпинделя и пауз; G83 — приблизительно';
 }
+function progCloudMetaSync(tab,previousCloudId){
+  if(!tab)return;
+  var list=progLoad(),idx=-1;
+  for(var i=0;i<list.length;i++){
+    var p=list[i];
+    if((previousCloudId&&String(p.cloudId||'')===String(previousCloudId))||
+       (tab.cloudId&&String(p.cloudId||'')===String(tab.cloudId))||
+       (tab.name&&String(p.name||'').toLowerCase()===String(tab.name).toLowerCase())){idx=i;break;}
+  }
+  if(idx<0)return;
+  var p0=list[idx];
+  p0.cloudId=String(tab.cloudId||'');p0.cloudUpdated=String(tab.cloudUpdated||'');
+  p0.cloudChecksum=String(tab.cloudChecksum||'');p0.cloudBaseHash=String(tab.cloudBaseHash||'');
+  p0.name=tab.name||p0.name;
+  if(tab.text!==undefined)p0.code=String(tab.text||'');
+  p0.ts=Date.now();
+  list[idx]=p0;progSave(list);progRender();
+}
 function gcEdSave(){
   document.getElementById('gcEdMenu').classList.remove('on');
   var code=document.getElementById('gcEdTa').value||'';
   if(!code.trim()){document.getElementById('gcEdFound').textContent='Пустая программа';return;}
-  var fls=(gc.files&&gc.files.length>1)?gc.files.map(function(f,i){return {name:f.name,text:i===(gc.edTab||0)?code:f.text};}):null;
+  var editIndex=gc.edTab||0,tab=(gc.files&&gc.files[editIndex])||null;
+  if(tab){tab.text=code;tabsSave();}
+  var fls=(gc.files&&gc.files.length>1)?gc.files.map(function(f,i){return {name:f.name,text:i===editIndex?code:f.text};}):null;
   if(fls)code=fls[gc.act||0].text;
-  var name=gcTitleFromCode(code)||('Программа '+new Date().toLocaleString());
-  name=String(name).slice(0,80);
-  var list=progLoad();
-  var rec0={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:name,code:code,ts:Date.now()};if(fls){rec0.files=fls;rec0.act=gc.act||0;}
-  list.unshift(rec0);
-  if(list.length>30)list=list.slice(0,30);
+  var title=gcTitleFromCode(code);
+  var name=String((tab&&tab.name)||title||'Программа').trim().slice(0,120);
+  if(tab&&!tab.name)tab.name=name;
+  var list=progLoad(),idx=-1,cloudId=String(tab&&tab.cloudId||'');
+  if(cloudId)idx=list.findIndex(function(p){return String(p.cloudId||'')===cloudId;});
+  if(idx<0)idx=list.findIndex(function(p){return String(p.name||'').toLowerCase()===name.toLowerCase();});
+  var now=Date.now(),rec0;
+  if(idx>=0){
+    var old=list[idx],sameCloud=!!(cloudId&&String(old.cloudId||'')===cloudId);
+    if(String(old.code||'')!==code&&!sameCloud){
+      if(!confirm('В локальной папке уже есть файл «'+name+'» с другим содержимым. Заменить его этой программой?'))return;
+    }
+    rec0=Object.assign({},old,{name:name,code:code,ts:now});
+    if(tab&&cloudId){
+      rec0.cloudId=tab.cloudId;rec0.cloudUpdated=tab.cloudUpdated;
+      rec0.cloudChecksum=tab.cloudChecksum;rec0.cloudBaseHash=tab.cloudBaseHash;
+    }
+    if(fls){rec0.files=fls;rec0.act=gc.act||0;}
+    else{delete rec0.files;delete rec0.act;}
+    list[idx]=rec0;
+  }else{
+    rec0={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:name,code:code,ts:now};
+    if(tab&&cloudId){
+      rec0.cloudId=tab.cloudId;rec0.cloudUpdated=tab.cloudUpdated;
+      rec0.cloudChecksum=tab.cloudChecksum;rec0.cloudBaseHash=tab.cloudBaseHash;
+    }
+    if(fls){rec0.files=fls;rec0.act=gc.act||0;}
+    list.unshift(rec0);if(list.length>30)list=list.slice(0,30);
+  }
+  if(tab){tab.text=gc.files&&gc.files.length>1?String(gc.files[editIndex].text||code):code;tabsSave();}
   progSave(list);progRender();
+  try{cloudSyncRecount();cloudRenderList();}catch(e){}
   document.getElementById('gcEdFound').textContent='✓ Сохранено: '+name;
 }
 
@@ -9148,7 +9211,7 @@ function progSave(a,done){
     if(!db){try{localStorage.setItem(PROG_KEY,JSON.stringify(a));}catch(e){try{gcToast('Не удалось сохранить программы в память браузера',6000);}catch(e2){}}if(done)done();return;}
     try{
       var tx=db.transaction('p','readwrite'),st=tx.objectStore('p');
-      a.forEach(function(x){if(!prev[x.id])st.put(x);});
+      a.forEach(function(x){st.put(x);});
       Object.keys(prev).forEach(function(id){if(!ids[id])st.delete(id);});
       tx.oncomplete=function(){if(done)done();};
       tx.onerror=tx.onabort=function(){try{gcToast('Не удалось сохранить программы в память браузера',6000);}catch(e){}};
@@ -9196,7 +9259,13 @@ function progOpen(id){
 function gcOpenRec(p){
   var multi=(p.files&&p.files.length>1);
   gc.back='home';
-  gcTabsIncoming(multi?p.files.map(function(f){return {name:f.name,text:f.text};}):[{name:'',text:p.code||''}],multi?(p.act||0):0,!multi);
+  gcTabsIncoming(multi?p.files.map(function(f){return {name:f.name,text:f.text};}):[{name:p.name||'',text:p.code||''}],multi?(p.act||0):0,!multi);
+  var opened=gc.files[gc.act];
+  if(opened&&p.cloudId){
+    opened.cloudId=String(p.cloudId||'');opened.cloudUpdated=String(p.cloudUpdated||'');
+    opened.cloudChecksum=String(p.cloudChecksum||'');opened.cloudBaseHash=String(p.cloudBaseHash||'');
+  }
+  tabsSave();
   var text=String(gc.files[gc.act].text||'');
   gcApplyTitle(text);gcAxisUi();
   var sub=document.getElementById('gc_sub');if(sub)sub.textContent=gcSubText();
@@ -9806,7 +9875,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.52',APP_DATE='28.11.2026';
+var APP_VERSION='v142.53',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
