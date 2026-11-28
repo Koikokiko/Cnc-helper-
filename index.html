@@ -58,7 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
- v142.56 | GPT-6 | 29.11.2026 | Уведомления о загрузке перенесены наверх без изменения стиля. После завершения обнуления 3D-модели просмотр возвращается в компактный режим. Сохранена выбранная модель при загрузке новой программы. Замечания открываются в редакторе с жёлтой подсветкой строки и навигацией стрелками; подсветка снимается после изменения строки. Добавлен выбор локальных программ и моделей; списки кешируются до изменения содержимого. Устранено смещение главного экрана при обновлении объёма памяти.
+ v142.56 | GPT-6 | 29.11.2026 | Уведомления о загрузке перенесены наверх без изменения стиля. После завершения обнуления 3D-модели просмотр возвращается в компактный режим. Сохранена выбранная модель при загрузке новой программы. Замечания открываются в редакторе с жёлтой подсветкой строки и навигацией стрелками; подсветка снимается после изменения строки. Добавлен выбор локальных программ и моделей; локальные списки и общий список Cloud для выбора программы/модели кешируются и повторно загружаются только после обновления каталога. Устранено смещение главного экрана при обновлении объёма памяти.
  v142.54 | GPT-6 | 29.11.2026 | Облачный каталог загружается при первом входе в раздел за сеанс; повторные входы используют уже полученный список. Ручная кнопка «Обновить» повторно загружает каталог. В углу заголовка компактно показывается время последнего обновления.
  v142.53 | GPT-6 | 29.11.2026 | Локальное сохранение программ обновляет существующую запись вместо создания копий; сохраняется исходное имя и связь с облачной программой, статус изменений пересчитывается после сохранения. Успешный статус отправки скрывается через 4 секунды; при обновлении каталога сохраняются раскрытые группы и прокрутка. Локальные разделы подписаны LOCAL STORAGE и упорядочены: Программы, Модели, Чертежи.
  v142.52 | GPT-6 | 28.11.2026 | Добавлены строки состояния отправки программ в облако: отображаются процесс загрузки, успешное завершение и ошибка для одиночной и массовой отправки.
@@ -3353,7 +3353,17 @@ async function addDrawings() {
 // v142.43: адрес API встроен в приложение; новое устройство подключается одноразовым кодом.
 var CNC_CLOUD_CFG_KEY='cncCloudApi';
 var CNC_CLOUD_API_URL='https://script.google.com/macros/s/AKfycbyzCI2iuva2kadzteJDoOThwgjVedEgPo7mUijjHlN87kp7RO_p1Dh_EE6bajDzp5Azpg/exec';
-var cncCloudFiles=[],cncCloudSeq=0,cncCloudTab=null,cncCloudView={open:{},limit:{}},cncCloudLoaded=false,cncCloudUpdatedAt=0;
+var cncCloudFiles=[],cncCloudSeq=0,cncCloudTab=null,cncCloudView={open:{},limit:{}},cncCloudLoaded=false,cncCloudUpdatedAt=0,gcCloudPickerCache=null,gcCloudPickerPending=null;
+function gcCloudPickerList(){
+  if(cncCloudLoaded&&Array.isArray(cncCloudFiles)){gcCloudPickerCache=cncCloudFiles.slice();return Promise.resolve(gcCloudPickerCache.slice());}
+  if(gcCloudPickerCache)return Promise.resolve(gcCloudPickerCache.slice());
+  if(gcCloudPickerPending)return gcCloudPickerPending;
+  gcCloudPickerPending=cloudApiRun('listFiles',['Все файлы']).then(function(data){
+    gcCloudPickerCache=(data&&Array.isArray(data.files))?data.files.slice():[];
+    gcCloudPickerPending=null;return gcCloudPickerCache.slice();
+  },function(error){gcCloudPickerPending=null;throw error;});
+  return gcCloudPickerPending;
+}
 function cloudUpdatedLabel(){var el=document.getElementById('cloudUpdatedAt');if(!el)return;var label=cncCloudUpdatedAt?new Date(cncCloudUpdatedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'—';el.innerHTML='<span class="cloud-updated-icon" aria-hidden="true">↻</span><span>'+label+'</span>'; }
 function cloudStatus(message,isError){
   var el=document.getElementById('cloudStatus');
@@ -3624,6 +3634,7 @@ async function cloudRefresh(){
     var data=await cloudApiRun('listFiles',['Все файлы']);
     if(seq!==cncCloudSeq)return;
     cncCloudFiles=(data&&Array.isArray(data.files))?data.files:[];
+    gcCloudPickerCache=cncCloudFiles.slice();gcCloudPickerPending=null;
     cncCloudLoaded=true;cncCloudUpdatedAt=Date.now();cloudUpdatedLabel();
     cloudSyncRecount();
     cloudRenderList();
@@ -4327,9 +4338,9 @@ async function cloudPick(kind,done){
     }catch(error){busy=false;say(error.message||'Не удалось открыть файл.',true);}
   }
   try{
-    var list=await cloudApiRun('listFiles',['Все файлы']);
+    var list=await gcCloudPickerList();
     if(!sh.isConnected)return;
-    infos=list.files.map(cloudInfo).filter(function(i){return i.kind===kind;}).sort(cloudByName);
+    infos=list.map(cloudInfo).filter(function(i){return i.kind===kind;}).sort(cloudByName);
     q.oninput=function(){if(!busy){state.limit={};box.scrollTop=0;render();}};
     render();
   }catch(error){say(error.message||'Не удалось получить список файлов.',true);}
