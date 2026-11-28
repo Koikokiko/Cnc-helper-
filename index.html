@@ -8423,7 +8423,7 @@ function gcEdTabsInd(box){
 function gcEdTabsRender(){
   var box=document.getElementById('gcEdTabs');if(!box)return;
   var fl=gc.files;
-  if(!fl||!fl.length){box.style.display='none';box.innerHTML='';return;}
+  if(!fl||!fl.length||(fl.length===1&&!tabsNonEmpty(fl[0]))){box.style.display='none';box.innerHTML='';return;}
   var ta=document.getElementById('gcEdTa'),ov=document.getElementById('gcEdOv');
   if(ta&&ov&&ov.classList.contains('on')&&fl[gc.edTab||0])fl[gc.edTab||0].text=ta.value;   // подпись живая: берём текст из поля
   var lone=fl.length===1,multi=fl.length>1;
