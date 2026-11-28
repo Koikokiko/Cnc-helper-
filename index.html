@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+ v142.55 | GPT-6 | 29.11.2026 | Код подключения разделён на крупные цифры по центру и компактную подсказку о сроке действия. Уведомления о загрузке сделаны компактнее, без зелёной обводки и перенесены вниз экрана. Размер хранилища обновляется при каждом возврате на главный экран; время обновления облака показано компактно со значком.
  v142.54 | GPT-6 | 29.11.2026 | Облачный каталог загружается при первом входе в раздел за сеанс; повторные входы используют уже полученный список. Ручная кнопка «Обновить» повторно загружает каталог. В углу заголовка компактно показывается время последнего обновления.
  v142.53 | GPT-6 | 29.11.2026 | Локальное сохранение программ обновляет существующую запись вместо создания копий; сохраняется исходное имя и связь с облачной программой, статус изменений пересчитывается после сохранения. Успешный статус отправки скрывается через 4 секунды; при обновлении каталога сохраняются раскрытые группы и прокрутка. Локальные разделы подписаны LOCAL STORAGE и упорядочены: Программы, Модели, Чертежи.
  v142.52 | GPT-6 | 28.11.2026 | Добавлены строки состояния отправки программ в облако: отображаются процесс загрузки, успешное завершение и ошибка для одиночной и массовой отправки.
@@ -1242,7 +1243,7 @@ button:disabled { opacity: .42; cursor: not-allowed; transform: none; }
 .gc-more-menu button{display:block;width:100%;text-align:left;padding:12px 14px;border:0;border-radius:10px;background:transparent;color:#e8eef8;font-weight:650;font-size:.9rem}
 .gc-more-menu button:active{background:rgba(75,144,208,.12)}
 
-.gc-toast{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);max-width:92vw;padding:10px 16px;border-radius:14px;background:rgba(34,34,34,.96);border:1px solid rgba(94,234,212,.25);color:#e8eef8;font-size:.85rem;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .25s}
+.gc-toast{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));top:auto;transform:translateX(-50%);max-width:min(88vw,420px);padding:7px 11px;border-radius:10px;background:rgba(34,34,34,.96);border:1px solid rgba(255,255,255,.10);color:#e8eef8;font-size:.72rem;font-weight:550;line-height:1.25;box-shadow:0 6px 18px rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .25s;text-align:center}
 .gc-toast.on{opacity:1}
 .lib-section{margin-top:6px}
 
@@ -1646,7 +1647,7 @@ body.gc-fs-on .bug-fab{display:none}
 /* CNC Helper Cloud — встроенный каталог */
 .cloud-panel{margin:14px 0}
 .cloud-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.cloud-updated-at{font-size:.68rem;font-weight:400;color:var(--muted);white-space:nowrap;letter-spacing:0}
+.cloud-updated-at{font-size:.58rem;font-weight:400;color:var(--muted);white-space:nowrap;letter-spacing:0;display:inline-flex;align-items:center;gap:4px}.cloud-updated-icon{font-size:.78rem;line-height:1}
 .cloud-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .cloud-actions .btn{flex:1 1 125px;min-width:0}
 .cloud-controls{display:grid;grid-template-columns:1fr;gap:8px;margin:10px 0}
@@ -1710,7 +1711,7 @@ body.gc-fs-on .bug-fab{display:none}
 .cloud-setup-description{margin:0;color:var(--muted);font-size:.82rem;line-height:1.45}
 .cloud-setup-section .btn{width:100%;min-height:44px}
 .cloud-setup-section input:not([hidden]){width:100%;min-height:46px}
-.cloud-pair-code{margin:0;padding:11px;border:1px solid var(--border);border-radius:10px;background:rgba(255,255,255,.025);color:var(--text);font-size:1.15rem;font-weight:600;letter-spacing:.14em;text-align:center}
+.cloud-pair-code{margin:10px 0 0;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:rgba(255,255,255,.025);color:var(--text);text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px}.cloud-pair-digits{font-size:1.2rem;font-weight:650;letter-spacing:.18em;line-height:1.25}.cloud-pair-hint{font-size:.68rem;font-weight:400;letter-spacing:0;color:var(--muted);line-height:1.2}
 .cloud-setup-device{padding-top:14px}
 .cloud-setup-device .btn{width:100%;min-height:42px}
 .cloud-setup-status:empty{display:none}
@@ -1828,7 +1829,7 @@ body.gc-fs-on .bug-fab{display:none}
   <button class="back" onclick="go('home')">← Назад</button>
   <header><h1>Документы</h1><p>Чертежи, программы и модели</p></header>
   <div class="card cloud-panel" id="cloudPanel">
-    <div class="section-title cloud-section-head"><span>Файлы CNC Helper Cloud</span><span class="cloud-updated-at" id="cloudUpdatedAt">Ещё не обновлялось</span></div>
+    <div class="section-title cloud-section-head"><span>Файлы CNC Helper Cloud</span><span class="cloud-updated-at" id="cloudUpdatedAt"><span class="cloud-updated-icon" aria-hidden="true">↻</span><span>Ещё не обновлялось</span></span></div>
     <div class="cloud-actions">
       <button class="btn btn-secondary" type="button" id="cloudSetupBtn" onclick="cloudSetupToggle()">Настроить облако</button>
       <button class="btn btn-secondary" type="button" onclick="cloudRefresh(true)">Обновить</button>
@@ -3351,7 +3352,7 @@ async function addDrawings() {
 var CNC_CLOUD_CFG_KEY='cncCloudApi';
 var CNC_CLOUD_API_URL='https://script.google.com/macros/s/AKfycbyzCI2iuva2kadzteJDoOThwgjVedEgPo7mUijjHlN87kp7RO_p1Dh_EE6bajDzp5Azpg/exec';
 var cncCloudFiles=[],cncCloudSeq=0,cncCloudTab=null,cncCloudView={open:{},limit:{}},cncCloudLoaded=false,cncCloudUpdatedAt=0;
-function cloudUpdatedLabel(){var el=document.getElementById('cloudUpdatedAt');if(!el)return;el.textContent=cncCloudUpdatedAt?'Обновлено '+new Date(cncCloudUpdatedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'Ещё не обновлялось';}
+function cloudUpdatedLabel(){var el=document.getElementById('cloudUpdatedAt');if(!el)return;var label=cncCloudUpdatedAt?new Date(cncCloudUpdatedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'—';el.innerHTML='<span class="cloud-updated-icon" aria-hidden="true">↻</span><span>'+label+'</span>'; }
 function cloudStatus(message,isError){
   var el=document.getElementById('cloudStatus');
   if(!el)return;
@@ -3401,7 +3402,7 @@ async function cloudCreateDeviceCode(){
   try{
     var result=await cloudApiRun('createDeviceCode');
     var output=document.getElementById('cloudPairCode');
-    output.textContent=result.code+' · действует 5 минут';
+    output.innerHTML='<span class="cloud-pair-digits">'+String(result.code).replace(/[^0-9]/g,'')+'</span><span class="cloud-pair-hint">Действует 5 минут</span>';
     output.hidden=false;
     cloudStatus('Введи этот код на новом устройстве. Код можно использовать только один раз.');
   }catch(e){cloudStatus(e.message,true);}
@@ -4521,7 +4522,7 @@ function go(id, fromPop) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById(id).classList.add('active');
   closeHistorySheet();
-  if(id==='home'){renderHistory();try{gcViewerSubUpdate();}catch(e){}}
+  if(id==='home'){renderHistory();try{gcViewerSubUpdate();}catch(e){}try{memoryHomeRefresh();}catch(e){}}
   if(id==='progPoints'&&typeof renderPoints==='function')renderPoints();
   if(id==='schedule')shInit();
   if(id==='drawings')cloudOnShow();
@@ -9880,7 +9881,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.54',APP_DATE='29.11.2026';
+var APP_VERSION='v142.55',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
@@ -9986,6 +9987,7 @@ async function memoryCacheSize(){var total=0;if(!('caches' in window))return 0;t
 async function memoryCollect(){var parts={programs:0,drawings:0,models:0,cache:0,other:0},ls=memoryLocalStorage();parts.programs+=ls.programs;parts.drawings+=ls.drawings;parts.models+=ls.models;parts.other+=ls.other;var dbs=[];try{if(indexedDB.databases)dbs=await indexedDB.databases();}catch(e){}var dbResults=await Promise.all(dbs.map(memoryReadDatabase));dbResults.forEach(function(d){if(d.name==='cncProgs')parts.programs+=d.bytes;else if(d.name==='CNC_Helper_Drawings')parts.drawings+=d.bytes;else if(d.name==='cncGc'||d.name==='cncGcModels')parts.models+=d.bytes;else parts.other+=d.bytes;});parts.cache=await memoryCacheSize();var measured=Object.keys(parts).reduce(function(s,k){return s+parts[k];},0),estimate=0;try{if(navigator.storage&&navigator.storage.estimate){var e=await navigator.storage.estimate();estimate=Number(e&&e.usage)||0;}}catch(e){}parts.other+=Math.max(0,estimate-measured);var total=Object.keys(parts).reduce(function(s,k){return s+parts[k];},0);return {parts:parts,total:total,estimate:estimate,measured:measured};}
 function memoryRender(data){var names=[['programs','Программы ЧПУ'],['drawings','Чертежи'],['models','3D-модели'],['cache','Кеш приложения'],['other','Настройки и прочее']],total=data.total||0,el=document.getElementById('memoryTotal'),center=document.getElementById('memoryDonutTotal'),sub=document.getElementById('memorySubtitle'),donut=document.getElementById('memoryDonut'),list=document.getElementById('memoryBreakdown');if(el)el.textContent=memoryFmt(total);if(center)center.textContent=memoryFmt(total);if(sub)sub.textContent=data.estimate?'Оценка занятого места в хранилище браузера':'Размер данных, которые удалось измерить';var stops=[],angle=0;names.forEach(function(row,i){var value=data.parts[row[0]]||0,pct=total?value/total*100:0,next=angle+pct*3.6;if(pct>0)stops.push(MEMORY_COLORS[i]+' '+angle.toFixed(2)+'deg '+next.toFixed(2)+'deg');angle=next;});if(donut)donut.style.background=stops.length?'conic-gradient('+stops.join(',')+')':'var(--card3)';if(list){list.innerHTML='';names.forEach(function(row,i){var value=data.parts[row[0]]||0,pct=total?value/total*100:0,item=document.createElement('div');item.className='memory-row';var label=document.createElement('div');label.className='memory-row-label';var dot=document.createElement('i');dot.className='memory-dot';dot.style.background=MEMORY_COLORS[i];label.appendChild(dot);var title=document.createElement('span');title.textContent=row[1];label.appendChild(title);var amount=document.createElement('div');amount.className='memory-row-value';amount.textContent=memoryFmt(value)+' · '+(pct<1&&pct>0?'<1':Math.round(pct))+'%';var bar=document.createElement('div');bar.className='memory-row-bar';var fill=document.createElement('i');fill.style.width=pct+'%';fill.style.background=MEMORY_COLORS[i];bar.appendChild(fill);item.appendChild(label);item.appendChild(amount);item.appendChild(bar);list.appendChild(item);});}}
 async function memoryRefresh(){var sub=document.getElementById('memorySubtitle');if(sub)sub.textContent='Обновляю статистику…';try{memoryRender(await memoryCollect());}catch(e){if(sub)sub.textContent='Не удалось получить полную статистику хранилища.';}}
+async function memoryHomeRefresh(){var storage=document.getElementById('appStorage');if(!storage)return;try{if(navigator.storage&&navigator.storage.estimate){var info=await navigator.storage.estimate();if(info&&Number.isFinite(info.usage))storage.textContent='Память: ~'+memoryFmt(info.usage);else storage.textContent='Память: статистика';}else storage.textContent='Память: статистика';}catch(e){storage.textContent='Память: статистика';}}
 function memoryOpen(){go('memoryScreen');memoryRefresh();}
 async function memoryClearCache(){if(!confirm('Очистить временный кеш CNC Helper?\n\nПрограммы, чертежи, модели, настройки и подключение к облаку останутся без изменений. Некоторые ресурсы будут загружены заново из интернета.'))return;var btn=document.getElementById('memoryClearBtn');if(btn){btn.disabled=true;btn.textContent='Очищаю…';}try{if('caches' in window){var names=await caches.keys();for(var i=0;i<names.length;i++)if(names[i].indexOf('cnc-helper-')===0)await caches.delete(names[i]);}if(btn){btn.textContent='Очистить кеш';btn.disabled=false;}try{gcToast('Кеш очищен',2500);}catch(e){}await memoryRefresh();}catch(e){if(btn){btn.textContent='Очистить кеш';btn.disabled=false;}try{gcToast('Не удалось полностью очистить кеш',4000);}catch(_){}}}
 
