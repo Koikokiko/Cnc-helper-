@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+ v142.49 | GPT-6 | 28.11.2026 | Добавлена привязка открытых облачных программ к вкладкам редактора, отслеживание локальных изменений и пакетная отправка всех изменённых программ в Google Drive после одного подтверждения. Перед заменой API проверяет ID, время изменения и контрольную сумму; прежняя версия переносится в «Архив копий». Конфликты пропускаются. Требует обновления CNC Helper API.
  v142.48 | GPT-6 | 28.11.2026 | В «Документах» убран отдельный блок локальной загрузки файлов. Пункты «Чертежи», «Программы» и «Модели» вынесены в отдельные экраны с возвратом в «Документы»; списки обновляются при открытии. Облачные функции и хранение не менялись.
  v142.47 | GPT-6 | 28.11.2026 | Кнопки «Программы», «Модели» и «Всё» работают как раскрывающиеся секции: первый тап показывает список, повторный тап по активной кнопке скрывает его; выбор другой секции переключает список. При открытии «Документов» список изначально свёрнут. Загрузка и операции с файлами не менялись.
  v142.46 | GPT-6 | 28.11.2026 | Убран резервный пункт «Открыть отдельный интерфейс Cloud» из «Документов». Код подключения сделан спокойнее по визуальному акценту, а поясняющее сообщение — компактным и нейтральным. Логика облака не менялась.
@@ -1805,6 +1806,7 @@ body.gc-fs-on .bug-fab{display:none}
     <div class="cloud-actions">
       <button class="btn btn-secondary" type="button" id="cloudSetupBtn" onclick="cloudSetupToggle()">Настроить облако</button>
       <button class="btn btn-secondary" type="button" onclick="cloudRefresh()">Обновить</button>
+      <button class="btn btn-secondary" type="button" id="cloudSyncAllBtn" onclick="cloudSyncAll()" hidden>Обновить всё</button>
       <button class="btn btn-secondary" type="button" id="cloudOrganizeBtn" onclick="cloudOrganizeFiles()">Разобрать файлы (0)</button>
       <button class="btn btn-secondary" type="button" onclick="cloudChooseUpload()">Загрузить в Cloud</button>
     </div>
@@ -3426,6 +3428,7 @@ async function cloudApiRun(functionName,parameters,config){
   var p=parameters||[],body={key:c.key||'',deviceToken:c.deviceToken||'',action:functionName};
   if(functionName==='listFiles')body.category=p[0];
   else if(functionName==='getFileContent')body.fileId=p[0];
+  else if(functionName==='syncUpdateFile'){body.fileId=p[0];body.expectedUpdated=p[1];body.expectedChecksum=p[2];body.fileName=p[3];body.mimeType=p[4];body.base64=p[5];}
   else if(functionName==='restoreFile'){body.fileId=p[0];body.ifExists=p[1];}
   else if(functionName==='uploadFile'){body.fileName=p[0];body.mimeType=p[1];body.base64=p[2];body.ifExists=p[3];}
   else if(functionName==='applyTidy')body.items=p[0];
@@ -3469,6 +3472,70 @@ async function cloudOrganizeFiles(){
   }
 }
 function cloudOnShow(){cloudLastButton();if(cloudConfig())cloudRefresh();}
+var cncCloudSyncState={safe:[],conflicts:[],cloudChanged:[]};
+function cloudLocalHash(value){
+  var s=String(value||''),h=2166136261;
+  for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}
+  return (h>>>0).toString(16);
+}
+function cloudSyncRecount(){
+  var tabs=tabsRestore().files||[],byId={},state={safe:[],conflicts:[],cloudChanged:[]};
+  (cncCloudFiles||[]).forEach(function(f){byId[String(f.id)]=f;});
+  tabs.forEach(function(t){
+    if(!t.cloudId||!t.cloudBaseHash)return;
+    var localChanged=cloudLocalHash(t.text)!==t.cloudBaseHash;
+    if(!localChanged)return;
+    var remote=byId[t.cloudId],remoteChanged=!remote||String(remote.updated||'')!==String(t.cloudUpdated||'');
+    var item={tabId:t.id,name:t.name||'Без имени',cloudId:t.cloudId,updated:t.cloudUpdated,checksum:t.cloudChecksum};
+    if(remoteChanged){state.conflicts.push(item);state.cloudChanged.push(item);}
+    else state.safe.push(item);
+  });
+  cncCloudSyncState=state;
+  var btn=document.getElementById('cloudSyncAllBtn');
+  if(btn){btn.hidden=state.safe.length===0;btn.textContent='Обновить всё ('+state.safe.length+')';}
+  return state;
+}
+function cloudSyncStatusFor(file){
+  var state=cncCloudSyncState||{},id=String(file&&file.id||'');
+  if((state.conflicts||[]).some(function(x){return x.cloudId===id;}))return 'Конфликт: изменено и на телефоне, и в облаке';
+  if((state.safe||[]).some(function(x){return x.cloudId===id;}))return 'Изменено на телефоне · ожидает отправки в облако';
+  var tabs=tabsRestore().files||[];
+  var bound=tabs.filter(function(t){return t.cloudId===id;})[0];
+  if(bound&&String(file.updated||'')!==String(bound.cloudUpdated||''))return 'В облаке произошли изменения';
+  return '';
+}
+async function cloudSyncOne(tabId){
+  tabsEnsure();
+  var tab=(gc.files||[]).filter(function(t){return String(t.id)===String(tabId);})[0];
+  if(!tab||!tab.cloudId)throw new Error('Локальная связь с облачным файлом не найдена.');
+  if(cloudLocalHash(tab.text)===tab.cloudBaseHash)return {status:'same'};
+  var current=(cncCloudFiles||[]).filter(function(f){return String(f.id)===String(tab.cloudId);})[0];
+  if(!current||String(current.updated||'')!==String(tab.cloudUpdated||''))throw new Error('Конфликт: облачная программа тоже изменилась.');
+  var blob=new Blob([String(tab.text||'')],{type:'text/plain;charset=utf-8'});
+  var base64=await cloudReadBase64(new File([blob],tab.name||'program.nc',{type:'text/plain'}));
+  var result=await cloudApiRun('syncUpdateFile',[tab.cloudId,tab.cloudUpdated,tab.cloudChecksum,tab.name||'program.nc','text/plain',base64]);
+  tab.cloudId=String(result.id||'');tab.cloudUpdated=String(result.updated||'');tab.cloudChecksum=String(result.checksum||'');tab.cloudBaseHash=cloudLocalHash(tab.text);
+  tabsSave();
+  return result;
+}
+async function cloudSyncAll(){
+  if(!cloudReady())return;
+  var state=cloudSyncRecount();
+  if(!state.safe.length){cloudStatus('Нет программ, ожидающих отправки.');return;}
+  var names=state.safe.map(function(x){return '• '+x.name;}).join('\n');
+  var conflictText=state.conflicts.length?'\n\nКонфликты пропущены: '+state.conflicts.length+'.':'';
+  if(!confirm('Обновить на Google Диске '+state.safe.length+' программ?\n\n'+names+conflictText+'\n\nСтарые версии будут помещены в «Архив копий».'))return;
+  var done=0,failed=[];
+  for(var i=0;i<state.safe.length;i++){
+    var item=state.safe[i];
+    try{await cloudSyncOne(item.tabId);done++;}
+    catch(e){failed.push(item.name+': '+(e.message||'ошибка'));}
+    cloudStatus('Обновление в облаке: '+(i+1)+' из '+state.safe.length+'…');
+  }
+  await cloudRefresh();
+  cloudStatus('Обновлено: '+done+(failed.length?' · не удалось: '+failed.length:''),failed.length>0);
+  if(failed.length)alert('Не удалось обновить:\n'+failed.join('\n'));
+}
 async function cloudRefresh(){
   if(!cloudReady())return;
   var seq=++cncCloudSeq;   // ответ на старый запрос не перетирает новый
@@ -3479,6 +3546,7 @@ async function cloudRefresh(){
     var data=await cloudApiRun('listFiles',['Все файлы']);
     if(seq!==cncCloudSeq)return;
     cncCloudFiles=(data&&Array.isArray(data.files))?data.files:[];
+    cloudSyncRecount();
     cloudRenderList();
     var n=cncCloudFiles.length;
     var inboxCount=0;
@@ -3615,6 +3683,8 @@ function cloudDocRow(box,info){
   var name=document.createElement('strong');name.textContent=file.name||'Без имени';
   var details=document.createElement('small');details.textContent=cloudMeta(info,false);
   meta.appendChild(name);meta.appendChild(details);
+  var syncNote=cloudSyncStatusFor(file);
+  if(syncNote){var note=document.createElement('small');note.className='subtle-note';note.textContent=syncNote;note.style.color=syncNote.indexOf('Конфликт')===0?'#e6b84f':'#e6b84f';meta.appendChild(note);}
   var actions=document.createElement('div');actions.className='cloud-file-actions';
   if(info.kind==='program'||info.kind==='model'){
     var open=document.createElement('button');open.type='button';open.textContent='В 3D Viewer';
@@ -3623,6 +3693,7 @@ function cloudDocRow(box,info){
   }else if(file.url){
     var openLink=document.createElement('a');openLink.href=file.url;openLink.target='_blank';openLink.rel='noopener noreferrer';openLink.textContent='Открыть';actions.appendChild(openLink);
   }
+  if(syncNote.indexOf('ожидает отправки')>=0){var syncBtn=document.createElement('button');syncBtn.type='button';syncBtn.textContent='Обновить в облаке';syncBtn.onclick=async function(){if(!confirm('Отправить локальную версию «'+file.name+'» в облако? Старая версия будет помещена в архив.'))return;try{var bound=tabsRestore().files.filter(function(t){return t.cloudId===String(file.id);})[0];if(!bound)throw new Error('Локальная программа не найдена.');tabsEnsure();await cloudSyncOne(bound.id);await cloudRefresh();cloudStatus('Программа обновлена в облаке.');}catch(e){cloudStatus(e.message||'Не удалось обновить программу.',true);}};actions.appendChild(syncBtn);}
   var download=document.createElement('button');download.type='button';download.textContent='Скачать';
   download.onclick=function(){cloudDownload(file,download);};
   actions.appendChild(download);
@@ -3719,6 +3790,11 @@ async function cloudOpenInViewer(file,kind){
       var code=new TextDecoder('utf-8').decode(bytes).replace(/^\uFEFF/,'');
       if(!code.trim())throw new Error('Программа пустая.');
       gcTabsIncoming([{name:cloudInfo(file).openName||'Программа',text:code}],0,false);
+      tabsEnsure();
+      var openedTab=gc.files[gc.act];
+      openedTab.cloudId=String(data.id||file.id);openedTab.cloudUpdated=String(data.updated||file.updated||'');
+      openedTab.cloudChecksum=String(data.checksum||'');openedTab.cloudBaseHash=cloudLocalHash(code);
+      tabsSave();
       gc.edTab=gc.act;gcOpenViewer();
       cloudRecentAdd(file);
       cloudStatus('Программа открыта в 3D Viewer: '+file.name);
@@ -5128,7 +5204,7 @@ function tabsRestore() {
   var r = null;
   try {
     var d = JSON.parse(localStorage.getItem(TABS_KEY) || 'null');
-    if (d && Array.isArray(d.files) && d.files.length) r = { files: d.files.map(function (f) { return { id: String(f && f.id || ''), name: String(f && f.name || ''), text: String(f && f.text || '') }; }), act: d.act | 0 };
+    if (d && Array.isArray(d.files) && d.files.length) r = { files: d.files.map(function (f) { return { id: String(f && f.id || ''), name: String(f && f.name || ''), text: String(f && f.text || ''), cloudId: String(f && f.cloudId || ''), cloudUpdated: String(f && f.cloudUpdated || ''), cloudChecksum: String(f && f.cloudChecksum || ''), cloudBaseHash: String(f && f.cloudBaseHash || '') }; }), act: d.act | 0 };
   } catch (e) {}
   if (!r) {
     var old = '';
@@ -5152,7 +5228,7 @@ function tabsEnsure() {
 var _tabsSaveFail = false;
 function tabsSave() {
   try {
-    localStorage.setItem(TABS_KEY, JSON.stringify({ v: 1, act: gc.act || 0, files: (gc.files || []).map(function (f) { return { id: String(f && f.id || ''), name: String(f && f.name || ''), text: String(f && f.text || '') }; }) }));
+    localStorage.setItem(TABS_KEY, JSON.stringify({ v: 1, act: gc.act || 0, files: (gc.files || []).map(function (f) { return { id: String(f && f.id || ''), name: String(f && f.name || ''), text: String(f && f.text || ''), cloudId: String(f && f.cloudId || ''), cloudUpdated: String(f && f.cloudUpdated || ''), cloudChecksum: String(f && f.cloudChecksum || ''), cloudBaseHash: String(f && f.cloudBaseHash || '') }; }) }));
     _tabsSaveFail = false; return true;
   } catch (e) {
     if (!_tabsSaveFail) { _tabsSaveFail = true; try { gcToast('Вкладки не сохранились: память браузера заполнена', 8000); } catch (e2) {} }
@@ -9673,7 +9749,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.48',APP_DATE='28.11.2026';
+var APP_VERSION='v142.49',APP_DATE='28.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
