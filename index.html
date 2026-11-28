@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+ v142.51 | GPT-6 | 28.11.2026 | Добавлена страница «Память» с распределением занятого места и безопасной очисткой кеша; строка памяти размещена компактно под версией. В «Документах» индикатор изменений сделан компактным, действия перенесены на отдельную строку на телефоне, меню файла оформлено компактной нижней панелью.
  v142.50 | GPT-6 | 28.11.2026 | Добавлена загрузка обновлённой облачной программы на телефон с защитой от перезаписи локальных правок; на главном экране под версией показан примерный объём хранилища браузера. Сохранена пакетная отправка локально изменённых программ в Cloud.
  v142.49 | GPT-6 | 28.11.2026 | Добавлена привязка открытых облачных программ к вкладкам редактора, отслеживание локальных изменений и пакетная отправка всех изменённых программ в Google Drive после одного подтверждения. Перед заменой API проверяет ID, время изменения и контрольную сумму; прежняя версия переносится в «Архив копий». Конфликты пропускаются. Требует обновления CNC Helper API.
  v142.48 | GPT-6 | 28.11.2026 | В «Документах» убран отдельный блок локальной загрузки файлов. Пункты «Чертежи», «Программы» и «Модели» вынесены в отдельные экраны с возвратом в «Документы»; списки обновляются при открытии. Облачные функции и хранение не менялись.
@@ -1500,7 +1501,9 @@ body[data-screen="home"] .bug-fab{top:calc(30px + env(safe-area-inset-top));righ
 body[data-screen="gcodeView"] .bug-fab{right:66px}
 body.ed-open .bug-fab{top:calc(10px + env(safe-area-inset-top));right:112px}
 
-.app-ver{text-align:center;color:var(--muted);font-size:.74rem;margin:16px 0 4px;opacity:.7}
+.app-ver{text-align:center;color:var(--muted);font-size:.74rem;margin:16px 0 1px;opacity:.7}
+.app-storage-btn{display:block;width:100%;margin:0 0 10px;padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:.72rem;line-height:1.35;opacity:.72;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.app-storage-btn:active{opacity:1;color:var(--text)}
 .bug-sheet{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;padding-top:env(safe-area-inset-top);overscroll-behavior:none;-webkit-overflow-scrolling:touch}
 .bug-card{width:100%;max-width:440px;max-height:min(88vh,calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#151619;border:1px solid var(--line);border-radius:26px 26px 0 0;padding:max(16px,env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
 .bug-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
@@ -1642,13 +1645,19 @@ body.gc-fs-on .bug-fab{display:none}
 .cloud-actions .btn{flex:1 1 125px;min-width:0}
 .cloud-controls{display:grid;grid-template-columns:1fr;gap:8px;margin:10px 0}
 .cloud-controls input,.cloud-controls select{width:100%;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card2);color:var(--text);font:inherit;font-size:.88rem}
-.cloud-file-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
-.cloud-file-meta{min-width:0;flex:1}
+.cloud-file-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-width:0;padding:12px 0;border-top:1px solid var(--line)}
+.cloud-file-meta{min-width:0;flex:1;overflow-wrap:anywhere}
+.cloud-sync-note{display:inline-flex;max-width:100%;box-sizing:border-box;margin-top:5px;padding:3px 7px;border-radius:7px;background:rgba(211,166,75,.09);color:#c6a45f!important;font-size:.68rem;line-height:1.3;white-space:normal;overflow-wrap:anywhere;vertical-align:top}
+.cloud-sync-note.is-conflict{background:rgba(211,125,75,.1);color:#d39a72!important}
 .cloud-file-meta strong{display:block;font-size:.9rem;overflow-wrap:anywhere}
 .cloud-file-meta small{display:block;margin-top:4px;color:var(--muted);font-size:.75rem;line-height:1.4}
 .cloud-file-actions{display:flex;gap:10px;flex-shrink:0}
 .cloud-file-actions a{font-size:.8rem;color:var(--accent);text-decoration:none;white-space:nowrap}
 .cloud-status-error{color:#e28b83}
+.memory-summary{text-align:center;padding:18px 16px}.memory-total{font-size:1.7rem;font-weight:750;letter-spacing:-.03em;color:var(--text);font-variant-numeric:tabular-nums}.memory-summary>.subtle-note{margin:3px 0 0;font-size:.75rem}
+.memory-donut{width:190px;height:190px;margin:18px auto 4px;border-radius:50%;display:grid;place-items:center;background:var(--card3);position:relative}.memory-donut:before{content:"";position:absolute;inset:18px;border-radius:50%;background:var(--card)}.memory-donut-center{position:relative;z-index:1;display:grid;gap:2px;justify-items:center}.memory-donut-center strong{font-size:1.12rem;font-variant-numeric:tabular-nums}.memory-donut-center small{font-size:.68rem;color:var(--muted)}
+.memory-details{padding:16px}.memory-details .section-title{margin-bottom:14px}.memory-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;padding:9px 0;border-top:1px solid var(--line)}.memory-row:first-child{border-top:0}.memory-row-label{display:flex;align-items:center;gap:8px;min-width:0;font-size:.84rem}.memory-dot{width:9px;height:9px;flex:0 0 9px;border-radius:50%}.memory-row-value{font-size:.82rem;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--text)}.memory-row-bar{grid-column:1/-1;height:5px;border-radius:99px;background:var(--card3);overflow:hidden}.memory-row-bar i{display:block;height:100%;border-radius:99px;width:0}
+.memory-cache-card{padding:16px}.memory-cache-card .subtle-note{margin:0 0 12px;font-size:.78rem;line-height:1.45}.memory-cache-card .btn{width:100%;min-height:42px}.memory-footnote{margin:10px 4px 20px;text-align:center;font-size:.7rem;line-height:1.4}
 .cloud-sheet{z-index:3500;align-items:flex-start;padding-top:calc(12px + env(safe-area-inset-top))}
 .cloud-pick-search{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card2);color:var(--text);font:inherit;font-size:1rem}
 .cloud-tabs{display:flex;gap:6px;margin:10px 0}
@@ -1708,7 +1717,13 @@ body.gc-fs-on .bug-fab{display:none}
 .cloud-check-all{font-weight:700;border-bottom:1px solid var(--line)}
 .gc-zero-card .cloud-choice button:disabled{opacity:.45}
 .cloud-tidy-go{position:sticky;bottom:-16px;z-index:1;padding-bottom:8px;background:#151619}
-@media(max-width:390px){.cloud-file-row{align-items:flex-start}.cloud-file-actions{gap:8px}}
+@media(max-width:520px){.cloud-file-row{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}.cloud-file-actions{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:5px 12px;max-width:100%}.cloud-file-actions button,.cloud-file-actions a{font-size:.76rem}.cloud-file-actions button.cloud-more{min-width:24px;padding:2px 4px}}
+.cloud-sheet.cloud-file-menu-sheet{align-items:flex-end;justify-content:center;padding:0 10px calc(10px + env(safe-area-inset-bottom))}
+.cloud-file-menu-sheet .gc-zero-card{width:100%;max-width:420px;padding:14px 14px 10px;border-radius:18px 18px 14px 14px}
+.cloud-file-menu-sheet .gc-zero-title{margin:0 0 7px;font-size:.92rem}
+.cloud-file-menu-sheet .cloud-line{margin:4px 0 9px;font-size:.78rem;line-height:1.35;color:var(--muted)}
+.cloud-file-menu-sheet .cloud-choice button{min-height:39px;margin-top:6px;padding:8px 12px;font-size:.84rem}
+.cloud-file-menu-sheet .gc-zero-close{min-height:36px;margin-top:6px;font-size:.8rem}
 
 </style>
 </head>
@@ -1795,7 +1810,7 @@ body.gc-fs-on .bug-fab{display:none}
     <div><div>Баги и заметки</div><div id="bugHomeSub" style="font-size:.78rem;color:var(--muted);margin-top:2px">Записей: 0</div></div>
   </button>
   <div class="app-ver" id="appVer"></div>
-  <div class="app-ver" id="appStorage"></div>
+  <button class="app-storage-btn" id="appStorage" type="button" onclick="memoryOpen()">Память: рассчитываю…</button>
 
 </div>
 
@@ -1894,6 +1909,16 @@ body.gc-fs-on .bug-fab{display:none}
   <button class="back" onclick="go('drawings')">← Назад</button>
   <header><h1>Модели</h1><p>Сохранённые 3D-модели</p></header>
   <div class="prog-folder"><div class="prog-list" id="modelList"><div class="prog-empty">Нет сохранённых моделей</div></div></div>
+</div>
+
+<!-- STORAGE -->
+<div class="screen" id="memoryScreen">
+  <button class="back" type="button" onclick="go('home')">← Назад</button>
+  <header><h1>Память</h1><p>Использование хранилища CNC Helper</p></header>
+  <div class="card memory-summary"><div class="memory-total" id="memoryTotal">Рассчитываю…</div><div class="subtle-note" id="memorySubtitle">Подсчёт данных приложения</div><div class="memory-donut" id="memoryDonut" role="img" aria-label="Распределение занятого места"><div class="memory-donut-center"><strong id="memoryDonutTotal">—</strong><small>занято</small></div></div></div>
+  <div class="card memory-details"><div class="section-title">Что занимает место</div><div id="memoryBreakdown"><p class="subtle-note">Подготавливаю статистику…</p></div></div>
+  <div class="card memory-cache-card"><div class="section-title">Временные данные</div><p class="subtle-note">Очистка удаляет только кеш приложения. Программы ЧПУ, чертежи, модели, настройки и подключение к облаку не затрагиваются.</p><button class="btn btn-secondary" type="button" id="memoryClearBtn" onclick="memoryClearCache()">Очистить кеш</button></div>
+  <p class="subtle-note memory-footnote">Размеры и проценты ориентировочные: браузер учитывает служебные расходы хранилища отдельно.</p>
 </div>
 
 <!-- REFERENCE -->
@@ -3704,7 +3729,7 @@ function cloudDocRow(box,info){
   var details=document.createElement('small');details.textContent=cloudMeta(info,false);
   meta.appendChild(name);meta.appendChild(details);
   var syncNote=cloudSyncStatusFor(file);
-  if(syncNote){var note=document.createElement('small');note.className='subtle-note';note.textContent=syncNote;note.style.color=syncNote.indexOf('Конфликт')===0?'#e6b84f':'#e6b84f';meta.appendChild(note);}
+  if(syncNote){var note=document.createElement('small');note.className='cloud-sync-note'+(syncNote.indexOf('Конфликт')===0?' is-conflict':'');note.textContent=syncNote;meta.appendChild(note);}
   var actions=document.createElement('div');actions.className='cloud-file-actions';
   if(info.kind==='program'||info.kind==='model'){
     var open=document.createElement('button');open.type='button';open.textContent='В 3D Viewer';
@@ -4052,7 +4077,7 @@ function cloudErrorText(error,fallback){
 // меню одного файла
 function cloudFileMenu(file){
   if(!cloudReady()||cloudTidying||cloudUploading)return;
-  var sh=cloudSheet('Файл','<div class="cloud-modal-body"></div>'),box=sh.querySelector('.cloud-modal-body'),busy=false;
+  var sh=cloudSheet('Файл','<div class="cloud-modal-body"></div>');sh.classList.add('cloud-file-menu-sheet');var box=sh.querySelector('.cloud-modal-body'),busy=false;
   function say(t,err){var st=box.querySelector('.cloud-say');if(st){st.textContent=t;st.classList.toggle('cloud-status-error',!!err);}}
   async function run(action,params,wait,okText){
     if(busy)return;
@@ -9770,7 +9795,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.50',APP_DATE='28.11.2026';
+var APP_VERSION='v142.51',APP_DATE='28.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
@@ -9866,11 +9891,24 @@ function bugCopy(){
   var fb=function(){try{var ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(ta);ta.focus();ta.select();ta.setSelectionRange(0,t.length);var ok=document.execCommand('copy');document.body.removeChild(ta);if(ok)done();else gcToast('Не удалось скопировать',4000);}catch(e){try{gcToast('Не удалось скопировать',4000);}catch(_){}}};
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,fb);}else fb();
 }
+
+var MEMORY_COLORS=['#4b90d0','#42a58b','#d3a64b','#8b83c7','#858b95'];
+function memoryFmt(bytes){var n=Math.max(0,Number(bytes)||0);if(n<1024)return Math.round(n)+' Б';if(n<1048576)return (n/1024).toFixed(1)+' КБ';return (n/1048576).toFixed(n/1048576<10?1:0)+' МБ';}
+function memoryValueBytes(v,seen){if(v==null)return 0;if(typeof v==='string')return new Blob([v]).size;if(typeof v==='number'||typeof v==='boolean')return 8;if(typeof Blob!=='undefined'&&v instanceof Blob)return v.size;if(v instanceof ArrayBuffer)return v.byteLength;if(ArrayBuffer.isView(v))return v.byteLength;if(typeof v!=='object')return 0;seen=seen||[];if(seen.indexOf(v)>=0)return 0;seen.push(v);var sum=0;if(Array.isArray(v))v.forEach(function(x){sum+=memoryValueBytes(x,seen);});else Object.keys(v).forEach(function(k){sum+=new Blob([k]).size+memoryValueBytes(v[k],seen);});return sum;}
+function memoryLocalStorage(){var out={programs:0,drawings:0,models:0,other:0};try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i)||'',v=localStorage.getItem(k)||'',n=new Blob([k,v]).size;if(k==='cncTabs_v1'||/^cncCloud/.test(k))out.programs+=n;else if(/drawing/i.test(k))out.drawings+=n;else if(/cnc_model_folder|cncGcMdl|cncGcLook|cncGcMdlBr/i.test(k))out.models+=n;else out.other+=n;}}catch(e){}return out;}
+function memoryReadDatabase(info){return new Promise(function(resolve){var name=info&&info.name;if(!name||!window.indexedDB){resolve({name:name,bytes:0});return;}var req;try{req=indexedDB.open(name);}catch(e){resolve({name:name,bytes:0});return;}req.onsuccess=function(){var db=req.result,total=0,stores=Array.from(db.objectStoreNames),left=stores.length;if(!left){db.close();resolve({name:name,bytes:0});return;}stores.forEach(function(store){try{var tx=db.transaction(store,'readonly'),q=tx.objectStore(store).getAll();q.onsuccess=function(){(q.result||[]).forEach(function(v){total+=memoryValueBytes(v);});};tx.oncomplete=function(){left--;if(!left){db.close();resolve({name:name,bytes:total});}};tx.onerror=tx.onabort=function(){left--;if(!left){db.close();resolve({name:name,bytes:total});}};}catch(e){left--;if(!left){db.close();resolve({name:name,bytes:total});}}});};req.onerror=function(){resolve({name:name,bytes:0});};});}
+async function memoryCacheSize(){var total=0;if(!('caches' in window))return 0;try{var names=await caches.keys();for(var i=0;i<names.length;i++){if(names[i].indexOf('cnc-helper-')!==0)continue;var cache=await caches.open(names[i]),keys=await cache.keys();for(var j=0;j<keys.length;j++){try{var res=await cache.match(keys[j]);if(res)total+=(await res.clone().blob()).size;}catch(e){}}}}catch(e){}return total;}
+async function memoryCollect(){var parts={programs:0,drawings:0,models:0,cache:0,other:0},ls=memoryLocalStorage();parts.programs+=ls.programs;parts.drawings+=ls.drawings;parts.models+=ls.models;parts.other+=ls.other;var dbs=[];try{if(indexedDB.databases)dbs=await indexedDB.databases();}catch(e){}var dbResults=await Promise.all(dbs.map(memoryReadDatabase));dbResults.forEach(function(d){if(d.name==='cncProgs')parts.programs+=d.bytes;else if(d.name==='CNC_Helper_Drawings')parts.drawings+=d.bytes;else if(d.name==='cncGc'||d.name==='cncGcModels')parts.models+=d.bytes;else parts.other+=d.bytes;});parts.cache=await memoryCacheSize();var measured=Object.keys(parts).reduce(function(s,k){return s+parts[k];},0),estimate=0;try{if(navigator.storage&&navigator.storage.estimate){var e=await navigator.storage.estimate();estimate=Number(e&&e.usage)||0;}}catch(e){}parts.other+=Math.max(0,estimate-measured);var total=Object.keys(parts).reduce(function(s,k){return s+parts[k];},0);return {parts:parts,total:total,estimate:estimate,measured:measured};}
+function memoryRender(data){var names=[['programs','Программы ЧПУ'],['drawings','Чертежи'],['models','3D-модели'],['cache','Кеш приложения'],['other','Настройки и прочее']],total=data.total||0,el=document.getElementById('memoryTotal'),center=document.getElementById('memoryDonutTotal'),sub=document.getElementById('memorySubtitle'),donut=document.getElementById('memoryDonut'),list=document.getElementById('memoryBreakdown');if(el)el.textContent=memoryFmt(total);if(center)center.textContent=memoryFmt(total);if(sub)sub.textContent=data.estimate?'Оценка занятого места в хранилище браузера':'Размер данных, которые удалось измерить';var stops=[],angle=0;names.forEach(function(row,i){var value=data.parts[row[0]]||0,pct=total?value/total*100:0,next=angle+pct*3.6;if(pct>0)stops.push(MEMORY_COLORS[i]+' '+angle.toFixed(2)+'deg '+next.toFixed(2)+'deg');angle=next;});if(donut)donut.style.background=stops.length?'conic-gradient('+stops.join(',')+')':'var(--card3)';if(list){list.innerHTML='';names.forEach(function(row,i){var value=data.parts[row[0]]||0,pct=total?value/total*100:0,item=document.createElement('div');item.className='memory-row';var label=document.createElement('div');label.className='memory-row-label';var dot=document.createElement('i');dot.className='memory-dot';dot.style.background=MEMORY_COLORS[i];label.appendChild(dot);var title=document.createElement('span');title.textContent=row[1];label.appendChild(title);var amount=document.createElement('div');amount.className='memory-row-value';amount.textContent=memoryFmt(value)+' · '+(pct<1&&pct>0?'<1':Math.round(pct))+'%';var bar=document.createElement('div');bar.className='memory-row-bar';var fill=document.createElement('i');fill.style.width=pct+'%';fill.style.background=MEMORY_COLORS[i];bar.appendChild(fill);item.appendChild(label);item.appendChild(amount);item.appendChild(bar);list.appendChild(item);});}}
+async function memoryRefresh(){var sub=document.getElementById('memorySubtitle');if(sub)sub.textContent='Обновляю статистику…';try{memoryRender(await memoryCollect());}catch(e){if(sub)sub.textContent='Не удалось получить полную статистику хранилища.';}}
+function memoryOpen(){go('memoryScreen');memoryRefresh();}
+async function memoryClearCache(){if(!confirm('Очистить временный кеш CNC Helper?\n\nПрограммы, чертежи, модели, настройки и подключение к облаку останутся без изменений. Некоторые ресурсы будут загружены заново из интернета.'))return;var btn=document.getElementById('memoryClearBtn');if(btn){btn.disabled=true;btn.textContent='Очищаю…';}try{if('caches' in window){var names=await caches.keys();for(var i=0;i<names.length;i++)if(names[i].indexOf('cnc-helper-')===0)await caches.delete(names[i]);}if(btn){btn.textContent='Очистить кеш';btn.disabled=false;}try{gcToast('Кеш очищен',2500);}catch(e){}await memoryRefresh();}catch(e){if(btn){btn.textContent='Очистить кеш';btn.disabled=false;}try{gcToast('Не удалось полностью очистить кеш',4000);}catch(_){}}}
+
 document.body.setAttribute('data-screen','home');
 (function(){
   var v=document.getElementById('appVer');if(v)v.textContent=APP_VERSION+' · '+APP_DATE;
   var storage=document.getElementById('appStorage');
-  if(storage&&navigator.storage&&navigator.storage.estimate){navigator.storage.estimate().then(function(info){if(info&&Number.isFinite(info.usage)){var mb=info.usage/1048576;storage.textContent='Память: ~'+(mb<10?mb.toFixed(1):Math.round(mb))+' МБ';}}).catch(function(){});}
+  if(storage&&navigator.storage&&navigator.storage.estimate){navigator.storage.estimate().then(function(info){if(info&&Number.isFinite(info.usage)){storage.textContent='Память: ~'+memoryFmt(info.usage);}}).catch(function(){if(storage)storage.textContent='Память: статистика';});}
   bugBadge();
 })();
 </script>
