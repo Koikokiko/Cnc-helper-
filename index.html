@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+ v142.44 | GPT-6 | 28.11.2026 | Настройки облака вынесены в отдельное адаптивное модальное меню с тремя визуально разделёнными способами подключения; добавлены заголовок, закрытие по кнопке/фону и отдельный статус. Логика авторизации и файловые операции не менялись.
  v142.43 | GPT-6 | 28.11.2026 | Подключение нового устройства по одноразовому 8-значному коду (5 минут); отдельный токен устройства, на сервере только хеш; старый APP_KEY сохранён. Адрес API встроен в приложение. Не проверено на реальном Apps Script/iPhone.
  v142.42 | Claude Sonnet 5.5 | 28.11.2026 | Облако, этап 3. «Документы» → «Навести порядок»: сначала список (с галочками), изменения только по «Выполнить»: одинаковые копии программ → «Архив копий»; имена без .nc, « 2», .copy → .nc; программы из «Других файлов» → «Программы ЧПУ»; разные версии одного номера остаются все, дополнительные «(2)», «(3)». Отчёт, прошлый отчёт в localStorage cncCloudTidy. У файла кнопка «⋯»: «Переименовать», «В архив копий». Ничего не удаляется. Требует обновлённый CNC Helper API (planTidy, applyTidy, renameFile, archiveFile). Дальше по плану: карточки деталей; фото.
  v142.41 | Claude Sonnet 5.5 | 28.11.2026 | Облако, этап 2. Загрузка из «Документов»: ход «N из M», окно отчёта (добавлены по папкам, заменены, пропущены, ошибки, «Повторить», «Остановить»), «Последний отчёт» (localStorage cncCloudReport). Защита от копий (API ifExists check/replace/both): такой же файл пропускается; другое содержимое под тем же именем — «Заменить / Оставить обе / Пропустить»; программы без расширения, « 2», .copy сохраняются как .nc. Замена не удаляет: старая версия в папке «Архив копий», в приложении список и «Вернуть». «В облако» из редактора — те же правила. Требует обновлённый CNC Helper API.
@@ -1670,7 +1671,28 @@ body.gc-fs-on .bug-fab{display:none}
 .cloud-pick-list{max-height:46vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .gc-zero-card .cloud-pick-list button{display:block;width:100%;min-height:44px;margin-bottom:6px;padding:8px 12px;text-align:left;overflow-wrap:anywhere;font:inherit;font-size:.9rem}
 .cloud-sheet .gc-zero-close{width:100%;min-height:44px;margin-top:8px}
-.cloud-setup[hidden],.cloud-setup .btn[hidden]{display:none}
+.cloud-setup-overlay[hidden]{display:none}
+.cloud-setup-overlay{position:fixed;inset:0;z-index:1200;display:flex;align-items:flex-end;justify-content:center;padding:16px;background:rgba(0,0,0,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.cloud-setup-card{width:min(100%,520px);max-height:min(88dvh,820px);display:flex;flex-direction:column;overflow:hidden;background:#151619;border:1px solid #303238;border-radius:22px;box-shadow:0 24px 80px rgba(0,0,0,.5)}
+.cloud-setup-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 20px 16px;border-bottom:1px solid var(--line);flex:0 0 auto}
+.cloud-setup-kicker{font-size:.68rem;letter-spacing:.14em;color:var(--muted);font-weight:700}
+.cloud-setup-head h2{margin:5px 0 0;font-size:1.25rem;font-weight:700;color:var(--text)}
+.cloud-setup-close{width:38px;height:38px;flex:0 0 38px;border:1px solid var(--line);border-radius:50%;background:#202125;color:var(--text);font-size:1rem}
+.cloud-setup-body{padding:16px 20px max(20px,env(safe-area-inset-bottom));overflow-y:auto;-webkit-overflow-scrolling:touch}
+.cloud-setup-section{padding:15px 0;border-bottom:1px solid var(--line);display:grid;gap:9px}
+.cloud-setup-section:first-child{padding-top:2px}
+.cloud-setup-section-title{font-size:.96rem;font-weight:700;color:var(--text)}
+.cloud-setup-description{margin:0;color:var(--muted);font-size:.82rem;line-height:1.45}
+.cloud-setup-section .btn{width:100%;min-height:44px}
+.cloud-setup-section input:not([hidden]){width:100%;min-height:46px}
+.cloud-pair-code{margin:0;padding:13px;border:1px solid rgba(75,144,208,.35);border-radius:12px;background:rgba(75,144,208,.09);color:var(--text);font-size:1.35rem;font-weight:800;letter-spacing:.2em;text-align:center}
+.cloud-setup-device{padding-top:14px}
+.cloud-setup-device .btn{width:100%;min-height:42px}
+.cloud-setup-status:empty{display:none}
+.cloud-setup-status{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:#202125;line-height:1.4}
+.cloud-setup-overlay .btn[hidden]{display:none}
+@media(min-width:600px){.cloud-setup-overlay{align-items:center}.cloud-setup-card{max-height: min(86vh,820px)}}
+@media(max-width:390px){.cloud-setup-overlay{padding:8px}.cloud-setup-card{max-height:92dvh;border-radius:18px}.cloud-setup-head{padding:16px 16px 13px}.cloud-setup-body{padding:14px 16px max(16px,env(safe-area-inset-bottom))}}
 .cloud-file-actions button{font:inherit;font-size:.8rem;color:var(--accent);background:none;border:0;padding:4px 0;white-space:nowrap}
 .cloud-file-actions button.cloud-more{min-width:28px;font-size:1.1rem;line-height:1}
 .cloud-check{display:flex;align-items:flex-start;gap:10px;min-height:40px;padding:8px 0;color:var(--text);cursor:pointer}
@@ -1785,17 +1807,38 @@ body.gc-fs-on .bug-fab{display:none}
       <button class="btn btn-secondary" type="button" id="cloudOrganizeBtn" onclick="cloudOrganizeFiles()">Разобрать файлы (0)</button>
       <button class="btn btn-secondary" type="button" onclick="cloudChooseUpload()">Загрузить в Cloud</button>
     </div>
-    <div class="cloud-controls cloud-setup" id="cloudSetup" hidden>
-      <input id="cloudApiUrl" type="url" placeholder="Адрес API" aria-label="Адрес API" autocomplete="off" autocapitalize="off" spellcheck="false" hidden>
-      <input id="cloudApiKey" type="password" placeholder="Ключ APP_KEY" aria-label="Ключ APP_KEY" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <button class="btn btn-secondary" type="button" id="cloudSaveBtn" onclick="cloudSetupSave()">Подключить по ключу APP_KEY</button>
-      <div class="cloud-pairing" style="display:grid;gap:8px;margin-top:8px">
-        <button class="btn btn-secondary" type="button" id="cloudCreateCodeBtn" onclick="cloudCreateDeviceCode()">Создать код для нового устройства</button>
-        <p id="cloudPairCode" class="subtle-note" hidden style="font-size:1.15rem;font-weight:700;letter-spacing:.18em;text-align:center"></p>
-        <input id="cloudPairInput" type="text" inputmode="numeric" maxlength="8" placeholder="8-значный код с другого устройства" aria-label="Код подключения" autocomplete="one-time-code">
-        <button class="btn btn-secondary" type="button" id="cloudPairBtn" onclick="cloudPairDevice()">Подключить это устройство</button>
+    <div class="cloud-setup-overlay" id="cloudSetup" hidden onclick="if(event.target===this)cloudSetupToggle()">
+      <div class="cloud-setup-card" role="dialog" aria-modal="true" aria-labelledby="cloudSetupTitle">
+        <div class="cloud-setup-head">
+          <div><div class="cloud-setup-kicker">CNC HELPER CLOUD</div><h2 id="cloudSetupTitle">Подключение</h2></div>
+          <button type="button" class="cloud-setup-close" onclick="cloudSetupToggle()" aria-label="Закрыть">✕</button>
+        </div>
+        <div class="cloud-setup-body">
+          <section class="cloud-setup-section">
+            <div class="cloud-setup-section-title">Подключить новое устройство</div>
+            <p class="cloud-setup-description">Введи одноразовый код, созданный на уже подключённом устройстве.</p>
+            <input id="cloudPairInput" type="text" inputmode="numeric" maxlength="8" placeholder="8-значный код" aria-label="Код подключения" autocomplete="one-time-code">
+            <button class="btn" type="button" id="cloudPairBtn" onclick="cloudPairDevice()">Подключить это устройство</button>
+          </section>
+          <section class="cloud-setup-section">
+            <div class="cloud-setup-section-title">Подключить другое устройство</div>
+            <p class="cloud-setup-description">Создай одноразовый код на этом устройстве. Он действует 5 минут.</p>
+            <button class="btn btn-secondary" type="button" id="cloudCreateCodeBtn" onclick="cloudCreateDeviceCode()">Создать код подключения</button>
+            <p id="cloudPairCode" class="cloud-pair-code" hidden></p>
+          </section>
+          <section class="cloud-setup-section cloud-setup-legacy">
+            <div class="cloud-setup-section-title">Старый способ подключения</div>
+            <p class="cloud-setup-description">Используй APP_KEY, если подключаешь устройство без одноразового кода.</p>
+            <input id="cloudApiUrl" type="url" placeholder="Адрес API" aria-label="Адрес API" autocomplete="off" autocapitalize="off" spellcheck="false" hidden>
+            <input id="cloudApiKey" type="password" placeholder="Ключ APP_KEY" aria-label="Ключ APP_KEY" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <button class="btn btn-secondary" type="button" id="cloudSaveBtn" onclick="cloudSetupSave()">Подключить по APP_KEY</button>
+          </section>
+          <section class="cloud-setup-device">
+            <button class="btn btn-secondary" type="button" id="cloudForgetBtn" onclick="cloudSetupForget()">Удалить подключение с этого устройства</button>
+          </section>
+          <p class="subtle-note cloud-setup-status" id="cloudSetupStatus" aria-live="polite"></p>
+        </div>
       </div>
-      <button class="btn btn-secondary" type="button" id="cloudForgetBtn" onclick="cloudSetupForget()">Удалить подключение с этого устройства</button>
     </div>
     <div class="cloud-controls">
       <input id="cloudSearch" type="search" placeholder="Поиск: номер или название" aria-label="Поиск по облаку" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="cloudSearchInput()">
@@ -3256,6 +3299,8 @@ function cloudStatus(message,isError){
   if(!el)return;
   el.textContent=message;
   el.classList.toggle('cloud-status-error',!!isError);
+  var setupStatus=document.getElementById('cloudSetupStatus');
+  if(setupStatus){setupStatus.textContent=message;setupStatus.classList.toggle('cloud-status-error',!!isError);}
 }
 function cloudUrlOk(url){return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url);}
 function cloudConfig(){
@@ -3278,11 +3323,13 @@ function cloudSetupToggle(){
   document.getElementById('cloudApiUrl').value=CNC_CLOUD_API_URL;
   var key=document.getElementById('cloudApiKey');
   key.value='';
-  key.placeholder=c?(c.deviceToken?'Устройство подключено':'Ключ сохранён (пусто — не менять)'):'Ключ APP_KEY (старый способ)';
+  key.placeholder=c?(c.deviceToken?'На этом устройстве уже используется код':'Ключ сохранён (пусто — не менять)'):'Ключ APP_KEY';
   document.getElementById('cloudForgetBtn').hidden=!c;
   document.getElementById('cloudCreateCodeBtn').hidden=!c;
   document.getElementById('cloudPairInput').value='';
   document.getElementById('cloudPairCode').hidden=true;
+  var st=document.getElementById('cloudSetupStatus');
+  if(st){st.textContent='';st.classList.remove('cloud-status-error');}
 }
 async function cloudCreateDeviceCode(){
   var c=cloudConfig();
@@ -9596,7 +9643,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.43',APP_DATE='28.11.2026';
+var APP_VERSION='v142.44',APP_DATE='28.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',drawings:'Документы',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
