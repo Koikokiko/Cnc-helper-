@@ -3247,7 +3247,7 @@ async function addDrawings() {
 }
 
 /* CNC Helper Cloud API integration */
-// v142.36: вход Google не нужен. Адрес API и ключ вводятся один раз и хранятся только в этом браузере.
+// v142.43: адрес API встроен в приложение; новое устройство подключается одноразовым кодом.
 var CNC_CLOUD_CFG_KEY='cncCloudApi';
 var CNC_CLOUD_API_URL='https://script.google.com/macros/s/AKfycbyzCI2iuva2kadzteJDoOThwgjVedEgPo7mUijjHlN87kp7RO_p1Dh_EE6bajDzp5Azpg/exec';
 var cncCloudFiles=[],cncCloudSeq=0,cncCloudTab='program',cncCloudView={open:{},limit:{}};
@@ -3349,7 +3349,7 @@ function cloudSetupForget(){
   cloudUpdateInboxButton(0);
   document.getElementById('cloudSetup').hidden=true;
   document.getElementById('cloudFileList').innerHTML='<p class="subtle-note">Облачный каталог пока не загружен.</p>';
-  cloudStatus('Ключ удалён с этого устройства.');
+  cloudStatus('Подключение удалено с этого устройства.');
 }
 async function cloudApiRun(functionName,parameters,config){
   var c=config||cloudConfig();
