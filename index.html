@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+ v142.54 | GPT-6 | 29.11.2026 | Облачный каталог загружается при первом входе в раздел за сеанс; повторные входы используют уже полученный список. Ручная кнопка «Обновить» повторно загружает каталог. В углу заголовка компактно показывается время последнего обновления.
  v142.53 | GPT-6 | 29.11.2026 | Локальное сохранение программ обновляет существующую запись вместо создания копий; сохраняется исходное имя и связь с облачной программой, статус изменений пересчитывается после сохранения. Успешный статус отправки скрывается через 4 секунды; при обновлении каталога сохраняются раскрытые группы и прокрутка. Локальные разделы подписаны LOCAL STORAGE и упорядочены: Программы, Модели, Чертежи.
  v142.52 | GPT-6 | 28.11.2026 | Добавлены строки состояния отправки программ в облако: отображаются процесс загрузки, успешное завершение и ошибка для одиночной и массовой отправки.
  v142.51 | GPT-6 | 28.11.2026 | Добавлена страница «Память» с распределением занятого места и безопасной очисткой кеша; строка памяти размещена компактно под версией. В «Документах» индикатор изменений сделан компактным, действия перенесены на отдельную строку на телефоне, меню файла оформлено компактной нижней панелью.
@@ -1644,6 +1645,8 @@ body.gc-fs-on .bug-fab{display:none}
 
 /* CNC Helper Cloud — встроенный каталог */
 .cloud-panel{margin:14px 0}
+.cloud-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cloud-updated-at{font-size:.68rem;font-weight:400;color:var(--muted);white-space:nowrap;letter-spacing:0}
 .cloud-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .cloud-actions .btn{flex:1 1 125px;min-width:0}
 .cloud-controls{display:grid;grid-template-columns:1fr;gap:8px;margin:10px 0}
@@ -1825,10 +1828,10 @@ body.gc-fs-on .bug-fab{display:none}
   <button class="back" onclick="go('home')">← Назад</button>
   <header><h1>Документы</h1><p>Чертежи, программы и модели</p></header>
   <div class="card cloud-panel" id="cloudPanel">
-    <div class="section-title">Файлы CNC Helper Cloud</div>
+    <div class="section-title cloud-section-head"><span>Файлы CNC Helper Cloud</span><span class="cloud-updated-at" id="cloudUpdatedAt">Ещё не обновлялось</span></div>
     <div class="cloud-actions">
       <button class="btn btn-secondary" type="button" id="cloudSetupBtn" onclick="cloudSetupToggle()">Настроить облако</button>
-      <button class="btn btn-secondary" type="button" onclick="cloudRefresh()">Обновить</button>
+      <button class="btn btn-secondary" type="button" onclick="cloudRefresh(true)">Обновить</button>
       <button class="btn btn-secondary" type="button" id="cloudSyncAllBtn" onclick="cloudSyncAll()" hidden>Обновить всё</button>
       <button class="btn btn-secondary" type="button" id="cloudOrganizeBtn" onclick="cloudOrganizeFiles()">Разобрать файлы (0)</button>
       <button class="btn btn-secondary" type="button" onclick="cloudChooseUpload()">Загрузить в Cloud</button>
@@ -3347,7 +3350,8 @@ async function addDrawings() {
 // v142.43: адрес API встроен в приложение; новое устройство подключается одноразовым кодом.
 var CNC_CLOUD_CFG_KEY='cncCloudApi';
 var CNC_CLOUD_API_URL='https://script.google.com/macros/s/AKfycbyzCI2iuva2kadzteJDoOThwgjVedEgPo7mUijjHlN87kp7RO_p1Dh_EE6bajDzp5Azpg/exec';
-var cncCloudFiles=[],cncCloudSeq=0,cncCloudTab=null,cncCloudView={open:{},limit:{}};
+var cncCloudFiles=[],cncCloudSeq=0,cncCloudTab=null,cncCloudView={open:{},limit:{}},cncCloudLoaded=false,cncCloudUpdatedAt=0;
+function cloudUpdatedLabel(){var el=document.getElementById('cloudUpdatedAt');if(!el)return;el.textContent=cncCloudUpdatedAt?'Обновлено '+new Date(cncCloudUpdatedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'Ещё не обновлялось';}
 function cloudStatus(message,isError){
   var el=document.getElementById('cloudStatus');
   if(!el)return;
@@ -3450,7 +3454,7 @@ async function cloudSetupSave(){
 function cloudSetupForget(){
   if(!confirm('Отключить облако на этом устройстве?'))return;
   try{localStorage.removeItem(CNC_CLOUD_CFG_KEY);}catch(e){}
-  cncCloudSeq++;cncCloudFiles=[];
+  cncCloudSeq++;cncCloudFiles=[];cncCloudLoaded=false;cncCloudUpdatedAt=0;cloudUpdatedLabel();
   cloudUpdateInboxButton(0);
   document.getElementById('cloudSetup').hidden=true;
   document.getElementById('cloudFileList').innerHTML='<p class="subtle-note">Облачный каталог пока не загружен.</p>';
@@ -3505,7 +3509,7 @@ async function cloudOrganizeFiles(){
     cloudStatus(error.message||'Не удалось разобрать файлы.',true);
   }
 }
-function cloudOnShow(){cloudLastButton();if(cloudConfig())cloudRefresh();}
+function cloudOnShow(){cloudLastButton();if(cloudConfig()){if(!cncCloudLoaded)cloudRefresh();else cloudUpdatedLabel();}}
 var cncCloudSyncState={safe:[],conflicts:[],cloudChanged:[]};
 var cncCloudSyncProgress={};
 function cloudSyncProgressSet(fileId,state,message){
@@ -3617,6 +3621,7 @@ async function cloudRefresh(){
     var data=await cloudApiRun('listFiles',['Все файлы']);
     if(seq!==cncCloudSeq)return;
     cncCloudFiles=(data&&Array.isArray(data.files))?data.files:[];
+    cncCloudLoaded=true;cncCloudUpdatedAt=Date.now();cloudUpdatedLabel();
     cloudSyncRecount();
     cloudRenderList();
     var n=cncCloudFiles.length;
@@ -9875,7 +9880,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.53',APP_DATE='29.11.2026';
+var APP_VERSION='v142.54',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
