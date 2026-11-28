@@ -3268,6 +3268,7 @@ function cloudSetupForget(){
   if(!confirm('Удалить адрес и ключ облака с этого устройства?'))return;
   try{localStorage.removeItem(CNC_CLOUD_CFG_KEY);}catch(e){}
   cncCloudSeq++;cncCloudFiles=[];
+  cloudUpdateInboxButton(0);
   document.getElementById('cloudSetup').hidden=true;
   document.getElementById('cloudFileList').innerHTML='<p class="subtle-note">Облачный каталог пока не загружен.</p>';
   cloudStatus('Ключ удалён с этого устройства.');
@@ -3339,6 +3340,7 @@ async function cloudRefresh(){
     cloudStatus('Файлов в облаке: '+n+(data&&data.truncated?' · показаны не все':''));
   }catch(error){
     if(seq!==cncCloudSeq)return;
+    cloudUpdateInboxButton(0);
     cloudStatus(error.message||'Не удалось загрузить облачные файлы.',true);
     if(list)list.innerHTML='<p class="subtle-note">Не удалось получить список файлов.</p>';
   }
