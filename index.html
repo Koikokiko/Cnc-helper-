@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+ v142.50 | GPT-6 | 28.11.2026 | Добавлена загрузка обновлённой облачной программы на телефон с защитой от перезаписи локальных правок; на главном экране под версией показан примерный объём хранилища браузера. Сохранена пакетная отправка локально изменённых программ в Cloud.
  v142.49 | GPT-6 | 28.11.2026 | Добавлена привязка открытых облачных программ к вкладкам редактора, отслеживание локальных изменений и пакетная отправка всех изменённых программ в Google Drive после одного подтверждения. Перед заменой API проверяет ID, время изменения и контрольную сумму; прежняя версия переносится в «Архив копий». Конфликты пропускаются. Требует обновления CNC Helper API.
  v142.48 | GPT-6 | 28.11.2026 | В «Документах» убран отдельный блок локальной загрузки файлов. Пункты «Чертежи», «Программы» и «Модели» вынесены в отдельные экраны с возвратом в «Документы»; списки обновляются при открытии. Облачные функции и хранение не менялись.
  v142.47 | GPT-6 | 28.11.2026 | Кнопки «Программы», «Модели» и «Всё» работают как раскрывающиеся секции: первый тап показывает список, повторный тап по активной кнопке скрывает его; выбор другой секции переключает список. При открытии «Документов» список изначально свёрнут. Загрузка и операции с файлами не менялись.
@@ -1794,6 +1795,7 @@ body.gc-fs-on .bug-fab{display:none}
     <div><div>Баги и заметки</div><div id="bugHomeSub" style="font-size:.78rem;color:var(--muted);margin-top:2px">Записей: 0</div></div>
   </button>
   <div class="app-ver" id="appVer"></div>
+  <div class="app-ver" id="appStorage"></div>
 
 </div>
 
@@ -3518,6 +3520,24 @@ async function cloudSyncOne(tabId){
   tabsSave();
   return result;
 }
+async function cloudSyncFromCloud(file){
+  if(!file||!file.id)throw new Error('Не найден ID облачной программы.');
+  tabsEnsure();
+  var index=(gc.files||[]).findIndex(function(t){return String(t.cloudId||'')===String(file.id);});
+  if(index<0)throw new Error('Локальная вкладка не найдена. Открой программу из облака заново.');
+  var tab=gc.files[index];
+  if(cloudLocalHash(tab.text)!==tab.cloudBaseHash)throw new Error('Конфликт: программа изменена и на телефоне. Локальная версия сохранена.');
+  var data=await cloudApiRun('getFileContent',[file.id]);
+  if(!data||!data.base64)throw new Error('Облако не вернуло содержимое программы.');
+  var code=new TextDecoder('utf-8').decode(cloudBytes(data.base64)).replace(/^\\uFEFF/,'');
+  if(!code.trim())throw new Error('Облачная программа пустая.');
+  tab.text=code;tab.name=cloudInfo(file).openName||tab.name||file.name;
+  tab.cloudId=String(data.id||file.id);tab.cloudUpdated=String(data.updated||file.updated||'');
+  tab.cloudChecksum=String(data.checksum||'');tab.cloudBaseHash=cloudLocalHash(code);
+  tabsSave();
+  if(index===(gc.act|0))gcLoad(code,gc.files,index);
+  return true;
+}
 async function cloudSyncAll(){
   if(!cloudReady())return;
   var state=cloudSyncRecount();
@@ -3693,6 +3713,7 @@ function cloudDocRow(box,info){
   }else if(file.url){
     var openLink=document.createElement('a');openLink.href=file.url;openLink.target='_blank';openLink.rel='noopener noreferrer';openLink.textContent='Открыть';actions.appendChild(openLink);
   }
+  if(syncNote==='В облаке произошли изменения'){var pullBtn=document.createElement('button');pullBtn.type='button';pullBtn.textContent='Обновить из облака';pullBtn.onclick=async function(){if(!confirm('Заменить локальную программу «'+file.name+'» версией из облака?'))return;try{await cloudSyncFromCloud(file);await cloudRefresh();cloudStatus('Локальная программа обновлена из облака.');}catch(e){cloudStatus(e.message||'Не удалось обновить программу.',true);}};actions.appendChild(pullBtn);}
   if(syncNote.indexOf('ожидает отправки')>=0){var syncBtn=document.createElement('button');syncBtn.type='button';syncBtn.textContent='Обновить в облаке';syncBtn.onclick=async function(){if(!confirm('Отправить локальную версию «'+file.name+'» в облако? Старая версия будет помещена в архив.'))return;try{var bound=tabsRestore().files.filter(function(t){return t.cloudId===String(file.id);})[0];if(!bound)throw new Error('Локальная программа не найдена.');tabsEnsure();await cloudSyncOne(bound.id);await cloudRefresh();cloudStatus('Программа обновлена в облаке.');}catch(e){cloudStatus(e.message||'Не удалось обновить программу.',true);}};actions.appendChild(syncBtn);}
   var download=document.createElement('button');download.type='button';download.textContent='Скачать';
   download.onclick=function(){cloudDownload(file,download);};
@@ -9749,7 +9770,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.49',APP_DATE='28.11.2026';
+var APP_VERSION='v142.50',APP_DATE='28.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
@@ -9846,7 +9867,12 @@ function bugCopy(){
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,fb);}else fb();
 }
 document.body.setAttribute('data-screen','home');
-(function(){var v=document.getElementById('appVer');if(v)v.textContent=APP_VERSION+' · '+APP_DATE;bugBadge();})();
+(function(){
+  var v=document.getElementById('appVer');if(v)v.textContent=APP_VERSION+' · '+APP_DATE;
+  var storage=document.getElementById('appStorage');
+  if(storage&&navigator.storage&&navigator.storage.estimate){navigator.storage.estimate().then(function(info){if(info&&Number.isFinite(info.usage)){var mb=info.usage/1048576;storage.textContent='Память: ~'+(mb<10?mb.toFixed(1):Math.round(mb))+' МБ';}}).catch(function(){});}
+  bugBadge();
+})();
 </script>
 <script>
 if('serviceWorker' in navigator){
