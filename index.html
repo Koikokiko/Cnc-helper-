@@ -4026,7 +4026,7 @@ async function partDrawingLoad(){
       function beginPinch(){
         var p=pairInfo();if(!p)return;
         gesture={type:'pinch',distance:Math.max(1,p.d),scale:scale,rotation:rotation,
-          anchor:inverseAt(p),center:{x:p.x,y:p.y}};
+          anchor:inverseAt(p),center:{x:p.x,y:p.y},angle:p.angle};
       }
       stage.addEventListener('pointerdown',function(e){
         if(e.pointerType==='mouse'&&e.button!==0)return;
@@ -4054,7 +4054,6 @@ async function partDrawingLoad(){
           var moved=rotatePoint(gesture.anchor,scale,rotation);
           tx=p.x-stage.clientWidth/2-moved.x;
           ty=p.y-stage.clientHeight/2-moved.y;
-          if(gesture.angle===undefined)gesture.angle=p.angle;
           apply();
         }else if(pointers.size===1&&gesture&&gesture.type==='drag'&&scale>1){
           var q=pointers.get(e.pointerId);
