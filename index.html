@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v142.82 | GPT-6 | 29.11.2026 | Статус загрузки размещается непосредственно под блоком соответствующего типа: под программами, под моделями или под фотографиями.
   v142.81 | GPT-6 | 29.11.2026 | Для программ и 3D-моделей добавлен единый статус загрузки под фотографиями; источники выбора упорядочены: фото — галерея первой, программы и модели — файлы первой; для файлов заданы фильтры форматов.
   v142.80 | GPT-6 | 29.11.2026 | Крестик на фото удаляет ссылку из карточки без подтверждения; под фотографиями появляется краткое сообщение после подтверждения сохранения в облаке. Статус загрузки остаётся видимым без свайпа и ручного скрытия.
   v142.79 | GPT-6 | 29.11.2026 | Убраны свайп и ручное скрытие строки прогресса; статус остаётся видимым во время загрузки, итог «Готово ✔️» исчезает через 2 секунды.
@@ -4186,6 +4187,7 @@ function partFilesBox(box,setup){
   var drawings=files.filter(function(f){return f.kind==='drawing';});
   files.filter(function(f){return f.kind!=='drawing';}).forEach(function(ref){
     var row=document.createElement('div');row.className='parts-file';
+    row.dataset.fileKind=ref.kind;
     var name=document.createElement('div');name.className='parts-row-name';name.textContent=ref.name;row.appendChild(name);
     var meta=document.createElement('div');meta.className='parts-row-meta';
     var lost=ref.state!=='ok';
@@ -4488,8 +4490,14 @@ function partUploadUiMount(box,setupId){
     var bar=document.createElement('div');bar.className='parts-upload-status-bar';
     var fill=document.createElement('i');fill.style.width=Math.max(0,Math.min(100,state.percent||0))+'%';bar.appendChild(fill);el.appendChild(bar);
   }
-  var strip=box.querySelector('.parts-photo-strip');
-  if(strip&&strip.parentNode===box)strip.insertAdjacentElement('afterend',el);
+  var target=null;
+  if(state.kind==='program'||state.kind==='model'){
+    var rows=Array.from(box.querySelectorAll('.parts-file')).filter(function(row){return row.dataset.fileKind===state.kind;});
+    if(rows.length)target=rows[rows.length-1];
+  }else if(state.kind==='drawing'){
+    target=box.querySelector('.parts-photo-strip');
+  }
+  if(target&&target.parentNode===box)target.insertAdjacentElement('afterend',el);
   else box.appendChild(el);
   return el;
 }
@@ -4508,7 +4516,7 @@ async function partUploadMany(m,setup,kind,files,link){
   if(!files.length)return;
   var completed=0,next=0,uploaded=[],failed=[],reserved=[],active={},conflictTail=Promise.resolve(),progressValue=0;
   function showProgress(message){
-    partUploadUiUpdate(setup.id,{message:message||'Загружаю фотографии…',completed:completed,total:files.length,percent:progressValue,hidden:false,done:false});
+    partUploadUiUpdate(setup.id,{kind:kind,message:message||'Загружаю файлы…',completed:completed,total:files.length,percent:progressValue,hidden:false,done:false});
   }
   function askConflict(conflict){
     var task=conflictTail.then(async function(){
@@ -4572,7 +4580,7 @@ async function partUploadMany(m,setup,kind,files,link){
 async function partUpload(m,setup,kind,file,link){
   var box=m.body,done=false;
   function progress(message,percent,isDone){
-    partUploadUiUpdate(setup.id,{message:message,completed:isDone?1:0,total:1,percent:percent,done:!!isDone});
+    partUploadUiUpdate(setup.id,{kind:kind,message:message,completed:isDone?1:0,total:1,percent:percent,done:!!isDone});
   }
   function finish(message,isError){
     if(done)return;done=true;
@@ -11257,7 +11265,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.81',APP_DATE='29.11.2026';
+var APP_VERSION='v142.82',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
