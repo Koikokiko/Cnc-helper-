@@ -58,7 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
-  v142.68 | GPT-6 | 29.11.2026 | Значок обновления заменён на две плавные круговые стрелки с закруглёнными окончаниями.
+  v142.69 | GPT-6 | 29.11.2026 | Убрана кнопка сохранения комментария; комментарии к установкам автоматически сохраняются после паузы ввода или при выходе из поля.
   v142.64 | GPT-6 | 29.11.2026 | Этап 4.3: добавлены комментарии к детали и каждой установке; модель открывается из установки с восстановлением и сохранением индивидуальной привязки; программу можно открыть вместе с моделью.
   v142.63 | GPT-6 | 29.11.2026 | Ускорен раздел «Детали»: карточки и список кешируются на телефоне, открываются сразу и обновляются одним фоновым запросом; действия в карточке оптимистично отображаются и последовательно синхронизируются с проверкой rev. Сохранённые программы открываются из IndexedDB с фоновой проверкой версии; без интернета карточки доступны только для просмотра.
   v142.62 | GPT-6 | 29.11.2026 | Усилена проверка файлов в карточках деталей: разрешённые форматы проверяются и в приложении, и на API; DXF относится к чертежам, а не к 3D-моделям. При замене файла сохраняется постоянный ref ссылки. Кеш PWA обновлён. Не проверено на iPhone и реальном Google Drive.
@@ -1799,9 +1799,6 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
 .parts-comment-input::placeholder{color:rgba(150,154,163,.65)}
 .parts-comment-input:focus{border-bottom-color:var(--accent)}
 .parts-comment-input:disabled{opacity:.75}
-.parts-comment-actions{display:flex;justify-content:flex-end;margin-top:5px}
-.parts-comment-save{border:0;background:transparent;color:var(--accent);font:inherit;font-size:.78rem;padding:5px 0 5px 12px;cursor:pointer}
-.parts-comment-save:disabled{opacity:0;pointer-events:none}
 .parts-comment-part{margin:0 0 14px;padding:0 0 14px;border-bottom:1px solid rgba(255,255,255,.14)}
 .parts-comment-setup{margin-top:8px;margin-bottom:12px}
 .parts-file{border-top:1px solid rgba(255,255,255,.09)}
@@ -4160,21 +4157,27 @@ function partCommentBox(box,scope,setup){
   var value=scope==='part'?(cncPart.comment||''):(setup.comment||''),wrap=document.createElement('div');wrap.className='parts-comment parts-comment-'+scope;
   var label=document.createElement('div');label.className='parts-comment-label';label.textContent=scope==='part'?'Комментарий к детали':'Комментарий к установке '+setup.num;wrap.appendChild(label);
   var area=document.createElement('textarea');area.className='parts-comment-input';area.maxLength=2000;area.rows=1;area.value=value;area.placeholder='Добавить комментарий…';area.setAttribute('aria-label',label.textContent);area.disabled=!partsCanWrite();wrap.appendChild(area);
-  var actions=document.createElement('div');actions.className='parts-comment-actions';
-  var save=partsButton('Сохранить','parts-comment-save',async function(){
-    if(save.disabled)return;
-    save.disabled=true;
-    var change={type:scope==='part'?'savePartComment':'saveSetupComment',comment:area.value.slice(0,2000)};
+  var saveTimer=null,saving=false;
+  function saveComment(){
+    if(!partsCanWrite()||saving)return;
+    var next=area.value.slice(0,2000),current=setup?(setup.comment||''):(cncPart.comment||'');
+    if(next===current)return;
+    saving=true;area.disabled=true;
+    var change={type:scope==='part'?'savePartComment':'saveSetupComment',comment:next};
     if(setup)change.setupId=setup.id;
-    await partChange(change);
-  });
-  save.disabled=!partsCanWrite()||area.value===value;
+    partChange(change).finally(function(){saving=false;});
+  }
+  function scheduleSave(delay){
+    if(saveTimer)clearTimeout(saveTimer);
+    saveTimer=setTimeout(function(){saveTimer=null;saveComment();},delay);
+  }
   area.addEventListener('input',function(){
     area.style.height='auto';area.style.height=Math.max(38,area.scrollHeight)+'px';
-    save.disabled=!partsCanWrite()||area.value.slice(0,2000)===value;
+    scheduleSave(700);
   });
+  area.addEventListener('blur',function(){if(saveTimer){clearTimeout(saveTimer);saveTimer=null;saveComment();}});
   area.style.height='auto';area.style.height=Math.max(38,area.scrollHeight)+'px';
-  actions.appendChild(save);wrap.appendChild(actions);box.appendChild(wrap);
+  box.appendChild(wrap);
 }
 function partModelSaveBinding(){
   var ctx=cncPartModelContext,m=gc&&gc.model;
@@ -10781,7 +10784,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.68',APP_DATE='29.11.2026';
+var APP_VERSION='v142.69',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
