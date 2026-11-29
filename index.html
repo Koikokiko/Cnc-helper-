@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v142.70 | GPT-6 | 29.11.2026 | Этап 4.4: просмотр фото и PDF-чертежей прямо из установки; полноэкранное окно, переключение файлов, масштабирование и перемещение изображения.
   v142.69 | GPT-6 | 29.11.2026 | Убрана кнопка сохранения комментария; комментарии к установкам автоматически сохраняются после паузы ввода или при выходе из поля.
   v142.64 | GPT-6 | 29.11.2026 | Этап 4.3: добавлены комментарии к детали и каждой установке; модель открывается из установки с восстановлением и сохранением индивидуальной привязки; программу можно открыть вместе с моделью.
   v142.63 | GPT-6 | 29.11.2026 | Ускорен раздел «Детали»: карточки и список кешируются на телефоне, открываются сразу и обновляются одним фоновым запросом; действия в карточке оптимистично отображаются и последовательно синхронизируются с проверкой rev. Сохранённые программы открываются из IndexedDB с фоновой проверкой версии; без интернета карточки доступны только для просмотра.
@@ -3883,6 +3884,93 @@ function partFileFits(file,kind){
   return kind==='drawing'&&PART_DRAW_EXT.test(ext)&&
     (category==='Чертежи'||category==='Другие файлы');
 }
+
+// v142.70: полноэкранный просмотр фото и PDF-чертежей установки
+var partDrawingViewer={setup:null,files:[],index:0,url:'',scale:1,x:0,y:0};
+function partDrawingClose(){
+  var v=document.getElementById('partDrawingViewer');
+  if(partDrawingViewer.url)URL.revokeObjectURL(partDrawingViewer.url);
+  partDrawingViewer.url='';
+  if(v)v.remove();
+  document.removeEventListener('keydown',partDrawingKey);
+}
+function partDrawingKey(e){
+  if(e.key==='Escape')partDrawingClose();
+  else if(e.key==='ArrowRight')partDrawingStep(1);
+  else if(e.key==='ArrowLeft')partDrawingStep(-1);
+}
+function partDrawingStep(delta){
+  var n=partDrawingViewer.index+delta;
+  if(n<0||n>=partDrawingViewer.files.length)return;
+  partDrawingViewer.index=n;partDrawingLoad();
+}
+async function partDrawingOpen(setup,ref){
+  var files=(setup.files||[]).filter(function(f){return f.kind==='drawing'&&f.state==='ok';});
+  var index=files.findIndex(function(f){return String(f.ref)===String(ref.ref);});
+  if(index<0)return;
+  partDrawingViewer.setup=setup;partDrawingViewer.files=files;partDrawingViewer.index=index;
+  await partDrawingLoad();
+}
+async function partDrawingLoad(){
+  var state=partDrawingViewer,ref=state.files[state.index];if(!ref)return;
+  var old=document.getElementById('partDrawingViewer');
+  if(old)old.remove();
+  if(state.url)URL.revokeObjectURL(state.url);state.url='';
+  var overlay=document.createElement('div');overlay.id='partDrawingViewer';
+  overlay.style.cssText='position:fixed;inset:0;z-index:10050;background:rgba(5,5,6,.98);display:flex;flex-direction:column;color:#f4f4f5;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom);box-sizing:border-box';
+  var bar=document.createElement('div');bar.style.cssText='height:48px;min-height:48px;display:flex;align-items:center;gap:10px';
+  var close=partsButton('✕','',partDrawingClose);close.style.cssText='width:40px;height:40px;border:0;border-radius:50%;background:#202125;color:#fff;font-size:20px;flex:none';
+  var title=document.createElement('div');title.textContent=ref.name;title.style.cssText='font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;text-align:center';
+  var count=document.createElement('div');count.textContent=(state.index+1)+' / '+state.files.length;count.style.cssText='font-size:12px;color:#a1a1aa;min-width:42px;text-align:right';
+  bar.append(close,title,count);overlay.appendChild(bar);
+  var stage=document.createElement('div');stage.style.cssText='position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;background:#09090b;border-radius:12px;margin:8px 0';
+  var status=document.createElement('div');status.textContent='Загружаю файл…';status.style.cssText='color:#a1a1aa;font-size:14px;text-align:center;padding:20px';stage.appendChild(status);
+  overlay.appendChild(stage);
+  var nav=document.createElement('div');nav.style.cssText='height:54px;min-height:54px;display:flex;align-items:center;justify-content:center;gap:16px';
+  var prev=partsButton('‹','',function(){partDrawingStep(-1);}),next=partsButton('›','',function(){partDrawingStep(1);});
+  [prev,next].forEach(function(b){b.style.cssText='width:42px;height:42px;border:0;border-radius:50%;background:#202125;color:#fff;font-size:28px;line-height:1';});
+  prev.disabled=state.index===0;next.disabled=state.index===state.files.length-1;
+  var hint=document.createElement('span');hint.textContent='Сведи или разведи пальцы для масштаба';hint.style.cssText='font-size:11px;color:#85858d';
+  nav.append(prev,hint,next);overlay.appendChild(nav);
+  document.body.appendChild(overlay);document.addEventListener('keydown',partDrawingKey);
+  try{
+    var data=await cloudApiRun('getFileContent',[ref.id]);
+    if(!overlay.isConnected)return;
+    if(!data||typeof data.base64!=='string')throw new Error('Облако не вернуло файл.');
+    var mime=data.mimeType||(/\.pdf$/i.test(ref.name)?'application/pdf':'image/jpeg');
+    var blob=new Blob([cloudBytes(data.base64)],{type:mime});state.url=URL.createObjectURL(blob);
+    stage.innerHTML='';
+    if(mime==='application/pdf'||/\.pdf$/i.test(ref.name)){
+      var frame=document.createElement('iframe');frame.src=state.url;frame.title=ref.name;
+      frame.style.cssText='width:100%;height:100%;border:0;background:#fff';stage.appendChild(frame);
+    }else if(/^image\//i.test(mime)||/\.(jpe?g|png|gif|heic)$/i.test(ref.name)){
+      var img=document.createElement('img');img.src=state.url;img.alt=ref.name;
+      img.style.cssText='max-width:100%;max-height:100%;object-fit:contain;transform-origin:center center;user-select:none;-webkit-user-drag:none';
+      stage.appendChild(img);
+      var scale=1,tx=0,ty=0,startDist=0,startScale=1,startX=0,startY=0,lastX=0,lastY=0,startTouchX=0;
+      function apply(){img.style.transform='translate('+tx+'px,'+ty+'px) scale('+scale+')';}
+      function distance(t){var dx=t[0].clientX-t[1].clientX,dy=t[0].clientY-t[1].clientY;return Math.hypot(dx,dy);}
+      stage.addEventListener('touchstart',function(e){
+        if(e.touches.length===2){startDist=distance(e.touches);startScale=scale;}
+        else if(e.touches.length===1){startX=e.touches[0].clientX;startY=e.touches[0].clientY;lastX=tx;lastY=ty;startTouchX=startX;}
+      },{passive:true});
+      stage.addEventListener('touchmove',function(e){
+        if(e.touches.length===2){e.preventDefault();scale=Math.max(1,Math.min(5,startScale*distance(e.touches)/(startDist||1)));apply();}
+        else if(e.touches.length===1&&scale>1){e.preventDefault();tx=lastX+e.touches[0].clientX-startX;ty=lastY+e.touches[0].clientY-startY;apply();}
+      },{passive:false});
+      stage.addEventListener('touchend',function(e){
+        if(e.touches.length===0&&scale===1&&Math.abs((e.changedTouches[0]||{}).clientX-startTouchX)>70){
+          partDrawingStep(((e.changedTouches[0]||{}).clientX<startTouchX)?1:-1);
+        }
+      },{passive:true});
+      stage.addEventListener('dblclick',function(){scale=scale===1?2:1;tx=0;ty=0;apply();});
+      stage.addEventListener('wheel',function(e){e.preventDefault();scale=Math.max(1,Math.min(5,scale+(e.deltaY<0?.2:-.2)));if(scale===1){tx=0;ty=0;}apply();},{passive:false});
+    }else{
+      status.textContent='Предпросмотр этого формата недоступен в браузере. Файл сохранён в облаке: '+ref.name;
+    }
+  }catch(error){if(overlay.isConnected)status.textContent=error.message||'Не удалось открыть файл.';}
+}
+
 function partFilesBox(box,setup){
   var files=(setup.files||[]).slice(),order={program:0,model:1,drawing:2};
   files.sort(function(a,b){return order[a.kind]-order[b.kind];});
@@ -3901,6 +3989,7 @@ function partFilesBox(box,setup){
       var modelRef=(setup.files||[]).find(function(f){return f.kind==='model'&&f.state==='ok';});
       if(modelRef)actions.appendChild(partsButton('Открыть + модель','parts-small',function(){partOpenProgramWithModel(setup,ref,modelRef,this);}));
     }else if(ref.kind==='model')actions.appendChild(partsButton('Открыть модель','parts-small',function(){partOpenModel(setup,ref,this,false);}));
+    else if(ref.kind==='drawing')actions.appendChild(partsButton('Просмотр','parts-small',function(){partDrawingOpen(setup,ref);}));
     var removeBtn=partsButton('Убрать','parts-small parts-danger',function(){
       if(confirm('Убрать «'+ref.name+'» из карточки? Сам файл останется в облаке.'))partChange({type:'removeFile',setupId:setup.id,ref:ref.ref});
     });removeBtn.disabled=!partsCanWrite();actions.appendChild(removeBtn);
@@ -10784,7 +10873,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.69',APP_DATE='29.11.2026';
+var APP_VERSION='v142.70',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
