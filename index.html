@@ -58,7 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
-  v142.84 | GPT-6 | 29.11.2026 | «Управление диском» переведено из нижнего баннера в отдельную полноэкранную страницу с верхней кнопкой «Назад»; пункт «Все файлы» по-прежнему открывает общий список файлов.
+  v142.85 | GPT-6 | 29.11.2026 | Обычные операции с файлами перенаправлены в Google Диск; в CNC Helper оставлены ЧПУ-инструменты. Добавлен кеш облачного каталога с мгновенным показом сохранённого списка и фоновой синхронизацией.
   v142.83 | GPT-6 | 29.11.2026 | Добавлено «Управление диском»: общая корзина, состояние хранилища, перенос «Разобрать файлы» внутрь управления и массовое переименование программ по первому содержательному комментарию с ручным вводом для проблемных файлов.
  v142.82 | GPT-6 | 29.11.2026 | Статус загрузки размещается непосредственно под блоком соответствующего типа: под программами, под моделями или под фотографиями.
   v142.81 | GPT-6 | 29.11.2026 | Для программ и 3D-моделей добавлен единый статус загрузки под фотографиями; источники выбора упорядочены: фото — галерея первой, программы и модели — файлы первой; для файлов заданы фильтры форматов.
@@ -1711,6 +1711,7 @@ body.gc-fs-on .bug-fab{display:none}
 .cloud-management-header .gc-zero-title{flex:1;margin:0;text-align:left}
 .cloud-management-back{width:auto;min-width:78px;min-height:40px;margin:0;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--card2);color:var(--text);font:inherit;font-size:.85rem;font-weight:650}
 .cloud-management-page .cloud-modal-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 0 8px}
+.cloud-management-section{padding:12px 4px 2px;color:var(--muted);font-size:12px;font-weight:650;letter-spacing:.04em;text-transform:uppercase}
 .cloud-management-item{display:flex;flex-direction:column;align-items:flex-start;gap:5px;width:100%;min-height:64px;margin:0 0 9px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--text);text-align:left}
 .cloud-management-item strong{font-size:.92rem;font-weight:650}
 .cloud-management-item small{color:var(--muted);font-size:.76rem;line-height:1.4}
@@ -3500,6 +3501,9 @@ async function addDrawings() {
 var CNC_CLOUD_CFG_KEY='cncCloudApi';
 var CNC_CLOUD_API_URL='https://script.google.com/macros/s/AKfycbyzCI2iuva2kadzteJDoOThwgjVedEgPo7mUijjHlN87kp7RO_p1Dh_EE6bajDzp5Azpg/exec';
 var cncCloudFiles=[],cncCloudSeq=0,cncCloudTab=null,cncCloudView={open:{},limit:{}},cncCloudLoaded=false,cncCloudUpdatedAt=0,gcCloudPickerCache=null,gcCloudPickerPending=null;
+var CNC_CLOUD_FILES_CACHE_KEY='cncCloudFilesCache_v1';
+function cloudFilesCacheRead(){try{var x=JSON.parse(localStorage.getItem(CNC_CLOUD_FILES_CACHE_KEY)||'null');return x&&Array.isArray(x.files)?x:null;}catch(e){return null;}}
+function cloudFilesCacheWrite(files,updatedAt,truncated){try{localStorage.setItem(CNC_CLOUD_FILES_CACHE_KEY,JSON.stringify({files:files,updatedAt:updatedAt,truncated:!!truncated}));}catch(e){}}
 function gcCloudPickerList(){
   if(cncCloudLoaded&&Array.isArray(cncCloudFiles)){gcCloudPickerCache=cncCloudFiles.slice();return Promise.resolve(gcCloudPickerCache.slice());}
   if(gcCloudPickerCache)return Promise.resolve(gcCloudPickerCache.slice());
@@ -3613,6 +3617,7 @@ async function cloudSetupSave(){
 function cloudSetupForget(){
   if(!confirm('Отключить облако на этом устройстве?'))return;
   try{localStorage.removeItem(CNC_CLOUD_CFG_KEY);}catch(e){}
+  try{localStorage.removeItem(CNC_CLOUD_FILES_CACHE_KEY);}catch(e){}
   cncCloudSeq++;cncCloudFiles=[];cncCloudLoaded=false;cncCloudUpdatedAt=0;cloudUpdatedLabel();
   cloudUpdateInboxButton(0);
   document.getElementById('cloudSetup').hidden=true;
@@ -4871,13 +4876,24 @@ async function cloudSyncAll(){
 async function cloudRefresh(){
   if(!cloudReady())return;
   var seq=++cncCloudSeq;   // ответ на старый запрос не перетирает новый
-  cloudStatus('Обновляю список файлов…');
+  // Сначала показываем сохранённый каталог, не заставляя ждать сеть.
+  if(!cncCloudLoaded){
+    var cached=cloudFilesCacheRead();
+    if(cached){
+      cncCloudFiles=cached.files;
+      gcCloudPickerCache=cncCloudFiles.slice();gcCloudPickerPending=null;
+      cncCloudLoaded=true;cncCloudUpdatedAt=Number(cached.updatedAt)||0;cloudUpdatedLabel();
+      cloudSyncRecount();cloudRenderList();
+      cloudStatus('Показываю сохранённый список · проверяю обновления…');
+    }else cloudStatus('Загружаю список файлов…');
+  }else cloudStatus('Обновляю список файлов…');
   try{
     var data=await cloudApiRun('listFiles',['Все файлы']);
     if(seq!==cncCloudSeq)return;
     cncCloudFiles=(data&&Array.isArray(data.files))?data.files:[];
     gcCloudPickerCache=cncCloudFiles.slice();gcCloudPickerPending=null;
     cncCloudLoaded=true;cncCloudUpdatedAt=Date.now();cloudUpdatedLabel();
+    cloudFilesCacheWrite(cncCloudFiles,cncCloudUpdatedAt,data&&data.truncated);
     cloudSyncRecount();
     cloudRenderList();
     var n=cncCloudFiles.length;
@@ -4892,8 +4908,13 @@ async function cloudRefresh(){
   }catch(error){
     if(seq!==cncCloudSeq)return;
     cloudUpdateInboxButton(0);
-    cloudStatus(error.message||'Не удалось загрузить облачные файлы.',true);
-    if(list)list.innerHTML='<p class="subtle-note">Не удалось получить список файлов.</p>';
+    if(cncCloudLoaded&&cncCloudFiles.length){
+      cloudRenderList();
+      cloudStatus('Нет связи с облаком · показан сохранённый список',true);
+    }else{
+      cloudStatus(error.message||'Не удалось загрузить облачные файлы.',true);
+      if(list)list.innerHTML='<p class="subtle-note">Не удалось получить список файлов.</p>';
+    }
   }
 }
 
@@ -5383,7 +5404,13 @@ function cloudFileMenu(file){
   function start(){
     box.innerHTML='';
     box.appendChild(cloudEl('div','cloud-line',file.name));
-    cloudButtons(box,[{text:'Переименовать',run:rename},{text:'В архив копий',run:archive},{text:'В корзину',run:trash}]);
+    cloudButtons(box,[
+      {text:'Открыть в Google Диске',run:function(){
+        var url=file.url||('https://drive.google.com/file/d/'+encodeURIComponent(file.id)+'/view');
+        window.open(url,'_blank','noopener');
+      }},
+      {text:'В архив копий',run:archive}
+    ]);
   }
   function rename(){
     box.innerHTML='';
@@ -5462,9 +5489,10 @@ function cloudManagementOpen(){
     var b=cloudEl('button','cloud-management-item'),t=cloudEl('strong','',title),d=cloudEl('small','',description);
     b.type='button';b.appendChild(t);b.appendChild(d);b.onclick=action;box.appendChild(b);
   }
-  item('Все файлы','Просмотр и управление файлами на диске',function(){cloudSheetClose();cncCloudTab='all';cncCloudView.limit={};cloudRenderList();});
-  item('Корзина','Общая корзина фотографий, программ и моделей',cloudTrashOpen);
-  item('Состояние хранилища','Количество файлов и занимаемый объём',cloudStorageOpen);
+  item('Открыть Google Диск','Обычные операции: поиск, переименование, перемещение и корзина',function(){
+    window.open('https://drive.google.com/drive/my-drive','_blank','noopener');
+  });
+  box.appendChild(cloudEl('div','cloud-management-section','Инструменты CNC Helper'));
   item('Разобрать файлы','Переместить файлы из папки «На разбор» по категориям',cloudOrganizeFromManagement);
   item('Массовое переименование программ','По первому содержательному комментарию в начале программы',cloudCommentRenameOpen);
   item('Навести порядок','Проверка имён программ и одинаковых копий',function(){cloudSheetClose();cloudTidyOpen();});
@@ -11434,7 +11462,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.84',APP_DATE='29.11.2026';
+var APP_VERSION='v142.85',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
