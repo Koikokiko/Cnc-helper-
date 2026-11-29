@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v142.81 | GPT-6 | 29.11.2026 | Для программ и 3D-моделей добавлен единый статус загрузки под фотографиями; источники выбора упорядочены: фото — галерея первой, программы и модели — файлы первой; для файлов заданы фильтры форматов.
   v142.80 | GPT-6 | 29.11.2026 | Крестик на фото удаляет ссылку из карточки без подтверждения; под фотографиями появляется краткое сообщение после подтверждения сохранения в облаке. Статус загрузки остаётся видимым без свайпа и ручного скрытия.
   v142.79 | GPT-6 | 29.11.2026 | Убраны свайп и ручное скрытие строки прогресса; статус остаётся видимым во время загрузки, итог «Готово ✔️» исчезает через 2 секунды.
   v142.76 | GPT-6 | 29.11.2026 | Статус пакетной загрузки фото обновлён: компактная строка вверху окна, счётчик обработанных файлов, тонкая полоса прогресса и отдельный этап синхронизации ссылок.
@@ -4385,6 +4386,8 @@ function partAddSource(setup,kind,old){
   };
   var input=document.createElement('input');input.type='file';input.hidden=true;
   if(kind==='drawing'){input.accept='image/*,.pdf,.dwg,.dxf';input.multiple=true;}
+  else if(kind==='program')input.accept='.nc,.tap,.cnc,.txt,.eia,.mpf,.spf,.h,.min,.gcode,.nc1';
+  else if(kind==='model')input.accept='.stl,.obj,.step,.stp,.prt,.iges,.igs';
   input.onchange=function(){
     var picked=Array.from(input.files||[]);
     if(!picked.length)return;
@@ -4393,9 +4396,13 @@ function partAddSource(setup,kind,old){
     input.value='';
   };
   m.body.appendChild(input);
-  cloudButtons(m.body,[
-    {text:'Из облака',primary:true,run:function(){partPickCloud(kind,link);}},
-    {text:'Из галереи',run:function(){input.value='';input.click();}},
+  cloudButtons(m.body,kind==='drawing'?[
+    {text:'Из галереи',primary:true,run:function(){input.value='';input.click();}},
+    {text:'Из облака',run:function(){partPickCloud(kind,link);}},
+    {text:'Отмена',run:cloudSheetClose}
+  ]:[
+    {text:'Из файлов',primary:true,run:function(){input.value='';input.click();}},
+    {text:'Из облака',run:function(){partPickCloud(kind,link);}},
     {text:'Отмена',run:cloudSheetClose}
   ]);
 }
@@ -4563,35 +4570,60 @@ async function partUploadMany(m,setup,kind,files,link){
   setTimeout(function(){partUploadUiClear(setup.id);},2000);
 }
 async function partUpload(m,setup,kind,file,link){
-  var box=m.body;
+  var box=m.body,done=false;
+  function progress(message,percent,isDone){
+    partUploadUiUpdate(setup.id,{message:message,completed:isDone?1:0,total:1,percent:percent,done:!!isDone});
+  }
+  function finish(message,isError){
+    if(done)return;done=true;
+    progress(message,100,true);
+    if(isError)try{gcToast(message,2200);}catch(e){}
+    setTimeout(function(){partUploadUiClear(setup.id);},2200);
+  }
   var say=function(text){box.innerHTML='';box.appendChild(cloudEl('div','cloud-line',text));};
-  var fail=function(text){say(text);cloudButtons(box,[{text:'Закрыть',primary:true,run:cloudSheetClose}]);};
+  var fail=function(text){
+    say(text);finish('Ошибка загрузки',true);
+    cloudButtons(box,[{text:'Закрыть',primary:true,run:cloudSheetClose}]);
+  };
   var ext=cloudExt(cloudCleanName(file.name));
   var clean=cloudCleanName(file.name);
   var valid=kind==='program'?
-    (CLOUD_PROG_EXT.test(ext)||(!ext&&/^[oо]\d{1,6}$/i.test(clean))):
+    (CLOUD_PROG_EXT.test(ext)||(!ext&&/^[oо]\\d{1,6}$/i.test(clean))):
     kind==='model'?PART_MODEL_FILE.test(ext):
     kind==='drawing'?PART_DRAW_EXT.test(ext):false;
   if(!valid)return fail(kind==='model'?'Это не файл модели: '+file.name:
     kind==='drawing'?'Это не чертёж и не фото: '+file.name:'Это не поддерживаемый файл программы: '+file.name);
   try{
-    say('Отправляю '+file.name+'…');
+    progress('Подготавливаю файл…',8,false);
+    say('Подготавливаю '+file.name+'…');
     var name=file.name;
     if(file.size>PART_LIMIT){
       if(!/^(jpe?g|png|heic)$/.test(ext))throw new Error('Файл превышает лимит 10 МБ.');
       file=await partShrinkPhoto(file);name=file.name;
     }
     if(kind==='drawing')name=partPhotoName(setup,name);
+    progress('Читаю файл…',28,false);
     var base64=await cloudReadBase64(file);
-    var r=await cloudSendChecked(name,file.type||'application/octet-stream',base64,function(c){return cloudAskConflict(box,c,'Отмена');},function(){say('Отправляю '+name+'…');});
-    if(r.status==='skipped'){cloudSheetClose();return;}
+    progress('Отправляю в облако…',48,false);
+    var r=await cloudSendChecked(name,file.type||'application/octet-stream',base64,function(c){return cloudAskConflict(box,c,'Отмена');},function(){say('Отправляю '+name+'…');progress('Отправляю в облако…',65,false);});
+    if(r.status==='skipped'){cloudSheetClose();partUploadUiClear(setup.id);done=true;return;}
     var id=r.status==='same'?(r.same&&r.same.id):r.id;
     gcCloudPickerCache=null;cncCloudLoaded=false;
     if(!id)throw new Error('Файл сохранён, но API не обновлён: запусти api-update и подключи файл «Из облака».');
+    progress('Сохраняю ссылку в карточке…',82,false);
+    var linked=await link(id);
+    if(!linked)throw new Error('Не удалось добавить файл в карточку.');
+    while(cncPartDrainRunning||cncPartQueue.length)await new Promise(function(resolve){setTimeout(resolve,120);});
+    var syncStatus=partsEl('partStatus');
+    if(syncStatus&&syncStatus.classList.contains('cloud-status-error'))throw new Error(syncStatus.textContent||'Не удалось синхронизировать карточку.');
     cloudSheetClose();
-    await link(id);
-  }catch(e){if(m.sheet.isConnected)fail(e.message||'Не удалось отправить файл.');else partsSay('partStatus',e.message,true);}
+    finish('Готово ✔️',false);
+  }catch(e){
+    if(m.sheet.isConnected)fail(e.message||'Не удалось отправить файл.');
+    else{partsSay('partStatus',e.message,true);finish('Ошибка загрузки',true);}
+  }
 }
+
 function partCommentBox(box,scope,setup){
   var value=scope==='part'?(cncPart.comment||''):(setup.comment||''),wrap=document.createElement('div');wrap.className='parts-comment parts-comment-'+scope;
   var label=document.createElement('div');label.className='parts-comment-label';label.textContent=scope==='part'?'Комментарий к детали':'Комментарий к установке '+setup.num;wrap.appendChild(label);
@@ -11225,7 +11257,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.80',APP_DATE='29.11.2026';
+var APP_VERSION='v142.81',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
