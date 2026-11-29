@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v142.72 | GPT-6 | 29.11.2026 | Просмотр изображений: исправлены жесты масштабирования, панорамирования и поворота; возврат к исходному виду центрирует изображение.
   v142.71 | GPT-6 | 29.11.2026 | Фото и чертежи: первая загрузка из облака с сохранением в IndexedDB; последующие открытия из кеша с привязкой к версии файла.
   v142.70 | GPT-6 | 29.11.2026 | Этап 4.4: просмотр фото и PDF-чертежей прямо из установки; полноэкранное окно, переключение файлов, масштабирование и перемещение изображения.
   v142.69 | GPT-6 | 29.11.2026 | Убрана кнопка сохранения комментария; комментарии к установкам автоматически сохраняются после паузы ввода или при выходе из поля.
@@ -3988,24 +3989,110 @@ async function partDrawingLoad(){
       var img=document.createElement('img');img.src=state.url;img.alt=ref.name;
       img.style.cssText='max-width:100%;max-height:100%;object-fit:contain;transform-origin:center center;user-select:none;-webkit-user-drag:none';
       stage.appendChild(img);
-      var scale=1,tx=0,ty=0,startDist=0,startScale=1,startX=0,startY=0,lastX=0,lastY=0,startTouchX=0;
-      function apply(){img.style.transform='translate('+tx+'px,'+ty+'px) scale('+scale+')';}
-      function distance(t){var dx=t[0].clientX-t[1].clientX,dy=t[0].clientY-t[1].clientY;return Math.hypot(dx,dy);}
-      stage.addEventListener('touchstart',function(e){
-        if(e.touches.length===2){startDist=distance(e.touches);startScale=scale;}
-        else if(e.touches.length===1){startX=e.touches[0].clientX;startY=e.touches[0].clientY;lastX=tx;lastY=ty;startTouchX=startX;}
-      },{passive:true});
-      stage.addEventListener('touchmove',function(e){
-        if(e.touches.length===2){e.preventDefault();scale=Math.max(1,Math.min(5,startScale*distance(e.touches)/(startDist||1)));apply();}
-        else if(e.touches.length===1&&scale>1){e.preventDefault();tx=lastX+e.touches[0].clientX-startX;ty=lastY+e.touches[0].clientY-startY;apply();}
-      },{passive:false});
-      stage.addEventListener('touchend',function(e){
-        if(e.touches.length===0&&scale===1&&Math.abs((e.changedTouches[0]||{}).clientX-startTouchX)>70){
-          partDrawingStep(((e.changedTouches[0]||{}).clientX<startTouchX)?1:-1);
+      var scale=1,tx=0,ty=0,rotation=0;
+      var pointers=new Map(),gesture=null,swipeStart=null;
+      var MIN_SCALE=1,MAX_SCALE=6;
+      img.style.transformOrigin='50% 50%';
+      img.style.willChange='transform';
+      function clampPosition(){
+        var w=img.getBoundingClientRect().width/scale,h=img.getBoundingClientRect().height/scale;
+        var sw=stage.clientWidth,sh=stage.clientHeight;
+        var bw=Math.abs(w*scale*Math.cos(rotation))+Math.abs(h*scale*Math.sin(rotation));
+        var bh=Math.abs(w*scale*Math.sin(rotation))+Math.abs(h*scale*Math.cos(rotation));
+        var maxX=Math.max(0,(bw-sw)/2),maxY=Math.max(0,(bh-sh)/2);
+        tx=Math.max(-maxX,Math.min(maxX,tx));
+        ty=Math.max(-maxY,Math.min(maxY,ty));
+        if(scale===1){tx=0;ty=0;rotation=0;}
+      }
+      function apply(){
+        clampPosition();
+        img.style.transform='translate3d('+tx+'px,'+ty+'px,0) rotate('+rotation+'rad) scale('+scale+')';
+      }
+      function point(e){var r=stage.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
+      function pairInfo(){
+        var a=Array.from(pointers.values());
+        if(a.length<2)return null;
+        var dx=a[1].x-a[0].x,dy=a[1].y-a[0].y;
+        return{x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2,d:Math.hypot(dx,dy),angle:Math.atan2(dy,dx)};
+      }
+      function inverseAt(p){
+        var cx=p.x-stage.clientWidth/2-tx,cy=p.y-stage.clientHeight/2-ty;
+        var cs=Math.cos(rotation),sn=Math.sin(rotation);
+        return{x:(cx*cs+cy*sn)/scale,y:(-cx*sn+cy*cs)/scale};
+      }
+      function rotatePoint(p,s,a){
+        var cs=Math.cos(a),sn=Math.sin(a);
+        return{x:s*(p.x*cs-p.y*sn),y:s*(p.x*sn+p.y*cs)};
+      }
+      function beginPinch(){
+        var p=pairInfo();if(!p)return;
+        gesture={type:'pinch',distance:Math.max(1,p.d),scale:scale,rotation:rotation,
+          anchor:inverseAt(p),center:{x:p.x,y:p.y}};
+      }
+      stage.addEventListener('pointerdown',function(e){
+        if(e.pointerType==='mouse'&&e.button!==0)return;
+        e.preventDefault();
+        try{stage.setPointerCapture(e.pointerId);}catch(err){}
+        var p=point(e);pointers.set(e.pointerId,p);
+        if(pointers.size===2){swipeStart=null;beginPinch();}
+        else if(pointers.size===1){
+          gesture={type:'drag',x:p.x,y:p.y,tx:tx,ty:ty};
+          swipeStart={x:p.x,y:p.y,time:Date.now()};
         }
-      },{passive:true});
-      stage.addEventListener('dblclick',function(){scale=scale===1?2:1;tx=0;ty=0;apply();});
-      stage.addEventListener('wheel',function(e){e.preventDefault();scale=Math.max(1,Math.min(5,scale+(e.deltaY<0?.2:-.2)));if(scale===1){tx=0;ty=0;}apply();},{passive:false});
+      });
+      stage.addEventListener('pointermove',function(e){
+        if(!pointers.has(e.pointerId))return;
+        e.preventDefault();
+        pointers.set(e.pointerId,point(e));
+        if(pointers.size>=2){
+          if(!gesture||gesture.type!=='pinch')beginPinch();
+          var p=pairInfo();if(!p||!gesture)return;
+          scale=Math.max(MIN_SCALE,Math.min(MAX_SCALE,gesture.scale*p.d/gesture.distance));
+          rotation=gesture.rotation+(p.angle-(gesture.angle||p.angle));
+          var moved=rotatePoint(gesture.anchor,scale,rotation);
+          tx=p.x-stage.clientWidth/2-moved.x;
+          ty=p.y-stage.clientHeight/2-moved.y;
+          if(gesture.angle===undefined)gesture.angle=p.angle;
+          apply();
+        }else if(pointers.size===1&&gesture&&gesture.type==='drag'&&scale>1){
+          var q=pointers.get(e.pointerId);
+          tx=gesture.tx+q.x-gesture.x;ty=gesture.ty+q.y-gesture.y;apply();
+        }
+      });
+      function endPointer(e){
+        if(!pointers.has(e.pointerId))return;
+        var last=pointers.get(e.pointerId);
+        pointers.delete(e.pointerId);
+        if(pointers.size>=2){beginPinch();return;}
+        if(pointers.size===1){
+          var remaining=Array.from(pointers.values())[0];
+          gesture={type:'drag',x:remaining.x,y:remaining.y,tx:tx,ty:ty};
+          swipeStart=null;return;
+        }
+        var wasSwipe=swipeStart&&scale===1&&Math.abs(last.x-swipeStart.x)>65&&Date.now()-swipeStart.time<700;
+        gesture=null;
+        if(scale===1){tx=0;ty=0;rotation=0;apply();}
+        if(wasSwipe)partDrawingStep(last.x<swipeStart.x?1:-1);
+        swipeStart=null;
+      }
+      stage.addEventListener('pointerup',endPointer);
+      stage.addEventListener('pointercancel',endPointer);
+      stage.addEventListener('lostpointercapture',endPointer);
+      stage.addEventListener('dblclick',function(e){
+        e.preventDefault();
+        if(scale===1){scale=2;tx=0;ty=0;rotation=0;}
+        else{scale=1;tx=0;ty=0;rotation=0;}
+        apply();
+      });
+      stage.addEventListener('wheel',function(e){
+        e.preventDefault();
+        var p=point(e),anchor=inverseAt(p);
+        scale=Math.max(MIN_SCALE,Math.min(MAX_SCALE,scale+(e.deltaY<0?.2:-.2)));
+        if(scale===1){tx=0;ty=0;rotation=0;}
+        else{var moved=rotatePoint(anchor,scale,rotation);tx=p.x-stage.clientWidth/2-moved.x;ty=p.y-stage.clientHeight/2-moved.y;}
+        apply();
+      },{passive:false});
+      apply();
     }else{
       status.textContent='Предпросмотр этого формата недоступен в браузере. Файл сохранён в облаке: '+ref.name;
     }
@@ -10914,7 +11001,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.71',APP_DATE='29.11.2026';
+var APP_VERSION='v142.72',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
