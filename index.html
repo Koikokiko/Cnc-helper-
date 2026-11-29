@@ -4477,10 +4477,8 @@ async function partUploadMany(m,setup,kind,files,link){
   await Promise.all([worker(),worker()]);
   if(uploaded.length){
     gcCloudPickerCache=null;cncCloudLoaded=false;
-    say('Сохраняю '+uploaded.length+' ссылок в установке…');
-    for(var i=0;i<uploaded.length;i++){
-      await link(uploaded[i].id);
-    }
+    say('Сохраняю '+uploaded.length+' ссылок в установке одним запросом…');
+    await partChange({type:'addFiles',setupId:setup.id,files:uploaded.map(function(item){return {fileId:item.id,kind:kind};})});
     while(cncPartDrainRunning||cncPartQueue.length){
       await new Promise(function(resolve){setTimeout(resolve,120);});
     }
