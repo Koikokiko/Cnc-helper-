@@ -3697,7 +3697,7 @@ var PART_KIND={program:'Программа',model:'Модель',drawing:'Чер
 var PART_DRAW_EXT=/^(pdf|jpe?g|png|heic|gif|dwg|dxf)$/,PART_MODEL_FILE=/^(stl|obj|step|stp|prt|iges|igs)$/,PART_LIMIT=10*1024*1024;
 function partFileFits(file,kind){
   var clean=cloudCleanName(file.name),ext=cloudExt(clean),category=file.category||'';
-  if(kind==='program')return category==='Программы ЧПУ'&&(CLOUD_PROG_EXT.test(ext)||(!ext&&/^[oо]\d{1,6}$/i.test(clean)));
+  if(kind==='program')return (category==='Программы ЧПУ'||category==='Другие файлы')&&(CLOUD_PROG_EXT.test(ext)||(!ext&&/^[oо]\d{1,6}$/i.test(clean)));
   if(kind==='model')return category==='3D-модели'&&PART_MODEL_FILE.test(ext);
   return kind==='drawing'&&PART_DRAW_EXT.test(ext)&&
     (category==='Чертежи'||category==='Другие файлы');
