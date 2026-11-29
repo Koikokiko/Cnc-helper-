@@ -54,17 +54,17 @@ var scene=new BABYLON.Scene(engine);scene.clearColor=new BABYLON.Color4(.055,.06
 var camera=new BABYLON.ArcRotateCamera('camera',-Math.PI/3,1.08,155,new BABYLON.Vector3(0,0,14),scene);
 camera.lowerRadiusLimit=35;camera.upperRadiusLimit=420;camera.lowerBetaLimit=.12;camera.upperBetaLimit=Math.PI-.12;camera.upVector=new BABYLON.Vector3(0,0,1);
 camera.wheelPrecision=35;camera.panningSensibility=0;camera.inertia=0;
-var hemi=new BABYLON.HemisphericLight('ambient',new BABYLON.Vector3(0,1,0),scene);
-var key=new BABYLON.DirectionalLight('key',new BABYLON.Vector3(-.6,-1,.7),scene);
-key.position=new BABYLON.Vector3(100,150,-100);key.intensity=1.2;
+var hemi=new BABYLON.HemisphericLight('ambient',new BABYLON.Vector3(0,0,1),scene);
+var key=new BABYLON.DirectionalLight('key',new BABYLON.Vector3(-.6,.7,-1),scene);
+key.position=new BABYLON.Vector3(90,-105,150);key.intensity=1.2;
 var fill=new BABYLON.PointLight('fill',new BABYLON.Vector3(-100,35,80),scene);fill.intensity=.45;fill.range=380;
 var shadow=new BABYLON.ShadowGenerator(1024,key);shadow.usePercentageCloserFiltering=true;shadow.setDarkness(.28);shadow.bias=.001;
 shadow.setTransparencyShadow(false);
 var env=null;
 try{env=BABYLON.CubeTexture.CreateFromPrefilteredData('https://assets.babylonjs.com/environments/environmentSpecular.env',scene);}catch(e){}
 var floorMat=new BABYLON.StandardMaterial('floorMat',scene);floorMat.diffuseColor=new BABYLON.Color3(.105,.12,.14);floorMat.specularColor=new BABYLON.Color3(.12,.12,.12);
-var floor=BABYLON.MeshBuilder.CreateGround('floor',{width:500,height:500},scene);floor.rotation.x=Math.PI/2;floor.position.z=-.5;floor.material=floorMat;floor.receiveShadows=true;floor.isPickable=false;
-var grid=BABYLON.MeshBuilder.CreateGround('grid',{width:500,height:500},scene);grid.rotation.x=Math.PI/2;grid.position.z=-.48;grid.isPickable=false;
+var floor=BABYLON.MeshBuilder.CreateGround('floor',{width:500,height:500},scene);floor.rotation.x=Math.PI/2;floor.position.z=-5.2;floor.material=floorMat;floor.receiveShadows=true;floor.isPickable=false;
+var grid=BABYLON.MeshBuilder.CreateGround('grid',{width:500,height:500},scene);grid.rotation.x=Math.PI/2;grid.position.z=-5.18;grid.isPickable=false;
 var gridMat=new BABYLON.GridMaterial('gridMat',scene);gridMat.majorUnitFrequency=5;gridMat.minorUnitVisibility=.28;gridMat.gridRatio=10;gridMat.backFaceCulling=false;gridMat.mainColor=new BABYLON.Color3(.24,.29,.34);gridMat.lineColor=new BABYLON.Color3(.43,.5,.57);gridMat.opacity=.42;grid.material=gridMat;
 var detailPivot=new BABYLON.TransformNode('detailPivot',scene);detailPivot.position.set(0,0,14);
 var metal=new BABYLON.PBRMaterial('partMetal',scene);metal.metallic=.72;metal.roughness=.3;metal.albedoColor=new BABYLON.Color3(.48,.55,.63);if(env)metal.environmentTexture=env;metal.environmentIntensity=.8;
@@ -80,14 +80,14 @@ var pathPts=[new BABYLON.Vector3(-75,-35,28),new BABYLON.Vector3(-50,-35,28),new
 var path=BABYLON.MeshBuilder.CreateLines('toolpath',{points:pathPts},scene);path.parent=detailPivot;path.color=new BABYLON.Color3(.28,.72,.96);path.alpha=.9;
 var shadowCasters=[part,base,boss,tool,holder];
 var axes=null;
-shadow.getShadowMap().renderList.push(base,boss,tool,holder);
+shadowCasters.forEach(function(m){shadow.getShadowMap().renderList.push(m);});
 function setLight(mode){
  var cfg={
-  soft:{hemi:1.05,key:1.05,fill:.38,dir:new BABYLON.Vector3(-.6,-1,.7),ground:.24},
-  shop:{hemi:.72,key:1.65,fill:.2,dir:new BABYLON.Vector3(-.8,-1,.25),ground:.12},
-  contrast:{hemi:.48,key:2.05,fill:.72,dir:new BABYLON.Vector3(.65,-.7,.8),ground:.08}
+  soft:{hemi:1.05,key:1.05,fill:.38,dir:new BABYLON.Vector3(-.6,.7,-1),ground:.24},
+  shop:{hemi:.72,key:1.65,fill:.2,dir:new BABYLON.Vector3(-.8,.25,-1),ground:.12},
+  contrast:{hemi:.48,key:2.05,fill:.72,dir:new BABYLON.Vector3(.65,.8,-.7),ground:.08}
  }[mode]||null;if(!cfg)return;
- hemi.intensity=cfg.hemi*brightness;key.intensity=cfg.key*brightness;fill.intensity=cfg.fill*brightness;key.direction=cfg.dir;hemi.groundColor=new BABYLON.Color3(cfg.ground,cfg.ground+.02,cfg.ground+.04);
+ hemi.intensity=cfg.hemi*brightness;key.intensity=cfg.key*brightness;fill.intensity=cfg.fill*brightness;key.direction=cfg.dir;key.position=cfg.dir.scale(-150);hemi.groundColor=new BABYLON.Color3(cfg.ground,cfg.ground+.02,cfg.ground+.04);
  document.querySelectorAll('[data-light]').forEach(function(b){b.classList.toggle('active',b.dataset.light===mode);});
 }
 var brightness=.9,lightMode='soft';

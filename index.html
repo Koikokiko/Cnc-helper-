@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v142.91 | Claude | 29.11.2026 | Исправления B1–B7: комментарий в «Деталях» не теряет курсор; массовое переименование берёт все отмеченные программы и даёт имя «O0136 (НАЗВАНИЕ).nc»; отправка в облако программы без расширения; устаревший ответ не затирает карточку; загрузка в карточку файла без расширения; номера новых фото не повторяют имеющиеся в облаке. B8: свет в babylon-lab.html. Нужен api-update.
   v142.90 | GPT-6 | 29.11.2026 | Исправлен селектор кнопки «Назад» в полноэкранных страницах управления диском; устранена ошибка JavaScript при их открытии.
   v142.89 | GPT-6 | 29.11.2026 | Кнопки «Назад» на страницах управления диском приведены к общему стилю кнопок возврата приложения.
   v142.88 | GPT-6 | 29.11.2026 | Исправлена обработка кнопки закрытия в полноэкранных окнах хода и результата наведения порядка.
@@ -3661,6 +3662,7 @@ async function cloudApiRun(functionName,parameters,config){
 /* v142.60: Детали — карточки хранятся в облаке (CNC Helper API) */
 var cncParts=[],cncPartsCards=[],cncPartsArchived=false,cncPartsLoaded=false,cncPart=null,cncPartsSeq=0,cncPartsBusy=false,cncPartQueue=[],cncPartQueueId='',cncPartRemote=null,cncPartDrainRunning=false;
 var cncPartModelContext=null,cncPartModelPending=null,cncPartUploadUi={};
+var cncPartsEpoch=0,cncPartRenderTimer=null,cncPartRenderHold=0; // v142.91: защита от устаревших ответов и отложенная перерисовка
 var PARTS_CACHE_KEY='cncPartsCache_v2';
 function partsEl(id){return document.getElementById(id);}
 function partsSay(id,message,isError){var el=partsEl(id);if(!el)return;el.textContent=message||'';el.classList.toggle('cloud-status-error',!!isError);}
@@ -3708,14 +3710,18 @@ function partsCacheWrite(archived){
 function partsCacheFindCard(id){
   return cncPartsCards.find(function(p){return String(p.id)===String(id);})||null;
 }
-function partsCacheStoreCard(card){
-  if(!card||!card.id)return;
-  var i=cncPartsCards.findIndex(function(p){return String(p.id)===String(card.id);});
-  if(i<0)cncPartsCards.push(card);else cncPartsCards[i]=card;
+function partsSummary(card){
   var activeSetups=(card.setups||[]).filter(function(s){return !s.removed;});
   var programs=[];
   activeSetups.forEach(function(s){(s.files||[]).forEach(function(f){if(f.kind==='program')programs.push(f.name);});});
-  var summary={id:card.id,name:card.name,setups:activeSetups.length,programs:programs};
+  return {id:card.id,name:card.name,setups:activeSetups.length,programs:programs};
+}
+function partsCacheStoreCard(card){
+  if(!card||!card.id)return;
+  card=JSON.parse(JSON.stringify(card)); // в кеше своя копия: правки на экране не меняют подтверждённую версию
+  var i=cncPartsCards.findIndex(function(p){return String(p.id)===String(card.id);});
+  if(i<0)cncPartsCards.push(card);else cncPartsCards[i]=card;
+  var summary=partsSummary(card);
   var j=cncParts.findIndex(function(p){return String(p.id)===String(card.id);});
   if(j<0)cncParts.push(summary);else cncParts[j]=summary;
   cncParts.sort(function(a,b){return a.name.localeCompare(b.name,'ru',{numeric:true});});
@@ -3746,16 +3752,25 @@ function partsShow(){
 }
 async function partsLoad(){
   if(!cloudConfig()||navigator.onLine===false)return;
-  var seq=++cncPartsSeq,archived=cncPartsArchived;
+  var seq=++cncPartsSeq,archived=cncPartsArchived,epoch=cncPartsEpoch;
   if(!cncPartsLoaded)partsSay('partsStatus','Загружаю…');
   try{
     var data=await partsApi('listParts',{archived:archived,includeCards:true});
     if(seq!==cncPartsSeq)return;
-    cncParts=(data&&data.parts)||[];
-    cncPartsCards=(data&&data.cards)||[];
+    if(epoch!==cncPartsEpoch){partsLoad();return;} // пока шёл запрос, деталь создали, удалили или вернули
+    var parts=(data&&data.parts)||[],cards=(data&&data.cards)||[];
+    // ответ мог устареть: карточку, сохранённую позже (rev больше), не заменяем
+    cards=cards.map(function(card){
+      var local=partsCacheFindCard(card.id);
+      if(!local||!(+local.rev>+card.rev))return card;
+      parts=parts.map(function(p){return String(p.id)===String(local.id)?partsSummary(local):p;});
+      return local;
+    });
+    cncParts=parts;
+    cncPartsCards=cards;
     cncPartsLoaded=true;
     partsCacheWrite(archived);
-    if(curScreen()==='partScreen'&&cncPart&&!cncPartQueue.length){
+    if(curScreen()==='partScreen'&&cncPart&&!cncPartQueue.length&&!cncPartDrainRunning){
       var fresh=partsCacheFindCard(cncPart.id);
       if(fresh){cncPart=JSON.parse(JSON.stringify(fresh));cncPartRemote=JSON.parse(JSON.stringify(fresh));partRender();}
     }
@@ -3802,7 +3817,7 @@ function partsArchiveToggle(){
 async function partsRestore(p,btn){
   if(!partsCanWrite()){partsSay('partsStatus','Возврат доступен при подключении к облаку.',true);return;}
   btn.disabled=true;
-  try{await partsApi('restorePart',{partId:p.id});await partsLoad();partsSay('partsStatus','Деталь «'+p.name+'» возвращена.');}
+  try{await partsApi('restorePart',{partId:p.id});cncPartsEpoch++;await partsLoad();partsSay('partsStatus','Деталь «'+p.name+'» возвращена.');}
   catch(e){partsSay('partsStatus',e.message,true);btn.disabled=false;}
 }
 function partsNewForm(){
@@ -3816,6 +3831,7 @@ function partsNewForm(){
         partsEl('partsStatus').appendChild(partsButton('Открыть','parts-small',function(){partOpen(r.id,r.name);}));
         return false;
       }
+      cncPartsEpoch++;
       partsSay('partsStatus','');cncPart=r.part;cncPartRemote=partClone(r.part);partsCacheStoreCard(cncPart);go('partScreen');return true;
     }catch(e){partsSay('partsStatus',e.message,true);return false;}
   });
@@ -3856,6 +3872,7 @@ async function partRefresh(){
   try{
     var data=await partsApi('getPart',{partId:id});
     if(String(cncPartQueueId)!==id||!data||!data.part) return;
+    if(cncPartQueue.length||cncPartDrainRunning||(cncPartRemote&&+cncPartRemote.rev>+data.part.rev)){partsSay('partStatus','');return;}
     cncPart=partClone(data.part);cncPartRemote=partClone(data.part);
     partsCacheStoreCard(cncPart);partRender();
     partsSay('partStatus','Данные обновлены.');
@@ -4419,7 +4436,7 @@ function partAddSource(setup,kind,old){
   };
   var input=document.createElement('input');input.type='file';input.hidden=true;
   if(kind==='drawing'){input.accept='image/*,.pdf,.dwg,.dxf';input.multiple=true;}
-  else if(kind==='program')input.accept='.nc,.tap,.cnc,.txt,.eia,.mpf,.spf,.h,.min,.gcode,.nc1';
+  // для программ accept не задаётся: иначе нельзя выбрать файл без расширения (O0136)
   else if(kind==='model')input.accept='.stl,.obj,.step,.stp,.prt,.iges,.igs';
   input.onchange=function(){
     var picked=Array.from(input.files||[]);
@@ -4595,6 +4612,11 @@ async function partUploadMany(m,setup,kind,files,link){
     }
   }
   showProgress('Подготавливаю фотографии…');
+  // номера уже лежащих в облаке фото тоже заняты, даже если их убрали из карточки
+  try{
+    var listing=await cloudApiRun('listFiles',['Все файлы']);
+    ((listing&&listing.files)||[]).forEach(function(f){reserved.push(f.name);});
+  }catch(listError){}
   await Promise.all([worker(),worker()]);
   if(uploaded.length){
     gcCloudPickerCache=null;cncCloudLoaded=false;progressValue=92;showProgress('Сохраняю ссылки в установке…');
@@ -4627,7 +4649,7 @@ async function partUpload(m,setup,kind,file,link){
   var ext=cloudExt(cloudCleanName(file.name));
   var clean=cloudCleanName(file.name);
   var valid=kind==='program'?
-    (CLOUD_PROG_EXT.test(ext)||(!ext&&/^[oо]\\d{1,6}$/i.test(clean))):
+    (CLOUD_PROG_EXT.test(ext)||(!ext&&/^[oо]\d{1,6}$/i.test(clean))):
     kind==='model'?PART_MODEL_FILE.test(ext):
     kind==='drawing'?PART_DRAW_EXT.test(ext):false;
   if(!valid)return fail(kind==='model'?'Это не файл модели: '+file.name:
@@ -4664,18 +4686,21 @@ async function partUpload(m,setup,kind,file,link){
 }
 
 function partCommentBox(box,scope,setup){
+  var partId=String(cncPart.id),setupId=setup?setup.id:null;
   var value=scope==='part'?(cncPart.comment||''):(setup.comment||''),wrap=document.createElement('div');wrap.className='parts-comment parts-comment-'+scope;
   var label=document.createElement('div');label.className='parts-comment-label';label.textContent=scope==='part'?'Комментарий к детали':'Комментарий к установке '+setup.num;wrap.appendChild(label);
   var area=document.createElement('textarea');area.className='parts-comment-input';area.maxLength=2000;area.rows=1;area.value=value;area.placeholder='Добавить комментарий…';area.setAttribute('aria-label',label.textContent);area.disabled=!partsCanWrite();wrap.appendChild(area);
-  var saveTimer=null,saving=false;
+  var saveTimer=null;
   function saveComment(){
-    if(!partsCanWrite()||saving)return;
-    var next=area.value.slice(0,2000),current=setup?(setup.comment||''):(cncPart.comment||'');
+    if(!partsCanWrite()||!cncPart||String(cncPart.id)!==partId)return;
+    // установка берётся из текущей карточки: объект, с которым рисовалось поле, мог устареть
+    var now=setupId?(cncPart.setups||[]).find(function(s){return s.id===setupId;}):null;
+    if(setupId&&!now)return;
+    var next=area.value.slice(0,2000),current=now?(now.comment||''):(cncPart.comment||'');
     if(next===current)return;
-    saving=true;area.disabled=true;
     var change={type:scope==='part'?'savePartComment':'saveSetupComment',comment:next};
-    if(setup)change.setupId=setup.id;
-    partChange(change).finally(function(){saving=false;});
+    if(setupId)change.setupId=setupId;
+    partChange(change);
   }
   function scheduleSave(delay){
     if(saveTimer)clearTimeout(saveTimer);
@@ -4685,8 +4710,14 @@ function partCommentBox(box,scope,setup){
     area.style.height='auto';area.style.height=Math.max(38,area.scrollHeight)+'px';
     scheduleSave(700);
   });
-  area.addEventListener('blur',function(){if(saveTimer){clearTimeout(saveTimer);saveTimer=null;saveComment();}});
+  area.addEventListener('blur',function(){
+    // перерисовка откладывается, чтобы кнопка, по которой нажали из поля, успела сработать
+    cncPartRenderHold=Date.now()+350;
+    if(saveTimer){clearTimeout(saveTimer);saveTimer=null;saveComment();}
+    if(body.dataset.renderPending){clearTimeout(cncPartRenderTimer);cncPartRenderTimer=setTimeout(partRender,370);}
+  });
   area.style.height='auto';area.style.height=Math.max(38,area.scrollHeight)+'px';
+  var body=partsEl('partBody');
   box.appendChild(wrap);
 }
 function partModelSaveBinding(){
@@ -4700,6 +4731,16 @@ function partModelSaveBinding(){
 }
 function partRender(){
   var body=partsEl('partBody');if(!body)return;
+  // v142.91: пока набирается комментарий этой карточки, поле не пересоздаётся
+  var typing=document.activeElement;
+  if(cncPart&&typing&&body.contains(typing)&&typing.classList.contains('parts-comment-input')&&body.dataset.partId===String(cncPart.id)){
+    body.dataset.renderPending='1';return;
+  }
+  var wait=cncPartRenderHold-Date.now();
+  if(wait>0&&cncPart&&body.dataset.partId===String(cncPart.id)){
+    body.dataset.renderPending='1';clearTimeout(cncPartRenderTimer);cncPartRenderTimer=setTimeout(partRender,wait+20);return;
+  }
+  delete body.dataset.renderPending;body.dataset.partId=cncPart?String(cncPart.id):'';
   body.querySelectorAll('img[data-object-url]').forEach(function(img){try{URL.revokeObjectURL(img.dataset.objectUrl);}catch(e){}});
   body.innerHTML='';
   if(!cncPart){partsEl('partName').textContent='Деталь';return;}
@@ -4747,6 +4788,7 @@ async function partDelete(){
   cncPartsBusy=true;partsSay('partStatus','Удаляю…');
   try{
     await partsApi('archivePart',{partId:part.id});
+    cncPartsEpoch++;
     cncParts=cncParts.filter(function(p){return p.id!==part.id;});cncPartsCards=cncPartsCards.filter(function(p){return p.id!==part.id;});cncPart=null;cncPartRemote=null;cncPartsArchived=false;partsCacheWrite(false);
     go('partsScreen');
   }catch(e){partsSay('partStatus',e.message,true);}
@@ -4839,8 +4881,9 @@ async function cloudSyncOne(tabId){
   var current=(cncCloudFiles||[]).filter(function(f){return String(f.id)===String(tab.cloudId);})[0];
   if(!current||String(current.updated||'')!==String(tab.cloudUpdated||''))throw new Error('Конфликт: облачная программа тоже изменилась.');
   var blob=new Blob([String(tab.text||'')],{type:'text/plain;charset=utf-8'});
-  var base64=await cloudReadBase64(new File([blob],tab.name||'program.nc',{type:'text/plain'}));
-  var result=await cloudApiRun('syncUpdateFile',[tab.cloudId,tab.cloudUpdated,tab.cloudChecksum,tab.name||'program.nc','text/plain',base64]);
+  var base64=await cloudReadBase64(new File([blob],current.name,{type:'text/plain'}));
+  // имя берётся из облака: вкладка может называться иначе (например, с добавленным .nc)
+  var result=await cloudApiRun('syncUpdateFile',[tab.cloudId,tab.cloudUpdated,tab.cloudChecksum,current.name,'text/plain',base64]);
   var previousCloudId=tab.cloudId;
   tab.cloudId=String(result.id||'');tab.cloudUpdated=String(result.updated||'');tab.cloudChecksum=String(result.checksum||'');tab.cloudBaseHash=cloudLocalHash(tab.text);
   tabsSave();progCloudMetaSync(tab,previousCloudId);
@@ -5504,7 +5547,7 @@ function cloudManagementOpen(){
   });
   box.appendChild(cloudEl('div','cloud-management-section','Инструменты CNC Helper'));
   item('Разобрать файлы','Переместить файлы из папки «На разбор» по категориям',cloudOrganizeFromManagement);
-  item('Массовое переименование программ','По первому содержательному комментарию в начале программы',cloudCommentRenameOpen);
+  item('Массовое переименование программ','Номер O и первый комментарий: O0136 (НАЗВАНИЕ).nc',cloudCommentRenameOpen);
   item('Навести порядок','Проверка имён программ и одинаковых копий',cloudTidyOpen);
   item('Архив копий','Просмотр и восстановление резервных копий',cloudArchiveOpen);
 }
@@ -5571,7 +5614,7 @@ async function cloudCommentRenameOpen(){
   var sh=cloudSheet('Массовое переименование программ','<p class="subtle-note cloud-pick-status">Проверяю начало программ…</p><div class="cloud-pick-list"></div>',true);
   var st=sh.querySelector('.cloud-pick-status'),box=sh.querySelector('.cloud-pick-list'),items=[],visible=30,busy=false,runBtn=null;
   function say(t,err){st.textContent=t;st.classList.toggle('cloud-status-error',!!err);}
-  function selected(){return items.filter(function(x){return x.checked&&x.input&&x.input.value.trim();});}
+  function selected(){return items.filter(function(x){return x.checked&&String(x.newName).trim();});}
   function updateCount(){var n=selected().length;if(runBtn){runBtn.textContent='Переименовать выбранные ('+n+')';runBtn.disabled=!n||busy;}}
   function render(){
     box.innerHTML='';
@@ -5582,7 +5625,7 @@ async function cloudCommentRenameOpen(){
       var input=cloudEl('input','cloud-pick-search');input.type='text';input.value=item.newName;input.maxLength=120;input.placeholder='Введи новое имя вручную';input.autocomplete='off';input.spellcheck=false;
       input.oninput=function(){item.newName=input.value;if(input.value.trim())item.checked=true;check.checked=item.checked;updateCount();};
       check.onchange=function(){item.checked=check.checked;updateCount();};
-      item.input=input;row.appendChild(input);
+      row.appendChild(input);
       if(item.reason)row.appendChild(cloudEl('small','cloud-status-error',item.reason));
       box.appendChild(row);
     });
@@ -5595,7 +5638,7 @@ async function cloudCommentRenameOpen(){
   async function load(){
     try{
       var r=await cloudApiRun('planCommentRename',[]);if(!sh.isConnected)return;
-      items=(r.items||[]).map(function(x){return {id:x.id,name:x.name,comment:x.comment||'',newName:x.proposedName||'',reason:x.reason||'',checked:x.status==='ready',input:null};});
+      items=(r.items||[]).map(function(x){return {id:x.id,name:x.name,comment:x.comment||'',newName:x.proposedName||'',reason:x.reason||'',checked:x.status==='ready'&&x.proposedName!==x.name};});
       say('Найдено программ: '+items.length+(r.truncated?' · показана первая часть':'')+'. Проверь названия перед применением.');
       render();
     }catch(e){say(cloudErrorText(e,'Не удалось проверить программы.'),true);}
@@ -5607,7 +5650,7 @@ async function cloudCommentRenameOpen(){
     var done=0,failed=[];
     try{
       for(var i=0;i<chosen.length;i+=50){
-        var batch=chosen.slice(i,i+50).map(function(x){return {id:x.id,name:x.name,newName:x.input.value.trim()};});
+        var batch=chosen.slice(i,i+50).map(function(x){return {id:x.id,name:x.name,newName:x.newName.trim()};});
         var r=await cloudApiRun('applyCommentRename',[batch]);
         (r.results||[]).forEach(function(x,j){
           if(x.status==='renamed'||x.status==='same'){chosen[i+j].checked=false;chosen[i+j].name=x.name;chosen[i+j].reason='Переименовано';}
@@ -5616,8 +5659,9 @@ async function cloudCommentRenameOpen(){
         done+=batch.length;say('Обработано '+done+' из '+chosen.length+'…');
       }
       say('Готово. Переименовано: '+(chosen.length-failed.length)+'. Ошибок: '+failed.length,failed.length>0);
-      if(failed.length)box.appendChild(cloudEl('div','cloud-line cloud-status-error',failed.slice(0,20).join(' · ')));
-      render();cloudRefresh();
+      render();
+      if(failed.length)box.insertBefore(cloudEl('div','cloud-line cloud-status-error',failed.slice(0,20).join(' · ')),box.firstChild);
+      cloudRefresh();
     }catch(e){say(cloudErrorText(e,'Не удалось завершить переименование.'),true);}
     finally{busy=false;cloudTidying=false;updateCount();}
   }
@@ -11498,7 +11542,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.90',APP_DATE='29.11.2026';
+var APP_VERSION='v142.91',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
