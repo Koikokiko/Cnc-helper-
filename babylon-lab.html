@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#111418">
+<title>CNC Helper — Babylon Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#111418;--panel:rgba(28,33,39,.88);--line:rgba(255,255,255,.09);--text:#edf1f5;--muted:#9ba6b2;--accent:#a9c7e8}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+#renderCanvas{width:100%;height:100%;display:block;touch-action:none;outline:0}
+.top{position:fixed;z-index:5;top:calc(env(safe-area-inset-top) + 10px);left:14px;right:14px;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+.brand,.status{background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:15px;padding:10px 13px;box-shadow:0 8px 28px #0005}
+.brand{font-size:13px;font-weight:650;letter-spacing:.02em}.brand small{display:block;color:var(--muted);font-size:10px;font-weight:450;margin-top:3px}.status{font-size:11px;color:var(--muted)}
+.bottom{position:fixed;z-index:5;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:21px;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:0 12px 36px #0007}
+.row{display:flex;align-items:center;gap:8px}.row+.row{margin-top:10px}.section{font-size:11px;color:var(--muted);min-width:65px}
+button{appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.055);color:var(--text);border-radius:12px;padding:10px 12px;font-size:12px;font-weight:560;white-space:nowrap}
+button.active{background:rgba(169,199,232,.18);border-color:rgba(169,199,232,.42);color:#e7f2ff}
+.presets{display:flex;gap:6px;flex:1} .presets button{flex:1;padding:10px 7px}
+input[type=range]{width:100%;accent-color:#b6cde6}
+.sliderwrap{display:flex;align-items:center;gap:10px;flex:1}.value{font-size:11px;color:var(--muted);min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
+.actions{display:flex;gap:7px}.actions button{flex:1}
+.hint{position:fixed;left:50%;transform:translateX(-50%);bottom:205px;z-index:4;padding:8px 12px;border-radius:12px;background:#171c22c9;border:1px solid var(--line);color:#bdc7d1;font-size:11px;white-space:nowrap;backdrop-filter:blur(12px);pointer-events:none}
+@media(min-width:700px){.bottom{left:50%;right:auto;transform:translateX(-50%);width:min(560px,calc(100% - 32px))}.hint{bottom:205px}}
+@media(max-height:650px){.bottom{padding:9px}.row+.row{margin-top:6px}button{padding:8px}.hint{bottom:175px}}
+</style>
+<script src="https://cdn.babylonjs.com/babylon.js"></script>
+</head>
+<body>
+<canvas id="renderCanvas" aria-label="3D прототип Babylon.js"></canvas>
+<div class="top">
+ <div class="brand">CNC HELPER <small>Babylon.js · тест освещения и жестов</small></div>
+ <div class="status" id="status">Инициализация…</div>
+</div>
+<div class="hint">1 палец — вращение · 2 пальца — перемещение и масштаб</div>
+<div class="bottom">
+ <div class="row"><div class="section">Освещение</div><div class="presets">
+  <button class="active" data-light="soft">Мягкое</button><button data-light="shop">Цех</button><button data-light="contrast">Контраст</button>
+ </div></div>
+ <div class="row"><div class="section">Яркость</div><div class="sliderwrap"><input id="brightness" type="range" min="20" max="160" value="90"><span class="value" id="brightnessVal">90%</span></div></div>
+ <div class="row actions">
+  <button id="gridBtn" class="active">Сетка: вкл.</button><button id="shadowBtn" class="active">Тени: вкл.</button><button id="resetBtn">Сброс вида</button>
+ </div>
+</div>
+<script>
+(function(){
+'use strict';
+var canvas=document.getElementById('renderCanvas'),status=document.getElementById('status');
+if(!window.BABYLON){status.textContent='Babylon.js не загрузился';return;}
+var engine=new BABYLON.Engine(canvas,true,{preserveDrawingBuffer:false,stencil:true,antialias:true},true);
+var scene=new BABYLON.Scene(engine);scene.clearColor=new BABYLON.Color4(.055,.067,.082,1);
+var camera=new BABYLON.ArcRotateCamera('camera',-Math.PI/3,1.08,155,new BABYLON.Vector3(0,0,20),scene);
+camera.lowerRadiusLimit=35;camera.upperRadiusLimit=420;camera.lowerBetaLimit=.12;camera.upperBetaLimit=Math.PI-.12;
+camera.wheelPrecision=35;camera.panningSensibility=0;camera.inertia=0;
+var hemi=new BABYLON.HemisphericLight('ambient',new BABYLON.Vector3(0,1,0),scene);
+var key=new BABYLON.DirectionalLight('key',new BABYLON.Vector3(-.6,-1,.7),scene);
+key.position=new BABYLON.Vector3(100,150,-100);key.intensity=1.2;
+var fill=new BABYLON.PointLight('fill',new BABYLON.Vector3(-100,35,80),scene);fill.intensity=.45;fill.range=380;
+var shadow=new BABYLON.ShadowGenerator(2048,key);shadow.useBlurExponentialShadowMap=true;shadow.blurKernel=24;shadow.setDarkness(.28);
+var env=null;
+try{env=BABYLON.CubeTexture.CreateFromPrefilteredData('https://assets.babylonjs.com/environments/environmentSpecular.env',scene);}catch(e){}
+var floorMat=new BABYLON.StandardMaterial('floorMat',scene);floorMat.diffuseColor=new BABYLON.Color3(.105,.12,.14);floorMat.specularColor=new BABYLON.Color3(.12,.12,.12);
+var floor=BABYLON.MeshBuilder.CreateGround('floor',{width:500,height:500},scene);floor.position.z=-.5;floor.material=floorMat;floor.receiveShadows=true;
+var grid=BABYLON.MeshBuilder.CreateGround('grid',{width:500,height:500},scene);grid.position.z=-.48;
+var gridMat=new BABYLON.GridMaterial('gridMat',scene);gridMat.majorUnitFrequency=5;gridMat.minorUnitVisibility=.28;gridMat.gridRatio=10;gridMat.backFaceCulling=false;gridMat.mainColor=new BABYLON.Color3(.24,.29,.34);gridMat.lineColor=new BABYLON.Color3(.43,.5,.57);gridMat.opacity=.42;grid.material=gridMat;
+var metal=new BABYLON.PBRMaterial('partMetal',scene);metal.metallic=.72;metal.roughness=.3;metal.albedoColor=new BABYLON.Color3(.48,.55,.63);if(env)metal.environmentTexture=env;metal.environmentIntensity=.8;
+var dark=new BABYLON.PBRMaterial('darkMetal',scene);dark.metallic=.82;dark.roughness=.38;dark.albedoColor=new BABYLON.Color3(.19,.23,.28);if(env)dark.environmentTexture=env;
+var accent=new BABYLON.PBRMaterial('accent',scene);accent.metallic=.55;accent.roughness=.28;accent.albedoColor=new BABYLON.Color3(.66,.72,.78);if(env)accent.environmentTexture=env;
+var part=BABYLON.MeshBuilder.CreateBox('workpiece',{width:100,height:70,depth:28},scene);part.position.z=14;part.material=metal;shadow.addShadowCaster(part);
+var base=BABYLON.MeshBuilder.CreateBox('base',{width:116,height:86,depth:5},scene);base.position.z=-2.5;base.material=dark;shadow.addShadowCaster(base);
+var pocket=BABYLON.MeshBuilder.CreateCylinder('pocketVisual',{diameter:34,height:1.2,tessellation:64},scene);pocket.position.set(-20,5,28.2);pocket.material=dark;
+var boss=BABYLON.MeshBuilder.CreateCylinder('boss',{diameter:22,height:12,tessellation:64},scene);boss.position.set(25,-12,34);boss.material=accent;shadow.addShadowCaster(boss);
+var tool=BABYLON.MeshBuilder.CreateCylinder('tool',{diameter:8,height:65,tessellation:32},scene);tool.position.set(-20,5,76);tool.material=dark;shadow.addShadowCaster(tool);
+var holder=BABYLON.MeshBuilder.CreateCylinder('holder',{diameter:16,height:20,tessellation:32},scene);holder.position.set(-20,5,118);holder.material=accent;shadow.addShadowCaster(holder);
+var pathPts=[new BABYLON.Vector3(-75,-35,42),new BABYLON.Vector3(-50,-35,42),new BABYLON.Vector3(-50,30,42),new BABYLON.Vector3(15,30,42),new BABYLON.Vector3(15,-25,42),new BABYLON.Vector3(50,-25,42)];
+var path=BABYLON.MeshBuilder.CreateLines('toolpath',{points:pathPts},scene);path.color=new BABYLON.Color3(.28,.72,.96);path.alpha=.9;
+var axes=BABYLON.AxesViewer?new BABYLON.AxesViewer(scene,35):null;
+shadow.getShadowMap().renderList.push(base,boss,tool,holder);
+function setLight(mode){
+ var cfg={
+  soft:{hemi:1.05,key:1.05,fill:.38,dir:new BABYLON.Vector3(-.6,-1,.7),ground:.24},
+  shop:{hemi:.72,key:1.65,fill:.2,dir:new BABYLON.Vector3(-.8,-1,.25),ground:.12},
+  contrast:{hemi:.48,key:2.05,fill:.72,dir:new BABYLON.Vector3(.65,-.7,.8),ground:.08}
+ }[mode]||null;if(!cfg)return;
+ hemi.intensity=cfg.hemi*brightness;key.intensity=cfg.key*brightness;fill.intensity=cfg.fill*brightness;key.direction=cfg.dir;hemi.groundColor=new BABYLON.Color3(cfg.ground,cfg.ground+.02,cfg.ground+.04);
+ document.querySelectorAll('[data-light]').forEach(function(b){b.classList.toggle('active',b.dataset.light===mode);});
+}
+var brightness=.9,lightMode='soft';
+document.querySelectorAll('[data-light]').forEach(function(b){b.addEventListener('click',function(){lightMode=b.dataset.light;setLight(lightMode);});});
+document.getElementById('brightness').addEventListener('input',function(){brightness=Number(this.value)/100;document.getElementById('brightnessVal').textContent=this.value+'%';setLight(lightMode);});
+document.getElementById('gridBtn').addEventListener('click',function(){grid.isVisible=!grid.isVisible;this.textContent='Сетка: '+(grid.isVisible?'вкл.':'выкл.');this.classList.toggle('active',grid.isVisible);});
+document.getElementById('shadowBtn').addEventListener('click',function(){shadow.getShadowMap().renderList.length=this.classList.contains('active')?0:4;this.classList.toggle('active');this.textContent='Тени: '+(this.classList.contains('active')?'вкл.':'выкл.');});
+function reset(){camera.alpha=-Math.PI/3;camera.beta=1.08;camera.radius=155;camera.target.set(0,0,20);}
+document.getElementById('resetBtn').addEventListener('click',reset);
+setLight(lightMode);
+// Explicit pointer gestures: one pointer orbits; two pointers pan and pinch-zoom.
+var pointers=new Map(),gesture=null;
+function centroid(){var p=Array.from(pointers.values());return {x:p.reduce(function(s,v){return s+v.x;},0)/p.length,y:p.reduce(function(s,v){return s+v.y;},0)/p.length};}
+function distance(){var p=Array.from(pointers.values());return p.length<2?0:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);}
+function pan(dx,dy){
+ var scale=camera.radius/Math.max(300,canvas.clientHeight)*1.45;
+ var right=new BABYLON.Vector3(Math.cos(camera.alpha),Math.sin(camera.alpha),0);
+ var up=new BABYLON.Vector3(-Math.sin(camera.alpha)*Math.cos(camera.beta),Math.cos(camera.alpha)*Math.cos(camera.beta),Math.sin(camera.beta));
+ camera.target.addInPlace(right.scale(-dx*scale)).addInPlace(up.scale(dy*scale));
+}
+canvas.addEventListener('pointerdown',function(e){e.preventDefault();canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});gesture={center:centroid(),dist:distance()};});
+canvas.addEventListener('pointermove',function(e){
+ if(!pointers.has(e.pointerId))return;e.preventDefault();
+ var old=pointers.get(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pointers.size===1){var dx=e.clientX-old.x,dy=e.clientY-old.y;camera.alpha-=dx*.008;camera.beta=Math.max(.12,Math.min(Math.PI-.12,camera.beta+dy*.008));}
+ else if(pointers.size>=2){var c=centroid(),d=distance();if(gesture){pan(c.x-gesture.center.x,c.y-gesture.center.y);if(gesture.dist>0&&d>0)camera.radius=Math.max(camera.lowerRadiusLimit,Math.min(camera.upperRadiusLimit,camera.radius*gesture.dist/d));}gesture={center:c,dist:d};}
+});
+function endPointer(e){pointers.delete(e.pointerId);gesture=pointers.size?{center:centroid(),dist:distance()}:null;}
+canvas.addEventListener('pointerup',endPointer);canvas.addEventListener('pointercancel',endPointer);canvas.addEventListener('lostpointercapture',endPointer);
+canvas.addEventListener('wheel',function(e){e.preventDefault();camera.radius=Math.max(camera.lowerRadiusLimit,Math.min(camera.upperRadiusLimit,camera.radius*Math.exp(e.deltaY*.001)));},{passive:false});
+canvas.addEventListener('dblclick',reset);
+scene.onBeforeRenderObservable.add(function(){});
+engine.runRenderLoop(function(){scene.render();});
+window.addEventListener('resize',function(){engine.resize();});
+status.textContent='Готово · тестовая деталь';
+})();
+</script>
+</body>
+</html>
