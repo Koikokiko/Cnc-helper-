@@ -58,30 +58,29 @@ var hemi=new BABYLON.HemisphericLight('ambient',new BABYLON.Vector3(0,1,0),scene
 var key=new BABYLON.DirectionalLight('key',new BABYLON.Vector3(-.6,-1,.7),scene);
 key.position=new BABYLON.Vector3(100,150,-100);key.intensity=1.2;
 var fill=new BABYLON.PointLight('fill',new BABYLON.Vector3(-100,35,80),scene);fill.intensity=.45;fill.range=380;
-var shadow=new BABYLON.ShadowGenerator(1024,key);shadow.usePercentageCloserFiltering=true;shadow.setDarkness(.28);shadow.bias=.0005;
+var shadow=new BABYLON.ShadowGenerator(512,key);shadow.usePercentageCloserFiltering=true;shadow.setDarkness(.28);shadow.bias=.001;
+shadow.setTransparencyShadow(false);
 var env=null;
 try{env=BABYLON.CubeTexture.CreateFromPrefilteredData('https://assets.babylonjs.com/environments/environmentSpecular.env',scene);}catch(e){}
 var floorMat=new BABYLON.StandardMaterial('floorMat',scene);floorMat.diffuseColor=new BABYLON.Color3(.105,.12,.14);floorMat.specularColor=new BABYLON.Color3(.12,.12,.12);
 var floor=BABYLON.MeshBuilder.CreateGround('floor',{width:500,height:500},scene);floor.rotation.x=Math.PI/2;floor.position.z=-.5;floor.material=floorMat;floor.receiveShadows=true;floor.isPickable=false;
 var grid=BABYLON.MeshBuilder.CreateGround('grid',{width:500,height:500},scene);grid.rotation.x=Math.PI/2;grid.position.z=-.48;grid.isPickable=false;
 var gridMat=new BABYLON.GridMaterial('gridMat',scene);gridMat.majorUnitFrequency=5;gridMat.minorUnitVisibility=.28;gridMat.gridRatio=10;gridMat.backFaceCulling=false;gridMat.mainColor=new BABYLON.Color3(.24,.29,.34);gridMat.lineColor=new BABYLON.Color3(.43,.5,.57);gridMat.opacity=.42;grid.material=gridMat;
-var metal=new BABYLON.PBRMaterial('partMetal',scene);metal.metallic=.72;metal.roughness=.3;metal.albedoColor=new BABYLON.Color3(.48,.55,.63);if(env)metal.environmentTexture=env;metal.environmentIntensity=.8;
-var dark=new BABYLON.PBRMaterial('darkMetal',scene);dark.metallic=.82;dark.roughness=.38;dark.albedoColor=new BABYLON.Color3(.19,.23,.28);if(env)dark.environmentTexture=env;
-var accent=new BABYLON.PBRMaterial('accent',scene);accent.metallic=.55;accent.roughness=.28;accent.albedoColor=new BABYLON.Color3(.66,.72,.78);if(env)accent.environmentTexture=env;
-var part=BABYLON.MeshBuilder.CreateBox('workpiece',{width:100,height:70,depth:28},scene);part.position.z=14;part.material=metal;shadow.addShadowCaster(part);
-var base=BABYLON.MeshBuilder.CreateBox('base',{width:116,height:86,depth:5},scene);base.position.z=-2.5;base.material=dark;shadow.addShadowCaster(base);
-var pocket=BABYLON.MeshBuilder.CreateCylinder('pocketVisual',{diameter:34,height:1.2,tessellation:64},scene);pocket.position.set(-20,5,28.2);pocket.material=dark;
-var boss=BABYLON.MeshBuilder.CreateCylinder('boss',{diameter:22,height:12,tessellation:64},scene);boss.position.set(25,-12,34);boss.material=accent;shadow.addShadowCaster(boss);
+var detailPivot=new BABYLON.TransformNode('detailPivot',scene);detailPivot.position.set(0,0,14);
+var metal=new BABYLON.StandardMaterial('partMetal',scene);metal.diffuseColor=new BABYLON.Color3(.48,.55,.63);metal.specularColor=new BABYLON.Color3(.55,.6,.68);metal.specularPower=64;
+var dark=new BABYLON.StandardMaterial('darkMetal',scene);dark.diffuseColor=new BABYLON.Color3(.19,.23,.28);dark.specularColor=new BABYLON.Color3(.35,.38,.42);dark.specularPower=48;
+var accent=new BABYLON.StandardMaterial('accent',scene);accent.diffuseColor=new BABYLON.Color3(.66,.72,.78);accent.specularColor=new BABYLON.Color3(.7,.74,.8);accent.specularPower=72;
+var part=BABYLON.MeshBuilder.CreateBox('workpiece',{width:100,height:70,depth:28},scene);part.position.set(0,0,0);part.parent=detailPivot;part.material=metal;
+var base=BABYLON.MeshBuilder.CreateBox('base',{width:116,height:86,depth:5},scene);base.position.set(0,0,-16.5);base.parent=detailPivot;base.material=dark;
+var pocket=BABYLON.MeshBuilder.CreateCylinder('pocketVisual',{diameter:34,height:1.2,tessellation:32},scene);pocket.position.set(-20,5,14.2);pocket.parent=detailPivot;pocket.material=dark;
+var boss=BABYLON.MeshBuilder.CreateCylinder('boss',{diameter:22,height:12,tessellation:32},scene);boss.position.set(25,-12,20);boss.parent=detailPivot;boss.material=accent;
 var tool=BABYLON.MeshBuilder.CreateCylinder('tool',{diameter:8,height:65,tessellation:32},scene);tool.position.set(-20,5,76);tool.material=dark;shadow.addShadowCaster(tool);
 var holder=BABYLON.MeshBuilder.CreateCylinder('holder',{diameter:16,height:20,tessellation:32},scene);holder.position.set(-20,5,118);holder.material=accent;shadow.addShadowCaster(holder);
-var pathPts=[new BABYLON.Vector3(-75,-35,42),new BABYLON.Vector3(-50,-35,42),new BABYLON.Vector3(-50,30,42),new BABYLON.Vector3(15,30,42),new BABYLON.Vector3(15,-25,42),new BABYLON.Vector3(50,-25,42)];
-var path=BABYLON.MeshBuilder.CreateLines('toolpath',{points:pathPts},scene);path.color=new BABYLON.Color3(.28,.72,.96);path.alpha=.9;
-var shadowCasters=[base,boss,tool,holder];
+var pathPts=[new BABYLON.Vector3(-75,-35,28),new BABYLON.Vector3(-50,-35,28),new BABYLON.Vector3(-50,30,28),new BABYLON.Vector3(15,30,28),new BABYLON.Vector3(15,-25,28),new BABYLON.Vector3(50,-25,28)];
+var path=BABYLON.MeshBuilder.CreateLines('toolpath',{points:pathPts},scene);path.parent=detailPivot;path.color=new BABYLON.Color3(.28,.72,.96);path.alpha=.9;
+var shadowCasters=[part,base,boss,tool,holder];
 var axes=null;
 shadow.getShadowMap().renderList.push(base,boss,tool,holder);
-var detailPivot=new BABYLON.TransformNode('detailPivot',scene);
-detailPivot.position.set(0,0,14);
-[part,base,pocket,boss,path].forEach(function(mesh){mesh.parent=detailPivot;mesh.position.z-=14;});
 function setLight(mode){
  var cfg={
   soft:{hemi:1.05,key:1.05,fill:.38,dir:new BABYLON.Vector3(-.6,-1,.7),ground:.24},
@@ -95,8 +94,8 @@ var brightness=.9,lightMode='soft';
 document.querySelectorAll('[data-light]').forEach(function(b){b.addEventListener('click',function(){lightMode=b.dataset.light;setLight(lightMode);});});
 document.getElementById('brightness').addEventListener('input',function(){brightness=Number(this.value)/100;document.getElementById('brightnessVal').textContent=this.value+'%';setLight(lightMode);});
 document.getElementById('gridBtn').addEventListener('click',function(){var show=!grid.isVisible;grid.isVisible=show;floor.isVisible=show;this.textContent='Сетка: '+(show?'вкл.':'выкл.');this.classList.toggle('active',show);});
-document.getElementById('shadowBtn').addEventListener('click',function(){var list=shadow.getShadowMap().renderList;list.length=0;if(!this.classList.contains('active'))shadowCasters.forEach(function(m){list.push(m);});this.classList.toggle('active');this.textContent='Тени: '+(this.classList.contains('active')?'вкл.':'выкл.');});
-function reset(){detailPivot.rotation.set(0,0,0);camera.alpha=-Math.PI/3;camera.beta=1.08;camera.radius=155;camera.target.set(0,0,20);}
+document.getElementById('shadowBtn').addEventListener('click',function(){var list=shadow.getShadowMap().renderList;list.length=0;var enable=!this.classList.contains('active');if(enable)shadowCasters.forEach(function(m){list.push(m);});shadow.setEnabled(enable);this.classList.toggle('active',enable);this.textContent='Тени: '+(enable?'вкл.':'выкл.');});
+function reset(){detailPivot.rotationQuaternion=BABYLON.Quaternion.Identity();detailPivot.rotation.set(0,0,0);camera.alpha=-Math.PI/3;camera.beta=1.08;camera.radius=155;camera.target.set(0,0,20);}
 document.getElementById('resetBtn').addEventListener('click',reset);
 setLight(lightMode);
 // Explicit pointer gestures: one pointer rotates the workpiece; two pointers pan and zoom.
@@ -113,7 +112,12 @@ canvas.addEventListener('pointerdown',function(e){e.preventDefault();canvas.setP
 canvas.addEventListener('pointermove',function(e){
  if(!pointers.has(e.pointerId))return;e.preventDefault();
  var old=pointers.get(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(pointers.size===1){var dx=e.clientX-old.x,dy=e.clientY-old.y;detailPivot.rotation.z+=dx*.008;detailPivot.rotation.x+=dy*.008;}
+ if(pointers.size===1){var dx=e.clientX-old.x,dy=e.clientY-old.y;
+  var qYaw=BABYLON.Quaternion.RotationAxis(BABYLON.Axis.Z,-dx*.008);
+  var qPitch=BABYLON.Quaternion.RotationAxis(BABYLON.Axis.X,dy*.008);
+  var current=detailPivot.rotationQuaternion||BABYLON.Quaternion.Identity();
+  detailPivot.rotationQuaternion=qYaw.multiply(current).multiply(qPitch);
+ }
  else if(pointers.size>=2){var c=centroid(),d=distance();if(gesture){pan(c.x-gesture.center.x,c.y-gesture.center.y);if(gesture.dist>0&&d>0)camera.radius=Math.max(camera.lowerRadiusLimit,Math.min(camera.upperRadiusLimit,camera.radius*gesture.dist/d));}gesture={center:c,dist:d};}
 });
 function endPointer(e){pointers.delete(e.pointerId);gesture=pointers.size?{center:centroid(),dist:distance()}:null;}
