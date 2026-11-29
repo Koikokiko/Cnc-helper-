@@ -60,7 +60,15 @@ var key=new B.DirectionalLight('key',new B.Vector3(0,0,-1),scene);key.intensity=
 var fill=new B.PointLight('fill',new B.Vector3(-100,35,80),scene);fill.intensity=.38;fill.range=1200;
 var shadow=new B.ShadowGenerator(2048,key);shadow.usePercentageCloserFiltering=true;shadow.setDarkness(.25);shadow.bias=.0005;shadow.normalBias=.02;shadow.setTransparencyShadow(false);
 var env=null;
-try{env=B.CubeTexture.CreateFromPrefilteredData('https://assets.babylonjs.com/environments/environmentSpecular.env',scene);scene.environmentTexture=env;scene.environmentIntensity=.9;}catch(e){}
+function makeLocalEnvironment(){
+ var urls=[],faces=[
+  ['#18222d','#a9c5df'],['#18222d','#8da9c5'],['#263442','#dce8f4'],
+  ['#0c1118','#7893ae'],['#202b37','#c6d6e6'],['#121a23','#91a9c2']
+ ];
+ faces.forEach(function(c,i){var cv=document.createElement('canvas');cv.width=cv.height=256;var cx=cv.getContext('2d'),g=cx.createLinearGradient(0,0,256,256);g.addColorStop(0,c[0]);g.addColorStop(.58,'#303e4d');g.addColorStop(1,c[1]);cx.fillStyle=g;cx.fillRect(0,0,256,256);cx.save();cx.globalAlpha=.5;cx.shadowBlur=34;cx.shadowColor='#eef6ff';cx.fillStyle='#d9e8f7';cx.fillRect(i%2?34:154,52,68,118);cx.restore();urls.push(cv.toDataURL('image/png'));});
+ env=B.CubeTexture.CreateFromImages(urls,scene,false,function(){requestRender();});env.gammaSpace=false;scene.environmentTexture=env;scene.environmentIntensity=1.05;
+}
+try{makeLocalEnvironment();}catch(e){status.textContent='Локальное окружение недоступно';}
 var floorMat=new B.StandardMaterial('floorMat',scene);floorMat.diffuseColor=new B.Color3(.105,.12,.14);floorMat.specularColor=new B.Color3(.12,.12,.12);
 var floor=B.MeshBuilder.CreateGround('floor',{width:5000,height:5000},scene);floor.rotation.x=Math.PI/2;floor.position.z=-5.2;floor.material=floorMat;floor.receiveShadows=false;floor.isPickable=false;
 var grid=B.MeshBuilder.CreateGround('grid',{width:5000,height:5000},scene);grid.rotation.x=Math.PI/2;grid.position.z=-5.18;grid.isPickable=false;
