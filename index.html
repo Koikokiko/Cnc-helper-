@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v142.73 | GPT-6 | 29.11.2026 | Фото и чертежи установок показаны компактными карточками в горизонтальном ряду; нажатие открывает просмотрщик, крестик убирает только ссылку из установки. Фото с телефона автоматически получают имя «название деталиуст.Номер.ext».
   v142.72 | GPT-6 | 29.11.2026 | Просмотр изображений: исправлены жесты масштабирования, панорамирования и поворота; возврат к исходному виду центрирует изображение.
   v142.71 | GPT-6 | 29.11.2026 | Фото и чертежи: первая загрузка из облака с сохранением в IndexedDB; последующие открытия из кеша с привязкой к версии файла.
   v142.70 | GPT-6 | 29.11.2026 | Этап 4.4: просмотр фото и PDF-чертежей прямо из установки; полноэкранное окно, переключение файлов, масштабирование и перемещение изображения.
@@ -1780,6 +1781,15 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
 .parts-danger{color:var(--muted)!important}
 .parts-file{border-top:1px solid rgba(255,255,255,.09);padding:10px 0 2px;margin-top:8px}
 .parts-file .parts-row-meta{white-space:normal}
+.parts-photo-strip{display:flex;gap:9px;overflow-x:auto;overscroll-behavior-x:contain;padding:7px 2px 12px;scrollbar-width:thin}
+.parts-photo-card{position:relative;flex:0 0 82px;width:82px;min-width:82px}
+.parts-photo-open{display:flex;width:82px;height:76px;padding:0;align-items:center;justify-content:center;overflow:hidden;border:1px solid rgba(255,255,255,.11);border-radius:12px;background:#17181b;color:#a1a1aa;cursor:pointer}
+.parts-photo-thumb{display:block;width:100%;height:100%;object-fit:cover}
+.parts-photo-file{display:flex;width:100%;height:100%;align-items:center;justify-content:center;font-size:12px;color:#a1a1aa}
+.parts-photo-remove{position:absolute;right:-5px;top:-6px;z-index:2;width:23px;height:23px;min-width:23px;padding:0;border:1px solid rgba(255,255,255,.18);border-radius:50%;background:#303136;color:#fff;font-size:18px;line-height:20px;box-shadow:0 2px 7px rgba(0,0,0,.35)}
+.parts-photo-caption{margin-top:5px;font-size:10px;line-height:1.25;color:#92939b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.parts-photo-card.is-missing .parts-photo-open{border-color:rgba(255,100,100,.35)}
+
 .parts-comment{margin:10px 0 2px;padding:10px 12px;border:1px solid rgba(255,255,255,.08);border-radius:11px;background:rgba(255,255,255,.025)}
 .parts-comment-text{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font-size:.86rem;line-height:1.45;margin:7px 0}
 .parts-comment textarea{width:100%;min-height:76px;box-sizing:border-box;font:inherit;font-size:16px;margin:8px 0}
@@ -4100,10 +4110,31 @@ async function partDrawingLoad(){
   }catch(error){if(overlay.isConnected)status.textContent=error.message||'Не удалось открыть файл.';}
 }
 
+function partDrawingThumbLoad(ref,img){
+  if(ref.state!=='ok')return;
+  var ext=cloudExt(ref.name||'');
+  if(ext==='pdf'||ext==='dwg'||ext==='dxf'){img.className='parts-photo-file';img.textContent=ext.toUpperCase();return;}
+  (async function(){
+    try{
+      var cached=await partDrawingCacheGet(ref),blob=null,mime='';
+      if(cached&&cached.blob){blob=cached.blob;mime=cached.mime||blob.type||'';}
+      else{
+        var data=await cloudApiRun('getFileContent',[ref.id]);
+        if(!data||!data.base64)throw new Error('Файл не получен');
+        mime=data.mimeType||'image/jpeg';blob=new Blob([cloudBytes(data.base64)],{type:mime});
+        try{await partDrawingCachePut(ref,blob,mime);}catch(e){}
+      }
+      if(!img.isConnected)return;
+      if(!/^image\//i.test(mime)&&! /\.(jpe?g|png|gif|heic|webp)$/i.test(ref.name||'')){img.className='parts-photo-file';img.textContent='Файл';return;}
+      var url=URL.createObjectURL(blob);img.dataset.objectUrl=url;img.src=url;
+    }catch(e){if(img.isConnected){img.className='parts-photo-file';img.textContent='Нет превью';}}
+  })();
+}
 function partFilesBox(box,setup){
   var files=(setup.files||[]).slice(),order={program:0,model:1,drawing:2};
   files.sort(function(a,b){return order[a.kind]-order[b.kind];});
-  files.forEach(function(ref){
+  var drawings=files.filter(function(f){return f.kind==='drawing';});
+  files.filter(function(f){return f.kind!=='drawing';}).forEach(function(ref){
     var row=document.createElement('div');row.className='parts-file';
     var name=document.createElement('div');name.className='parts-row-name';name.textContent=ref.name;row.appendChild(name);
     var meta=document.createElement('div');meta.className='parts-row-meta';
@@ -4118,14 +4149,36 @@ function partFilesBox(box,setup){
       var modelRef=(setup.files||[]).find(function(f){return f.kind==='model'&&f.state==='ok';});
       if(modelRef)actions.appendChild(partsButton('Открыть + модель','parts-small',function(){partOpenProgramWithModel(setup,ref,modelRef,this);}));
     }else if(ref.kind==='model')actions.appendChild(partsButton('Открыть модель','parts-small',function(){partOpenModel(setup,ref,this,false);}));
-    else if(ref.kind==='drawing')actions.appendChild(partsButton('Просмотр','parts-small',function(){partDrawingOpen(setup,ref);}));
     var removeBtn=partsButton('Убрать','parts-small parts-danger',function(){
       if(confirm('Убрать «'+ref.name+'» из карточки? Сам файл останется в облаке.'))partChange({type:'removeFile',setupId:setup.id,ref:ref.ref});
     });removeBtn.disabled=!partsCanWrite();actions.appendChild(removeBtn);
     row.appendChild(actions);box.appendChild(row);
   });
+  if(drawings.length){
+    var strip=document.createElement('div');strip.className='parts-photo-strip';
+    drawings.forEach(function(ref){
+      var card=document.createElement('div');card.className='parts-photo-card'+(ref.state!=='ok'?' is-missing':'');
+      var open=document.createElement('button');open.type='button';open.className='parts-photo-open';open.title=ref.name;open.setAttribute('aria-label','Открыть '+ref.name);
+      if(ref.state==='ok'){
+        var preview=document.createElement('img');preview.className='parts-photo-thumb';preview.alt='';preview.loading='lazy';
+        partDrawingThumbLoad(ref,preview);open.appendChild(preview);
+      }else{
+        var missing=document.createElement('span');missing.className='parts-photo-file';missing.textContent='Нет файла';open.appendChild(missing);
+      }
+      open.onclick=function(){if(ref.state==='ok')partDrawingOpen(setup,ref);else partAddSource(setup,'drawing',ref);};
+      card.appendChild(open);
+      var remove=partsButton('×','parts-photo-remove',function(){
+        if(confirm('Убрать «'+ref.name+'» из установки? Сам файл останется в облаке.'))partChange({type:'removeFile',setupId:setup.id,ref:ref.ref});
+      });
+      remove.disabled=!partsCanWrite();remove.setAttribute('aria-label','Убрать '+ref.name);card.appendChild(remove);
+      var caption=document.createElement('div');caption.className='parts-photo-caption';caption.textContent=ref.name;card.appendChild(caption);
+      strip.appendChild(card);
+    });
+    box.appendChild(strip);
+  }
   if(!files.length){var p=document.createElement('p');p.className='subtle-note';p.textContent='Файлов пока нет.';box.appendChild(p);}
 }
+
 function partProgramDb(){
   return new Promise(function(resolve,reject){
     if(!window.indexedDB){reject(new Error('IndexedDB недоступна'));return;}
@@ -4334,12 +4387,13 @@ async function partShrinkPhoto(file){
     return new File([blob],file.name.replace(/\.[^.]*$/,'')+'.jpg',{type:'image/jpeg'});
   }finally{URL.revokeObjectURL(url);}
 }
-// камера iPhone называет все снимки image.jpg — даём имя по детали и времени
+// Фото получают имя по детали и установке: «название деталиуст.Номер.ext».
 function partPhotoName(setup,name){
-  var m=/^image\.(jpe?g|png|heic)$/i.exec(name);
+  var m=/\.(jpe?g|png|heic|gif|webp)$/i.exec(name);
   if(!m||!cncPart)return name;
-  var d=new Date(),two=function(n){return String(n).padStart(2,'0');};
-  return cncPart.name.replace(/[\\\/:*?"<>|]+/g,' ').trim()+' уст '+setup.num+' фото '+d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate())+' '+two(d.getHours())+two(d.getMinutes())+two(d.getSeconds())+'.'+m[1].toLowerCase();
+  var detail=String(cncPart.name||'').replace(/[\\\\\\/:*?"<>|]+/g,' ').replace(/\s+/g,'').trim();
+  if(!detail)detail='Деталь';
+  return detail+'уст.'+String(setup.num)+'.'+m[1].toLowerCase();
 }
 async function partUpload(m,setup,kind,file,link){
   var box=m.body;
@@ -4408,6 +4462,7 @@ function partModelSaveBinding(){
 }
 function partRender(){
   var body=partsEl('partBody');if(!body)return;
+  body.querySelectorAll('img[data-object-url]').forEach(function(img){try{URL.revokeObjectURL(img.dataset.objectUrl);}catch(e){}});
   body.innerHTML='';
   if(!cncPart){partsEl('partName').textContent='Деталь';return;}
   partsEl('partName').textContent=cncPart.name;
@@ -11002,7 +11057,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.72',APP_DATE='29.11.2026';
+var APP_VERSION='v142.73',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
