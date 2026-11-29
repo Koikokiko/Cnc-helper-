@@ -3863,12 +3863,19 @@ function partProgramDb(){
     req.onsuccess=function(){resolve(req.result);};req.onerror=function(){reject(req.error||new Error('Не удалось открыть хранилище программ'));};
   });
 }
-async function partProgramCacheGet(id){
+async function partProgramCacheGet(id,refId){
   try{
     var db=await partProgramDb();
     return await new Promise(function(resolve,reject){
-      var tx=db.transaction('programs','readonly'),req=tx.objectStore('programs').get(String(id));
-      req.onsuccess=function(){resolve(req.result||null);};req.onerror=function(){reject(req.error);};
+      var tx=db.transaction('programs','readonly'),store=tx.objectStore('programs'),req=store.get(String(id));
+      req.onsuccess=function(){
+        if(req.result){resolve(req.result);return;}
+        if(!refId||!store.getAll){resolve(null);return;}
+        var all=store.getAll();
+        all.onsuccess=function(){resolve((all.result||[]).find(function(item){return String(item.ref||'')===String(refId);})||null);};
+        all.onerror=function(){reject(all.error);};
+      };
+      req.onerror=function(){reject(req.error);};
       tx.oncomplete=function(){db.close();};tx.onerror=function(){db.close();};
     });
   }catch(e){return null;}
@@ -3912,20 +3919,20 @@ function partDecodeProgram(data){
 async function partOpenProgram(ref,btn){
   btn.disabled=true;
   try{
-    var cached=await partProgramCacheGet(ref.id);
+    var cached=await partProgramCacheGet(ref.id,ref.ref);
     if(cached&&cached.text){
       var tabId=partProgramOpenTab(ref,cached.text,cached);
       partsSay('partStatus',navigator.onLine===false?'Открыта сохранённая программа · офлайн.':'Открыта сохранённая программа · проверяю версию…');
       if(navigator.onLine===false)return;
       try{
-        var meta=await cloudApiRun('getFileMeta',[ref.id]);
+        var meta=await cloudApiRun('getFileMeta',[cached.id||ref.id]);
         if(meta.id===String(ref.id)&&meta.updated===cached.updated){
           partsSay('partStatus','Программа актуальна.');
           return;
         }
         var fresh=await cloudApiRun('getFileContent',[meta.id]);
         var code=partDecodeProgram(fresh);
-        await partProgramCachePut({id:String(fresh.id),name:fresh.name,updated:fresh.updated,checksum:fresh.checksum,text:code});
+        await partProgramCachePut({id:String(fresh.id),ref:String(ref.ref||''),name:fresh.name,updated:fresh.updated,checksum:fresh.checksum,text:code});
         if(partProgramRefreshTab(tabId,ref,code,fresh))partsSay('partStatus','Облачная версия программы обновлена.');
         else partsSay('partStatus','Открыта сохранённая копия. Новая версия загружена в кеш; текущую вкладку не менял, чтобы не затереть твои правки.',true);
       }catch(checkError){
@@ -3937,7 +3944,7 @@ async function partOpenProgram(ref,btn){
     partsSay('partStatus','Скачиваю программу из облака…');
     var data=await cloudApiRun('getFileContent',[ref.id]);
     var text=partDecodeProgram(data);
-    await partProgramCachePut({id:String(data.id||ref.id),name:data.name||ref.name,updated:data.updated||'',checksum:data.checksum||'',text:text});
+    await partProgramCachePut({id:String(data.id||ref.id),ref:String(ref.ref||''),name:data.name||ref.name,updated:data.updated||'',checksum:data.checksum||'',text:text});
     partProgramOpenTab(ref,text,data);
     partsSay('partStatus','Программа открыта и сохранена на телефоне.');
   }catch(error){
