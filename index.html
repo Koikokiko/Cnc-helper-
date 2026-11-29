@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v142.90 | GPT-6 | 29.11.2026 | Исправлен селектор кнопки «Назад» в полноэкранных страницах управления диском; устранена ошибка JavaScript при их открытии.
   v142.89 | GPT-6 | 29.11.2026 | Кнопки «Назад» на страницах управления диском приведены к общему стилю кнопок возврата приложения.
   v142.88 | GPT-6 | 29.11.2026 | Исправлена обработка кнопки закрытия в полноэкранных окнах хода и результата наведения порядка.
   v142.87 | GPT-6 | 29.11.2026 | Инструменты управления диском открываются отдельными полноэкранными страницами с общей шапкой и прокруткой; разбор файлов показывает отдельный отчёт, ход и итог наведения порядка остаются на странице.
@@ -5742,7 +5743,7 @@ function cloudSheet(title,html,fullscreen){
   var sh=document.createElement('div');sh.className='gc-zero-sheet cloud-sheet'+(fullscreen?' cloud-full-page':'');sh.id='cloudSheet';
   if(fullscreen){
     sh.innerHTML='<div class="gc-zero-card"><div class="cloud-management-header"><button type="button" class="back">‹ Назад</button><div class="gc-zero-title">'+title+'</div></div><div class="cloud-full-body">'+html+'</div></div>';
-    sh.querySelector('.cloud-management-back').onclick=cloudSheetClose;
+    sh.querySelector('.back').onclick=cloudSheetClose;
     sh.onclick=null;
   }else{
     sh.innerHTML='<div class="gc-zero-card"><div class="gc-zero-title">'+title+'</div>'+html+'<button type="button" class="gc-zero-close">Закрыть</button></div>';
@@ -11497,7 +11498,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.89',APP_DATE='29.11.2026';
+var APP_VERSION='v142.90',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
