@@ -3627,6 +3627,8 @@ function partsCacheStoreCard(card){
   var summary={id:card.id,name:card.name,setups:activeSetups.length,programs:programs};
   var j=cncParts.findIndex(function(p){return String(p.id)===String(card.id);});
   if(j<0)cncParts.push(summary);else cncParts[j]=summary;
+  cncParts.sort(function(a,b){return a.name.localeCompare(b.name,'ru',{numeric:true});});
+  cncPartsCards.sort(function(a,b){return a.name.localeCompare(b.name,'ru',{numeric:true});});
   partsCacheWrite(cncPartsArchived);
 }
 function partsLoadCache(){
@@ -3723,7 +3725,7 @@ function partsNewForm(){
         partsEl('partsStatus').appendChild(partsButton('Открыть','parts-small',function(){partOpen(r.id,r.name);}));
         return false;
       }
-      partsSay('partsStatus','');cncPart=r.part;go('partScreen');return true;
+      partsSay('partsStatus','');cncPart=r.part;cncPartRemote=partClone(r.part);partsCacheStoreCard(cncPart);go('partScreen');return true;
     }catch(e){partsSay('partsStatus',e.message,true);return false;}
   });
 }
