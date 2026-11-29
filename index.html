@@ -4423,15 +4423,18 @@ function partPhotoName(setup,name,reserved){
 async function partUploadMany(m,setup,kind,files,link){
   files=Array.from(files||[]);
   if(!files.length)return;
-  var box=m.body,done=0,next=0,uploaded=[],failed=[],reserved=[];
+  var box=m.body,done=0,next=0,uploaded=[],failed=[],reserved=[],conflictActive=false;
   var conflictTail=Promise.resolve();
   function say(message){
-    if(!m.sheet.isConnected)return;
+    if(!m.sheet.isConnected||conflictActive)return;
     box.innerHTML='';
     box.appendChild(cloudEl('div','cloud-line',message));
   }
   function askConflict(conflict){
-    var task=conflictTail.then(function(){return cloudAskConflict(box,conflict,'Отмена');});
+    var task=conflictTail.then(function(){
+      conflictActive=true;
+      return cloudAskConflict(box,conflict,'Отмена').finally(function(){conflictActive=false;});
+    });
     conflictTail=task.then(function(){},function(){});
     return task;
   }
