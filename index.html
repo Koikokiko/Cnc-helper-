@@ -4734,7 +4734,7 @@ function cloudUpdateInboxButton(count){
 }
 async function cloudOrganizeFiles(){
   if(!cloudReady())return;
-  var btn=document.getElementById('cloudOrganizeBtn');
+  var btn=document.getElementById('cloudManageBtn');
   if(btn){btn.disabled=true;btn.textContent='Разбираю…';}
   try{
     var result=await cloudApiRun('organizeFiles');
