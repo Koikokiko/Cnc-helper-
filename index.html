@@ -3979,7 +3979,8 @@ async function partOpenProgram(ref,btn){
 async function partOpenProgramWithModel(setup,programRef,modelRef,btn){
   if(btn)btn.disabled=true;
   try{
-    await partOpenProgram(programRef,btn||{disabled:false});
+    var tabId=await partOpenProgram(programRef,btn||{disabled:false});
+    if(!tabId)throw new Error('Не удалось открыть программу. Модель не открывалась.');
     await partOpenModel(setup,modelRef,null,true);
   }finally{if(btn)btn.disabled=false;}
 }
