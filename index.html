@@ -58,7 +58,8 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
-  v142.82 | GPT-6 | 29.11.2026 | Статус загрузки размещается непосредственно под блоком соответствующего типа: под программами, под моделями или под фотографиями.
+  v142.83 | GPT-6 | 29.11.2026 | Добавлено «Управление диском»: общая корзина, состояние хранилища, перенос «Разобрать файлы» внутрь управления и массовое переименование программ по первому содержательному комментарию с ручным вводом для проблемных файлов.
+ v142.82 | GPT-6 | 29.11.2026 | Статус загрузки размещается непосредственно под блоком соответствующего типа: под программами, под моделями или под фотографиями.
   v142.81 | GPT-6 | 29.11.2026 | Для программ и 3D-моделей добавлен единый статус загрузки под фотографиями; источники выбора упорядочены: фото — галерея первой, программы и модели — файлы первой; для файлов заданы фильтры форматов.
   v142.80 | GPT-6 | 29.11.2026 | Крестик на фото удаляет ссылку из карточки без подтверждения; под фотографиями появляется краткое сообщение после подтверждения сохранения в облаке. Статус загрузки остаётся видимым без свайпа и ручного скрытия.
   v142.79 | GPT-6 | 29.11.2026 | Убраны свайп и ручное скрытие строки прогресса; статус остаётся видимым во время загрузки, итог «Готово ✔️» исчезает через 2 секунды.
@@ -1935,7 +1936,7 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
       <button class="btn btn-secondary" type="button" id="cloudSetupBtn" onclick="cloudSetupToggle()">Настроить облако</button>
       <button class="btn btn-secondary" type="button" onclick="cloudRefresh(true)">Обновить</button>
       <button class="btn btn-secondary" type="button" id="cloudSyncAllBtn" onclick="cloudSyncAll()" hidden>Обновить всё</button>
-      <button class="btn btn-secondary" type="button" id="cloudOrganizeBtn" onclick="cloudOrganizeFiles()">Разобрать файлы (0)</button>
+      <button class="btn btn-secondary" type="button" id="cloudManageBtn" onclick="cloudManagementOpen()">Управление диском</button>
       <button class="btn btn-secondary" type="button" onclick="cloudChooseUpload()">Загрузить в Cloud</button>
     </div>
     <div class="cloud-setup-overlay" id="cloudSetup" hidden onclick="if(event.target===this)cloudSetupToggle()">
@@ -1981,8 +1982,6 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
     </div>
     <div class="cloud-extra">
       <button type="button" id="cloudLastBtn" onclick="cloudShowLastReport()" hidden>Последний отчёт</button>
-      <button type="button" onclick="cloudTidyOpen()">Навести порядок</button>
-      <button type="button" onclick="cloudArchiveOpen()">Архив копий</button>
     </div>
     <input id="cloudUploadInput" type="file" multiple hidden onchange="cloudUploadSelected()">
     <p class="subtle-note" id="cloudStatus">Подключи устройство по одноразовому коду или используй прежний APP_KEY.</p>
@@ -3615,7 +3614,8 @@ async function cloudApiRun(functionName,parameters,config){
   else if(functionName==='uploadFile'){body.fileName=p[0];body.mimeType=p[1];body.base64=p[2];body.ifExists=p[3];}
   else if(functionName==='applyTidy')body.items=p[0];
   else if(functionName==='renameFile'){body.fileId=p[0];body.newName=p[1];}
-  else if(functionName==='archiveFile')body.fileId=p[0];
+  else if(functionName==='archiveFile'||functionName==='trashFile'||functionName==='restoreTrash')body.fileId=p[0];
+  else if(functionName==='applyCommentRename')body.items=p[0];
   else if(/Parts?$/.test(functionName)&&p[0])Object.assign(body,p[0]);
   var response,payload;
   try{
@@ -4722,12 +4722,12 @@ async function partDelete(){
   finally{cncPartsBusy=false;}
 }
 function cloudUpdateInboxButton(count){
-  var btn=document.getElementById('cloudOrganizeBtn');
+  var btn=document.getElementById('cloudManageBtn');
   if(!btn)return;
   count=Math.max(0,Number(count)||0);
   btn.hidden=false;
   btn.disabled=false;
-  btn.textContent='Разобрать файлы ('+count+(count>=2000?'+':'')+')';
+  btn.textContent='Управление диском'+(count?' · '+count+' на разбор':'');
 }
 async function cloudOrganizeFiles(){
   if(!cloudReady())return;
@@ -5367,7 +5367,7 @@ function cloudFileMenu(file){
   function start(){
     box.innerHTML='';
     box.appendChild(cloudEl('div','cloud-line',file.name));
-    cloudButtons(box,[{text:'Переименовать',run:rename},{text:'В архив копий',run:archive}]);
+    cloudButtons(box,[{text:'Переименовать',run:rename},{text:'В архив копий',run:archive},{text:'В корзину',run:trash}]);
   }
   function rename(){
     box.innerHTML='';
@@ -5394,7 +5394,126 @@ function cloudFileMenu(file){
       {text:'Назад',run:function(){if(!busy)start();}}
     ]);
   }
+  function trash(){
+    box.innerHTML='';
+    box.appendChild(cloudEl('div','cloud-line','Переместить «'+file.name+'» в общую корзину Google Диска? Файл можно будет восстановить из «Управление диском → Корзина».'));
+    box.appendChild(cloudEl('div','cloud-line cloud-say'));
+    cloudButtons(box,[
+      {text:'В корзину',primary:true,run:function(){run('trashFile',[file.id],'Перемещаю в корзину…',function(r){return 'В корзине: '+r.name;});}},
+      {text:'Назад',run:function(){if(!busy)start();}}
+    ]);
+  }
   start();
+}
+
+/* ===== Управление диском ===== */
+function cloudManagementOpen(){
+  if(!cloudReady())return;
+  var sh=cloudSheet('Управление диском','<div class="cloud-modal-body"></div>'),box=sh.querySelector('.cloud-modal-body');
+  function item(title,description,action){
+    var b=cloudEl('button','cloud-management-item'),t=cloudEl('strong','',title),d=cloudEl('small','',description);
+    b.type='button';b.appendChild(t);b.appendChild(d);b.onclick=action;box.appendChild(b);
+  }
+  item('Все файлы','Просмотр и управление файлами на диске',function(){cloudSheetClose();cncCloudTab='all';cncCloudView.limit={};cloudRenderList();});
+  item('Корзина','Общая корзина фотографий, программ и моделей',cloudTrashOpen);
+  item('Состояние хранилища','Количество файлов и занимаемый объём',cloudStorageOpen);
+  item('Разобрать файлы','Переместить файлы из папки «На разбор» по категориям',cloudOrganizeFromManagement);
+  item('Массовое переименование программ','По первому содержательному комментарию в начале программы',cloudCommentRenameOpen);
+  item('Навести порядок','Проверка имён программ и одинаковых копий',function(){cloudSheetClose();cloudTidyOpen();});
+  item('Архив копий','Просмотр и восстановление резервных копий',function(){cloudSheetClose();cloudArchiveOpen();});
+}
+async function cloudOrganizeFromManagement(){cloudSheetClose();await cloudOrganizeFiles();}
+async function cloudTrashOpen(){
+  if(!cloudReady())return;
+  var sh=cloudSheet('Корзина','<p class="subtle-note cloud-pick-status">Загружаю корзину…</p><div class="cloud-pick-list"></div>');
+  var st=sh.querySelector('.cloud-pick-status'),box=sh.querySelector('.cloud-pick-list'),files=[];
+  function say(t,err){st.textContent=t;st.classList.toggle('cloud-status-error',!!err);}
+  function render(){
+    box.innerHTML='';
+    if(!files.length){box.appendChild(cloudEl('div','cloud-line','Корзина пуста.'));return;}
+    files.forEach(function(file){
+      var row=cloudEl('div','cloud-file-row'),meta=cloudEl('div','cloud-file-meta');
+      meta.appendChild(cloudEl('strong','',file.name));meta.appendChild(cloudEl('small','','Из «'+file.from+'» · '+cloudSizeText(file.size)));
+      var actions=cloudEl('div','cloud-file-actions'),btn=cloudEl('button','','Восстановить');btn.type='button';
+      btn.onclick=function(){restore(file,btn);};actions.appendChild(btn);row.appendChild(meta);row.appendChild(actions);box.appendChild(row);
+    });
+  }
+  async function load(){
+    try{var r=await cloudApiRun('listTrash',[]);if(!sh.isConnected)return;files=r.files||[];say('Файлов в корзине: '+files.length+(r.truncated?' · показана первая часть':''));render();}
+    catch(e){say(cloudErrorText(e,'Не удалось загрузить корзину.'),true);}
+  }
+  async function restore(file,btn){
+    if(btn.disabled)return;btn.disabled=true;btn.textContent='Возвращаю…';
+    try{var r=await cloudApiRun('restoreTrash',[file.id]);if(!r||!r.success)throw new Error('Облако не подтвердило восстановление.');
+      files=files.filter(function(x){return x.id!==file.id;});say('Восстановлено: '+r.name);render();cloudRefresh();
+    }catch(e){btn.disabled=false;btn.textContent='Восстановить';say(cloudErrorText(e,'Не удалось восстановить файл.'),true);}
+  }
+  load();
+}
+async function cloudStorageOpen(){
+  if(!cloudReady())return;
+  var sh=cloudSheet('Состояние хранилища','<div class="cloud-modal-body"><div class="cloud-line">Считаю файлы и объём…</div></div>'),box=sh.querySelector('.cloud-modal-body');
+  try{
+    var r=await cloudApiRun('getStorageStats',[]);if(!sh.isConnected)return;box.innerHTML='';
+    box.appendChild(cloudEl('div','cloud-line','Всего файлов: '+r.count));
+    box.appendChild(cloudEl('div','cloud-line','Занимаемый объём: '+cloudSizeText(r.bytes)));
+    Object.keys(r.byCategory||{}).forEach(function(name){var x=r.byCategory[name];box.appendChild(cloudEl('div','cloud-line',name+' · '+x.count+' файлов · '+cloudSizeText(x.bytes)));});
+  }catch(e){box.innerHTML='';box.appendChild(cloudEl('div','cloud-line cloud-status-error',cloudErrorText(e,'Не удалось получить состояние хранилища.')));}
+}
+async function cloudCommentRenameOpen(){
+  if(!cloudReady()||cloudTidying||cloudUploading)return;
+  var sh=cloudSheet('Массовое переименование программ','<p class="subtle-note cloud-pick-status">Проверяю начало программ…</p><div class="cloud-pick-list"></div>');
+  var st=sh.querySelector('.cloud-pick-status'),box=sh.querySelector('.cloud-pick-list'),items=[],visible=30,busy=false,runBtn=null;
+  function say(t,err){st.textContent=t;st.classList.toggle('cloud-status-error',!!err);}
+  function selected(){return items.filter(function(x){return x.checked&&x.input&&x.input.value.trim();});}
+  function updateCount(){var n=selected().length;if(runBtn){runBtn.textContent='Переименовать выбранные ('+n+')';runBtn.disabled=!n||busy;}}
+  function render(){
+    box.innerHTML='';
+    items.slice(0,visible).forEach(function(item){
+      var row=cloudEl('div','cloud-rep-group'),label=cloudEl('label','cloud-check'),check=document.createElement('input');
+      check.type='checkbox';check.checked=item.checked;label.appendChild(check);label.appendChild(cloudEl('span','',item.name));row.appendChild(label);
+      row.appendChild(cloudEl('small','',item.comment?'Комментарий: '+item.comment:(item.reason||'Комментарий не найден')));
+      var input=cloudEl('input','cloud-pick-search');input.type='text';input.value=item.newName;input.maxLength=120;input.placeholder='Введи новое имя вручную';input.autocomplete='off';input.spellcheck=false;
+      input.oninput=function(){item.newName=input.value;if(input.value.trim())item.checked=true;check.checked=item.checked;updateCount();};
+      check.onchange=function(){item.checked=check.checked;updateCount();};
+      item.input=input;row.appendChild(input);
+      if(item.reason)row.appendChild(cloudEl('small','cloud-status-error',item.reason));
+      box.appendChild(row);
+    });
+    if(items.length>visible){var more=cloudEl('button','','Показать ещё ('+(items.length-visible)+')');more.type='button';more.onclick=function(){visible+=30;render();};box.appendChild(more);}
+    updateCount();
+  }
+  async function load(){
+    try{
+      var r=await cloudApiRun('planCommentRename',[]);if(!sh.isConnected)return;
+      items=(r.items||[]).map(function(x){return {id:x.id,name:x.name,comment:x.comment||'',newName:x.proposedName||'',reason:x.reason||'',checked:x.status==='ready',input:null};});
+      say('Найдено программ: '+items.length+(r.truncated?' · показана первая часть':'')+'. Проверь названия перед применением.');
+      render();if(!items.length)box.appendChild(cloudEl('div','cloud-line','В папке программ пока нет файлов.'));
+      runBtn=cloudButtons(box,[{text:'Переименовать выбранные (0)',primary:true,run:apply}]).querySelector('button');updateCount();
+    }catch(e){say(cloudErrorText(e,'Не удалось проверить программы.'),true);}
+  }
+  async function apply(){
+    if(busy)return;var chosen=selected();if(!chosen.length)return;
+    if(!confirm('Переименовать '+chosen.length+' программ? Содержимое G-кода не изменится.'))return;
+    busy=true;cloudTidying=true;updateCount();say('Переименовываю 0 из '+chosen.length+'…');
+    var done=0,failed=[];
+    try{
+      for(var i=0;i<chosen.length;i+=50){
+        var batch=chosen.slice(i,i+50).map(function(x){return {id:x.id,name:x.name,newName:x.input.value.trim()};});
+        var r=await cloudApiRun('applyCommentRename',[batch]);
+        (r.results||[]).forEach(function(x,j){
+          if(x.status==='renamed'||x.status==='same'){chosen[i+j].checked=false;chosen[i+j].name=x.name;chosen[i+j].reason='Переименовано';}
+          else{chosen[i+j].reason=x.reason||'Не удалось переименовать';failed.push(chosen[i+j].name+': '+chosen[i+j].reason);}
+        });
+        done+=batch.length;say('Обработано '+done+' из '+chosen.length+'…');
+      }
+      say('Готово. Переименовано: '+(chosen.length-failed.length)+'. Ошибок: '+failed.length,failed.length>0);
+      if(failed.length)box.appendChild(cloudEl('div','cloud-line cloud-status-error',failed.slice(0,20).join(' · ')));
+      render();cloudRefresh();
+    }catch(e){say(cloudErrorText(e,'Не удалось завершить переименование.'),true);}
+    finally{busy=false;cloudTidying=false;updateCount();}
+  }
+  load();
 }
 function cloudTidyLoad(){try{var r=JSON.parse(localStorage.getItem(CNC_CLOUD_TIDY_KEY)||'null');return r&&Array.isArray(r.items)?r:null;}catch(e){return null;}}
 function cloudTidySave(rep){try{localStorage.setItem(CNC_CLOUD_TIDY_KEY,JSON.stringify(rep));}catch(e){}}
@@ -11265,7 +11384,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.82',APP_DATE='29.11.2026';
+var APP_VERSION='v142.83',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
