@@ -5505,6 +5505,9 @@ async function cloudCommentRenameOpen(){
       box.appendChild(row);
     });
     if(items.length>visible){var more=cloudEl('button','','Показать ещё ('+(items.length-visible)+')');more.type='button';more.onclick=function(){visible+=30;render();};box.appendChild(more);}
+    if(!items.length)box.appendChild(cloudEl('div','cloud-line','В папке программ пока нет файлов.'));
+    cloudButtons(box,[{text:'Переименовать выбранные (0)',primary:true,run:apply}]);
+    runBtn=box.querySelector('.cloud-choice .primary');
     updateCount();
   }
   async function load(){
@@ -5512,8 +5515,7 @@ async function cloudCommentRenameOpen(){
       var r=await cloudApiRun('planCommentRename',[]);if(!sh.isConnected)return;
       items=(r.items||[]).map(function(x){return {id:x.id,name:x.name,comment:x.comment||'',newName:x.proposedName||'',reason:x.reason||'',checked:x.status==='ready',input:null};});
       say('Найдено программ: '+items.length+(r.truncated?' · показана первая часть':'')+'. Проверь названия перед применением.');
-      render();if(!items.length)box.appendChild(cloudEl('div','cloud-line','В папке программ пока нет файлов.'));
-      cloudButtons(box,[{text:'Переименовать выбранные (0)',primary:true,run:apply}]);runBtn=box.querySelector('.cloud-choice .primary');updateCount();
+      render();
     }catch(e){say(cloudErrorText(e,'Не удалось проверить программы.'),true);}
   }
   async function apply(){
