@@ -40,92 +40,82 @@ input[type=range]{width:100%;accent-color:#b6cde6}
  </div></div>
  <div class="row"><div class="section">Яркость</div><div class="sliderwrap"><input id="brightness" type="range" min="20" max="160" value="90"><span class="value" id="brightnessVal">90%</span></div></div>
  <div class="row actions">
-  <button id="gridBtn" class="active">Сетка: вкл.</button><button id="shadowBtn" class="active">Тени: вкл.</button><button id="resetBtn">Сброс вида</button>
+  <button id="gridBtn" class="active">Сетка: вкл.</button><button id="shadowBtn" class="active">Тени: вкл.</button><button id="edgesBtn">Рёбра: выкл.</button><button id="resetBtn">Сброс</button>
  </div>
+ <div class="row actions"><button id="loadModelBtn">Загрузить STL / STEP</button><input id="modelFile" type="file" accept=".stl,.step,.stp,model/stl,application/octet-stream" hidden></div>
 </div>
 <script>
 (function(){
 'use strict';
 var canvas=document.getElementById('renderCanvas'),status=document.getElementById('status');
 if(!window.BABYLON){status.textContent='Babylon.js не загрузился';return;}
-var engine=new BABYLON.Engine(canvas,true,{preserveDrawingBuffer:false,stencil:true,antialias:true,powerPreference:"high-performance"},true);
-engine.setHardwareScalingLevel(1);
-var scene=new BABYLON.Scene(engine);scene.clearColor=new BABYLON.Color4(.055,.067,.082,1);
-var camera=new BABYLON.ArcRotateCamera('camera',-Math.PI/3,1.08,155,new BABYLON.Vector3(0,0,14),scene);
-camera.lowerRadiusLimit=35;camera.upperRadiusLimit=420;camera.lowerBetaLimit=.12;camera.upperBetaLimit=Math.PI-.12;camera.upVector=new BABYLON.Vector3(0,0,1);
-camera.wheelPrecision=35;camera.panningSensibility=0;camera.inertia=0;
-var hemi=new BABYLON.HemisphericLight('ambient',new BABYLON.Vector3(0,0,1),scene);
-var key=new BABYLON.DirectionalLight('key',new BABYLON.Vector3(-.6,.7,-1),scene);
-key.position=new BABYLON.Vector3(90,-105,150);key.intensity=1.2;
-var fill=new BABYLON.PointLight('fill',new BABYLON.Vector3(-100,35,80),scene);fill.intensity=.45;fill.range=380;
-var shadow=new BABYLON.ShadowGenerator(1024,key);shadow.usePercentageCloserFiltering=true;shadow.setDarkness(.28);shadow.bias=.001;
-shadow.setTransparencyShadow(false);
+var B=window.BABYLON,engine=new B.Engine(canvas,true,{preserveDrawingBuffer:false,stencil:true,antialias:true,powerPreference:'high-performance'},true);
+engine.setHardwareScalingLevel(.5);
+var scene=new B.Scene(engine);scene.clearColor=new B.Color4(.055,.067,.082,1);
+var camera=new B.ArcRotateCamera('camera',-Math.PI/3,1.08,155,new B.Vector3(0,0,14),scene);
+camera.lowerRadiusLimit=8;camera.upperRadiusLimit=2000;camera.lowerBetaLimit=.12;camera.upperBetaLimit=Math.PI-.12;camera.upVector=new B.Vector3(0,0,1);
+camera.wheelPrecision=35;camera.panningSensibility=0;camera.inertia=0;camera.inputs.clear();
+var hemi=new B.HemisphericLight('ambient',new B.Vector3(0,0,1),scene);
+var key=new B.DirectionalLight('key',new B.Vector3(0,0,-1),scene);key.intensity=1.35;
+var fill=new B.PointLight('fill',new B.Vector3(-100,35,80),scene);fill.intensity=.38;fill.range=1200;
+var shadow=new B.ShadowGenerator(2048,key);shadow.usePercentageCloserFiltering=true;shadow.setDarkness(.25);shadow.bias=.0005;shadow.normalBias=.02;shadow.setTransparencyShadow(false);
 var env=null;
-try{env=BABYLON.CubeTexture.CreateFromPrefilteredData('https://assets.babylonjs.com/environments/environmentSpecular.env',scene);}catch(e){}
-var floorMat=new BABYLON.StandardMaterial('floorMat',scene);floorMat.diffuseColor=new BABYLON.Color3(.105,.12,.14);floorMat.specularColor=new BABYLON.Color3(.12,.12,.12);
-var floor=BABYLON.MeshBuilder.CreateGround('floor',{width:500,height:500},scene);floor.rotation.x=Math.PI/2;floor.position.z=-5.2;floor.material=floorMat;floor.receiveShadows=true;floor.isPickable=false;
-var grid=BABYLON.MeshBuilder.CreateGround('grid',{width:500,height:500},scene);grid.rotation.x=Math.PI/2;grid.position.z=-5.18;grid.isPickable=false;
-var gridMat=new BABYLON.GridMaterial('gridMat',scene);gridMat.majorUnitFrequency=5;gridMat.minorUnitVisibility=.28;gridMat.gridRatio=10;gridMat.backFaceCulling=false;gridMat.mainColor=new BABYLON.Color3(.24,.29,.34);gridMat.lineColor=new BABYLON.Color3(.43,.5,.57);gridMat.opacity=.42;grid.material=gridMat;
-var detailPivot=new BABYLON.TransformNode('detailPivot',scene);detailPivot.position.set(0,0,14);
-var metal=new BABYLON.PBRMaterial('partMetal',scene);metal.metallic=.72;metal.roughness=.3;metal.albedoColor=new BABYLON.Color3(.48,.55,.63);if(env)metal.environmentTexture=env;metal.environmentIntensity=.8;
-var dark=new BABYLON.PBRMaterial('darkMetal',scene);dark.metallic=.82;dark.roughness=.38;dark.albedoColor=new BABYLON.Color3(.19,.23,.28);if(env)dark.environmentTexture=env;
-var accent=new BABYLON.PBRMaterial('accent',scene);accent.metallic=.55;accent.roughness=.28;accent.albedoColor=new BABYLON.Color3(.66,.72,.78);if(env)accent.environmentTexture=env;
-var part=BABYLON.MeshBuilder.CreateBox('workpiece',{width:100,height:70,depth:28},scene);part.position.set(0,0,0);part.parent=detailPivot;part.material=metal;
-var base=BABYLON.MeshBuilder.CreateBox('base',{width:116,height:86,depth:5},scene);base.position.set(0,0,-16.5);base.parent=detailPivot;base.material=dark;
-var pocket=BABYLON.MeshBuilder.CreateCylinder('pocketVisual',{diameter:34,height:1.2,tessellation:64},scene);pocket.rotation.x=Math.PI/2;pocket.position.set(-20,5,14.3);pocket.parent=detailPivot;pocket.material=dark;
-var boss=BABYLON.MeshBuilder.CreateCylinder('boss',{diameter:22,height:12,tessellation:64},scene);boss.rotation.x=Math.PI/2;boss.position.set(25,-12,20);boss.parent=detailPivot;boss.material=accent;
-var tool=BABYLON.MeshBuilder.CreateCylinder('tool',{diameter:8,height:65,tessellation:32},scene);tool.position.set(-20,5,76);tool.material=dark;shadow.addShadowCaster(tool);
-var holder=BABYLON.MeshBuilder.CreateCylinder('holder',{diameter:16,height:20,tessellation:32},scene);holder.position.set(-20,5,118);holder.material=accent;shadow.addShadowCaster(holder);
-var pathPts=[new BABYLON.Vector3(-75,-35,28),new BABYLON.Vector3(-50,-35,28),new BABYLON.Vector3(-50,30,28),new BABYLON.Vector3(15,30,28),new BABYLON.Vector3(15,-25,28),new BABYLON.Vector3(50,-25,28)];
-var path=BABYLON.MeshBuilder.CreateLines('toolpath',{points:pathPts},scene);path.parent=detailPivot;path.color=new BABYLON.Color3(.28,.72,.96);path.alpha=.9;
-var shadowCasters=[part,base,boss,tool,holder];
-var axes=null;
-shadowCasters.forEach(function(m){shadow.getShadowMap().renderList.push(m);});
-function setLight(mode){
- var cfg={
-  soft:{hemi:1.05,key:1.05,fill:.38,dir:new BABYLON.Vector3(-.6,.7,-1),ground:.24},
-  shop:{hemi:.72,key:1.65,fill:.2,dir:new BABYLON.Vector3(-.8,.25,-1),ground:.12},
-  contrast:{hemi:.48,key:2.05,fill:.72,dir:new BABYLON.Vector3(.65,.8,-.7),ground:.08}
- }[mode]||null;if(!cfg)return;
- hemi.intensity=cfg.hemi*brightness;key.intensity=cfg.key*brightness;fill.intensity=cfg.fill*brightness;key.direction=cfg.dir;key.position=cfg.dir.scale(-150);hemi.groundColor=new BABYLON.Color3(cfg.ground,cfg.ground+.02,cfg.ground+.04);
- document.querySelectorAll('[data-light]').forEach(function(b){b.classList.toggle('active',b.dataset.light===mode);});
-}
+try{env=B.CubeTexture.CreateFromPrefilteredData('https://assets.babylonjs.com/environments/environmentSpecular.env',scene);scene.environmentTexture=env;scene.environmentIntensity=.9;}catch(e){}
+var floorMat=new B.StandardMaterial('floorMat',scene);floorMat.diffuseColor=new B.Color3(.105,.12,.14);floorMat.specularColor=new B.Color3(.12,.12,.12);
+var floor=B.MeshBuilder.CreateGround('floor',{width:5000,height:5000},scene);floor.rotation.x=Math.PI/2;floor.position.z=-5.2;floor.material=floorMat;floor.receiveShadows=false;floor.isPickable=false;
+var grid=B.MeshBuilder.CreateGround('grid',{width:5000,height:5000},scene);grid.rotation.x=Math.PI/2;grid.position.z=-5.18;grid.isPickable=false;
+var gridMat=new B.GridMaterial('gridMat',scene);gridMat.majorUnitFrequency=5;gridMat.minorUnitVisibility=.28;gridMat.gridRatio=10;gridMat.backFaceCulling=false;gridMat.mainColor=new B.Color3(.24,.29,.34);gridMat.lineColor=new B.Color3(.43,.5,.57);gridMat.opacity=.42;grid.material=gridMat;
+var detailPivot=new B.TransformNode('detailPivot',scene);detailPivot.position.set(0,0,14);
+function pbr(name,metallic,roughness,color){var m=new B.PBRMaterial(name,scene);m.metallic=metallic;m.roughness=roughness;m.albedoColor=color;if(env)m.environmentTexture=env;return m;}
+var metal=pbr('partMetal',.72,.3,new B.Color3(.48,.55,.63)),dark=pbr('darkMetal',.82,.38,new B.Color3(.19,.23,.28)),accent=pbr('accent',.55,.28,new B.Color3(.66,.72,.78));
+var part=B.MeshBuilder.CreateBox('workpiece',{width:100,height:70,depth:28},scene);part.parent=detailPivot;part.material=metal;
+var base=B.MeshBuilder.CreateBox('base',{width:116,height:86,depth:5},scene);base.position.set(0,0,-16.5);base.parent=detailPivot;base.material=dark;
+var pocket=B.MeshBuilder.CreateCylinder('pocketVisual',{diameter:34,height:1.2,tessellation:64},scene);pocket.rotation.x=Math.PI/2;pocket.position.set(-20,5,14.3);pocket.parent=detailPivot;pocket.material=dark;
+var boss=B.MeshBuilder.CreateCylinder('boss',{diameter:22,height:12,tessellation:64},scene);boss.rotation.x=Math.PI/2;boss.position.set(25,-12,20);boss.parent=detailPivot;boss.material=accent;
+var tool=B.MeshBuilder.CreateCylinder('tool',{diameter:8,height:65,tessellation:32},scene);tool.position.set(-20,5,76);tool.material=dark;
+var holder=B.MeshBuilder.CreateCylinder('holder',{diameter:16,height:20,tessellation:32},scene);holder.position.set(-20,5,118);holder.material=accent;
+var pathPts=[new B.Vector3(-75,-35,28),new B.Vector3(-50,-35,28),new B.Vector3(-50,30,28),new B.Vector3(15,30,28),new B.Vector3(15,-25,28),new B.Vector3(50,-25,28)];
+var path=B.MeshBuilder.CreateLines('toolpath',{points:pathPts},scene);path.parent=detailPivot;path.color=new B.Color3(.28,.72,.96);path.alpha=.9;
+var shadowCasters=[part,base,pocket,boss,tool,holder];
+shadowCasters.forEach(function(m){m.receiveShadows=true;shadow.addShadowCaster(m);});
+var edgeMeshes=[],edgesOn=false,uploadedRoot=null;
+function setEdges(on){edgesOn=on;shadowCasters.concat(uploadedRoot?uploadedRoot.getChildMeshes():[]).forEach(function(m){if(!m||!m.getClassName||m.getClassName()!=='Mesh')return;if(on){if(!m.edgesRenderer)m.enableEdgesRendering(.98);if(m.edgesRenderer){m.edgesWidth=1.15;m.edgesColor=new B.Color4(.78,.86,.96,.72);}}else if(m.edgesRenderer)m.disableEdgesRendering();});document.getElementById('edgesBtn').textContent='Рёбра: '+(on?'вкл.':'выкл.');document.getElementById('edgesBtn').classList.toggle('active',on);}
+function requestRender(){if(renderPending)return;renderPending=true;requestAnimationFrame(function(){renderPending=false;scene.render();});}
+var renderPending=false;
+function setLight(mode){var cfg={soft:{hemi:1.05,key:1.35,fill:.38,dir:new B.Vector3(-.6,.7,-1)},shop:{hemi:.72,key:1.65,fill:.2,dir:new B.Vector3(-.8,.25,-1)},contrast:{hemi:.48,key:2.05,fill:.72,dir:new B.Vector3(.65,.8,-.7)}}[mode];if(!cfg)return;hemi.intensity=cfg.hemi*brightness;key.intensity=cfg.key*brightness;fill.intensity=cfg.fill*brightness;key.direction=cfg.dir;document.querySelectorAll('[data-light]').forEach(function(b){b.classList.toggle('active',b.dataset.light===mode);});requestRender();}
 var brightness=.9,lightMode='soft';
 document.querySelectorAll('[data-light]').forEach(function(b){b.addEventListener('click',function(){lightMode=b.dataset.light;setLight(lightMode);});});
 document.getElementById('brightness').addEventListener('input',function(){brightness=Number(this.value)/100;document.getElementById('brightnessVal').textContent=this.value+'%';setLight(lightMode);});
-document.getElementById('gridBtn').addEventListener('click',function(){var show=!grid.isVisible;grid.isVisible=show;floor.isVisible=show;this.textContent='Сетка: '+(show?'вкл.':'выкл.');this.classList.toggle('active',show);});
-document.getElementById('shadowBtn').addEventListener('click',function(){var list=shadow.getShadowMap().renderList;list.length=0;var enable=!this.classList.contains('active');if(enable)shadowCasters.forEach(function(m){list.push(m);});this.classList.toggle('active',enable);this.textContent='Тени: '+(enable?'вкл.':'выкл.');});
-function reset(){camera.alpha=-Math.PI/3;camera.beta=1.08;camera.radius=155;camera.target.set(0,0,14);}
+document.getElementById('gridBtn').addEventListener('click',function(){var show=!grid.isVisible;grid.isVisible=show;floor.isVisible=show;this.textContent='Сетка: '+(show?'вкл.':'выкл.');this.classList.toggle('active',show);requestRender();});
+document.getElementById('shadowBtn').addEventListener('click',function(){var enable=!this.classList.contains('active');shadowCasters.forEach(function(m){m.receiveShadows=enable;});this.classList.toggle('active',enable);this.textContent='Тени: '+(enable?'вкл.':'выкл.');requestRender();});
+document.getElementById('edgesBtn').addEventListener('click',function(){setEdges(!edgesOn);requestRender();});
+function reset(){camera.alpha=-Math.PI/3;camera.beta=1.08;camera.radius=155;camera.target.set(0,0,14);requestRender();}
 document.getElementById('resetBtn').addEventListener('click',reset);
 setLight(lightMode);
-// Explicit pointer gestures: one pointer rotates the workpiece; two pointers pan and zoom.
-var pointers=new Map(),gesture=null;
-function centroid(){var p=Array.from(pointers.values());return {x:p.reduce(function(s,v){return s+v.x;},0)/p.length,y:p.reduce(function(s,v){return s+v.y;},0)/p.length};}
+function fitModel(root){var meshes=root.getChildMeshes();if(!meshes.length)return;var min=new B.Vector3(Infinity,Infinity,Infinity),max=new B.Vector3(-Infinity,-Infinity,-Infinity);meshes.forEach(function(m){m.computeWorldMatrix(true);var bi=m.getBoundingInfo().boundingBox;min=B.Vector3.Minimize(min,bi.minimumWorld);max=B.Vector3.Maximize(max,bi.maximumWorld);});var center=min.add(max).scale(.5),size=max.subtract(min),largest=Math.max(size.x,size.y,size.z)||1;root.position.subtractInPlace(center);root.scaling.setAll(120/largest);camera.target.set(0,0,14);camera.radius=190;requestRender();}
+function parseSTL(buffer){var dv=new DataView(buffer),count=buffer.byteLength>=84?dv.getUint32(80,true):0;if(count>0&&84+count*50<=buffer.byteLength){var pos=new Float32Array(count*9),k=0;for(var i=0;i<count;i++){var o=84+i*50+12;for(var j=0;j<9;j++)pos[k++]=dv.getFloat32(o+j*4,true);}return pos;}var s=new TextDecoder().decode(buffer),re=/vertex\s+([-+\d.eE]+)\s+([-+\d.eE]+)\s+([-+\d.eE]+)/g,match,a=[];while((match=re.exec(s)))a.push(+match[1],+match[2],+match[3]);if(a.length<9||a.length%9)throw Error('Не удалось распознать STL');return new Float32Array(a);}
+function showSTL(buffer){var positions=parseSTL(buffer),mesh=new B.Mesh('uploadedSTL',scene),normals=[];B.VertexData.ComputeNormals(positions,[],normals);var vd=new B.VertexData();vd.positions=Array.from(positions);vd.normals=normals;vd.applyToMesh(mesh,true);mesh.material=metal;var root=new B.TransformNode('uploadedRoot',scene);mesh.parent=root;if(uploadedRoot)uploadedRoot.dispose();uploadedRoot=root;shadow.addShadowCaster(mesh);mesh.receiveShadows=true;fitModel(root);if(edgesOn)setEdges(true);status.textContent='STL загружен';}
+async function loadSTEP(buffer){if(!window.occtimportjs){status.textContent='Загрузка STEP-модуля…';await new Promise(function(resolve,reject){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/occt-import-js@0.0.23/dist/occt-import-js.js';s.onload=resolve;s.onerror=reject;document.head.appendChild(s);});}var occt=await window.occtimportjs({locateFile:function(path){return 'https://cdn.jsdelivr.net/npm/occt-import-js@0.0.23/dist/'+path;}});var result=occt.ReadStepFile(new Uint8Array(buffer),{linearDeflection:.12,angularDeflection:.5});if(!result.success)throw Error('STEP не удалось прочитать');var root=new B.TransformNode('uploadedSTEP',scene);result.meshes.forEach(function(data,i){var mesh=new B.Mesh('step_'+i,scene),vd=new B.VertexData();vd.positions=data.attributes.position.array;vd.normals=data.attributes.normal.array;if(data.index)vd.indices=data.index.array;vd.applyToMesh(mesh,true);mesh.parent=root;mesh.material=metal;mesh.receiveShadows=true;shadow.addShadowCaster(mesh);});if(uploadedRoot)uploadedRoot.dispose();uploadedRoot=root;fitModel(root);if(edgesOn)setEdges(true);status.textContent='STEP загружен';}
+document.getElementById('loadModelBtn').addEventListener('click',function(){document.getElementById('modelFile').click();});
+document.getElementById('modelFile').addEventListener('change',async function(){var file=this.files&&this.files[0];if(!file)return;status.textContent='Чтение '+file.name+'…';try{var buffer=await file.arrayBuffer();if(/\.stl$/i.test(file.name))showSTL(buffer);else if(/\.(step|stp)$/i.test(file.name))await loadSTEP(buffer);else throw Error('Выбери файл STL, STEP или STP');}catch(e){status.textContent='Ошибка загрузки модели';alert(e.message||'Не удалось загрузить модель');}this.value='';requestRender();});
+function cameraForward(){return camera.getDirection(B.Axis.Z).normalize();}
+function screenPointOnViewPlane(x,y){var ray=scene.createPickingRay(x,y,B.Matrix.Identity(),camera,false),plane=B.Plane.FromPositionAndNormal(camera.target,cameraForward()),dist=ray.intersectsPlane(plane);return dist===null?camera.target.clone():ray.origin.add(ray.direction.scale(dist));}
+var pointers=new Map(),gesture=null,multiTouchLock=false,lastTap=0,vel={a:0,b:0,panX:0,panY:0,zoom:0,roll:0},inertiaFrame=0;
+function centroid(){var p=Array.from(pointers.values());return{x:p.reduce(function(s,v){return s+v.x;},0)/p.length,y:p.reduce(function(s,v){return s+v.y;},0)/p.length};}
 function distance(){var p=Array.from(pointers.values());return p.length<2?0:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);}
-function pan(dx,dy){
- var scale=camera.radius/Math.max(300,canvas.clientHeight)*1.45;
- var right=new BABYLON.Vector3(-Math.sin(camera.alpha),Math.cos(camera.alpha),0);
- var up=new BABYLON.Vector3(-Math.cos(camera.alpha)*Math.cos(camera.beta),-Math.sin(camera.alpha)*Math.cos(camera.beta),Math.sin(camera.beta));
- camera.target.addInPlace(right.scale(-dx*scale)).addInPlace(up.scale(dy*scale));
-}
-canvas.addEventListener('pointerdown',function(e){e.preventDefault();canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});gesture={center:centroid(),dist:distance()};});
-canvas.addEventListener('pointermove',function(e){
- if(!pointers.has(e.pointerId))return;e.preventDefault();
- var old=pointers.get(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(pointers.size===1){var dx=e.clientX-old.x,dy=e.clientY-old.y;
-  camera.alpha-=dx*.008;camera.beta=Math.max(.12,Math.min(Math.PI-.12,camera.beta+dy*.008));
- }
- else if(pointers.size>=2){var c=centroid(),d=distance();if(gesture){pan(c.x-gesture.center.x,c.y-gesture.center.y);if(gesture.dist>0&&d>0)camera.radius=Math.max(camera.lowerRadiusLimit,Math.min(camera.upperRadiusLimit,camera.radius*gesture.dist/d));}gesture={center:c,dist:d};}
-});
-function endPointer(e){pointers.delete(e.pointerId);gesture=pointers.size?{center:centroid(),dist:distance()}:null;}
+function angle(){var p=Array.from(pointers.values());return p.length<2?0:Math.atan2(p[1].y-p[0].y,p[1].x-p[0].x);}
+function pan(dx,dy){var scale=camera.radius/Math.max(300,canvas.clientHeight)*1.5,right=camera.getDirection(B.Axis.X).normalize(),up=camera.getDirection(B.Axis.Y).normalize();camera.target.addInPlace(right.scale(-dx*scale)).addInPlace(up.scale(dy*scale));}
+function stopInertia(){if(inertiaFrame)cancelAnimationFrame(inertiaFrame);inertiaFrame=0;vel={a:0,b:0,panX:0,panY:0,zoom:0,roll:0};}
+function startInertia(){if(inertiaFrame)return;function step(){var decay=.88;camera.alpha+=vel.a;camera.beta=Math.max(.12,Math.min(Math.PI-.12,camera.beta+vel.b));if(vel.panX||vel.panY)pan(vel.panX,vel.panY);if(vel.zoom)camera.radius=Math.max(camera.lowerRadiusLimit,Math.min(camera.upperRadiusLimit,camera.radius*Math.exp(vel.zoom)));if(vel.roll)camera.alpha+=vel.roll;vel.a*=decay;vel.b*=decay;vel.panX*=decay;vel.panY*=decay;vel.zoom*=decay;vel.roll*=decay;requestRender();if(Math.abs(vel.a)+Math.abs(vel.b)+Math.abs(vel.panX)+Math.abs(vel.panY)+Math.abs(vel.zoom)+Math.abs(vel.roll)>.0005)inertiaFrame=requestAnimationFrame(step);else inertiaFrame=0;}inertiaFrame=requestAnimationFrame(step);}
+canvas.addEventListener('pointerdown',function(e){e.preventDefault();stopInertia();canvas.setPointerCapture(e.pointerId);var was=pointers.size;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(was>=1)multiTouchLock=true;gesture={count:pointers.size,center:centroid(),dist:distance(),angle:angle(),mid:centroid(),focus:screenPointOnViewPlane(centroid().x,centroid().y)};});
+canvas.addEventListener('pointermove',function(e){if(!pointers.has(e.pointerId))return;e.preventDefault();var old=pointers.get(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(multiTouchLock&&pointers.size===1)return;if(pointers.size===1){var dx=e.clientX-old.x,dy=e.clientY-old.y;camera.alpha-=dx*.008;camera.beta=Math.max(.12,Math.min(Math.PI-.12,camera.beta-dy*.008));vel.a=-dx*.0018;vel.b=-dy*.0018;requestRender();}else if(pointers.size>=2){var c=centroid(),d=distance(),ang=angle(),before=gesture?gesture.focus:screenPointOnViewPlane(c.x,c.y);pan(c.x-gesture.center.x,c.y-gesture.center.y);if(gesture.dist>0&&d>0){var ratio=gesture.dist/d;camera.radius=Math.max(camera.lowerRadiusLimit,Math.min(camera.upperRadiusLimit,camera.radius*ratio));var after=screenPointOnViewPlane(c.x,c.y);camera.target.addInPlace(before.subtract(after));vel.zoom=Math.log(ratio)*.12;}var da=ang-gesture.angle;if(da>Math.PI)da-=Math.PI*2;if(da< -Math.PI)da+=Math.PI*2;camera.alpha-=da;vel.roll=-da*.12;vel.panX=(c.x-gesture.center.x)*.12;vel.panY=(c.y-gesture.center.y)*.12;gesture={count:pointers.size,center:c,dist:d,angle:ang,focus:screenPointOnViewPlane(c.x,c.y)};requestRender();}});
+function endPointer(e){if(!pointers.has(e.pointerId))return;var wasMulti=multiTouchLock;pointers.delete(e.pointerId);if(!pointers.size){multiTouchLock=false;gesture=null;if(Math.abs(vel.a)+Math.abs(vel.b)+Math.abs(vel.panX)+Math.abs(vel.panY)+Math.abs(vel.zoom)+Math.abs(vel.roll)>.002)startInertia();}else if(wasMulti){gesture={count:pointers.size,center:centroid(),dist:distance(),angle:angle(),focus:screenPointOnViewPlane(centroid().x,centroid().y)};}else gesture=null;}
 canvas.addEventListener('pointerup',endPointer);canvas.addEventListener('pointercancel',endPointer);canvas.addEventListener('lostpointercapture',endPointer);
-canvas.addEventListener('wheel',function(e){e.preventDefault();camera.radius=Math.max(camera.lowerRadiusLimit,Math.min(camera.upperRadiusLimit,camera.radius*Math.exp(e.deltaY*.001)));},{passive:false});
-canvas.addEventListener('dblclick',reset);
-
-engine.runRenderLoop(function(){scene.render();});
-window.addEventListener('resize',function(){engine.resize();});
-status.textContent='Готово · тестовая деталь';
-})();
+canvas.addEventListener('wheel',function(e){e.preventDefault();camera.radius=Math.max(camera.lowerRadiusLimit,Math.min(camera.upperRadiusLimit,camera.radius*Math.exp(e.deltaY*.001)));requestRender();},{passive:false});
+canvas.addEventListener('click',function(e){var now=Date.now();if(now-lastTap<320){reset();lastTap=0;}else lastTap=now;});
+window.addEventListener('resize',function(){engine.resize();requestRender();});
+requestRender();status.textContent='Готово · тестовая деталь';
+})(); 
 </script>
 </body>
 </html>
