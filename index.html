@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v142.64 | GPT-6 | 29.11.2026 | Этап 4.3: добавлены комментарии к детали и каждой установке; модель открывается из установки с восстановлением и сохранением индивидуальной привязки; программу можно открыть вместе с моделью.
   v142.63 | GPT-6 | 29.11.2026 | Ускорен раздел «Детали»: карточки и список кешируются на телефоне, открываются сразу и обновляются одним фоновым запросом; действия в карточке оптимистично отображаются и последовательно синхронизируются с проверкой rev. Сохранённые программы открываются из IndexedDB с фоновой проверкой версии; без интернета карточки доступны только для просмотра.
   v142.62 | GPT-6 | 29.11.2026 | Усилена проверка файлов в карточках деталей: разрешённые форматы проверяются и в приложении, и на API; DXF относится к чертежам, а не к 3D-моделям. При замене файла сохраняется постоянный ref ссылки. Кеш PWA обновлён. Не проверено на iPhone и реальном Google Drive.
   v142.61 | Claude Sonnet 5.5 | 29.11.2026 | «Детали», часть 4.2: в установке «＋ Добавить» программу, модель, чертёж или фото из облака или с телефона (ссылки, без копий; модель одна на установку); «Открыть» программу в 3D Viewer; «Убрать», «Выбрать другой», если файл пропал; поиск по номеру программы; фото больше 10 МБ уменьшаются. При замене программы ссылка переходит на новую версию. API опубликован отдельным обновлением. План и состояние: docs/DETALI.md в репозитории Cnc-helper-cloud. Не проверено на iPhone.\n  v142.60 | Claude Sonnet 5.5 | 29.11.2026 | «Детали», часть 4.1: в «Документах» после облака раздел «Детали» — список, поиск по названию, создание (с «Установкой 1»), переименование, установки, удаление в архив и возврат. Карточки хранятся в облаке (папка «Детали»), файлы не копируются. Требует обновлённый CNC Helper API (api-update). Дальше: 4.2 файлы по ссылкам (при замене/обновлении/возврате программы API должен переключать ссылки на новый ID), 4.3 модель и комментарии, 4.4 фото и чертежи. Не проверено на iPhone и настоящем Google Drive.\n  v142.59 | GPT-6 | 29.11.2026 | Все три источника загрузки в редакторе раскрываются в общей панели на одном уровне под кнопками. Списки облака и Local storage показываются внутри редактора; выбор локальной программы заменяет набор вкладок только выбранной программой. Убрана постоянная подсветка кнопки Local storage, вкладки перемещены под блок загрузки.
@@ -1775,6 +1776,9 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
 .parts-danger{color:var(--muted)!important}
 .parts-file{border-top:1px solid rgba(255,255,255,.09);padding:10px 0 2px;margin-top:8px}
 .parts-file .parts-row-meta{white-space:normal}
+.parts-comment{margin:10px 0 2px;padding:10px 12px;border:1px solid rgba(255,255,255,.08);border-radius:11px;background:rgba(255,255,255,.025)}
+.parts-comment-text{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font-size:.86rem;line-height:1.45;margin:7px 0}
+.parts-comment textarea{width:100%;min-height:76px;box-sizing:border-box;font:inherit;font-size:16px;margin:8px 0}
 .parts-card .parts-add{display:block;width:100%;margin:10px 0 0}
 .parts-pick{max-height:42vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
 </style>
@@ -3570,6 +3574,7 @@ async function cloudApiRun(functionName,parameters,config){
 }
 /* v142.60: Детали — карточки хранятся в облаке (CNC Helper API) */
 var cncParts=[],cncPartsCards=[],cncPartsArchived=false,cncPartsLoaded=false,cncPart=null,cncPartsSeq=0,cncPartsBusy=false,cncPartQueue=[],cncPartQueueId='',cncPartRemote=null,cncPartDrainRunning=false;
+var cncPartModelContext=null,cncPartModelPending=null;
 var PARTS_CACHE_KEY='cncPartsCache_v2';
 function partsEl(id){return document.getElementById(id);}
 function partsSay(id,message,isError){var el=partsEl(id);if(!el)return;el.textContent=message||'';el.classList.toggle('cloud-status-error',!!isError);}
@@ -3766,6 +3771,9 @@ function partApplyLocalChange(card,change){
   else if(change.type==='removeSetup'&&setup)setup.removed=new Date().toISOString();
   else if(change.type==='restoreSetup'&&setup)delete setup.removed;
   else if(change.type==='removeFile'&&setup)setup.files=(setup.files||[]).filter(function(f){return f.ref!==change.ref;});
+  else if(change.type==='savePartComment')card.comment=change.comment;
+  else if(change.type==='saveSetupComment'&&setup)setup.comment=change.comment;
+  else if(change.type==='saveModelBinding'&&setup)setup.modelBinding=partClone(change.binding);
 }
 function partQueueRebuildUi(id){
   if(!cncPartRemote||String(cncPartRemote.id)!==String(id))return;
@@ -3818,7 +3826,7 @@ async function partChange(change){
   var id=String(cncPart.id);
   if(cncPartQueueId&&String(cncPartQueueId)!==id&&(cncPartQueue.length||cncPartDrainRunning))return false;
   if(!cncPartRemote||String(cncPartRemote.id)!==id)cncPartRemote=partClone(cncPart);
-  var optimistic=['rename','addSetup','renameSetup','removeSetup','restoreSetup','removeFile'].indexOf(change.type)>=0;
+  var optimistic=['rename','addSetup','renameSetup','removeSetup','restoreSetup','removeFile','savePartComment','saveSetupComment','saveModelBinding'].indexOf(change.type)>=0;
   if(change.type==='addSetup'&&!change.setupId)change.setupId='local-'+Date.now()+'-'+Math.random().toString(36).slice(2);
   if(optimistic){partApplyLocalChange(cncPart,change);cncPart.rev=(+cncPart.rev||0)+1;partRender();}
   cncPartQueueId=id;
@@ -3850,7 +3858,11 @@ function partFilesBox(box,setup){
     row.appendChild(meta);
     var actions=document.createElement('div');actions.className='parts-links';
     if(lost){var chooseBtn=partsButton('Выбрать другой','parts-small',function(){partAddSource(setup,ref.kind,ref);});chooseBtn.disabled=!partsCanWrite();actions.appendChild(chooseBtn);}
-    else if(ref.kind==='program')actions.appendChild(partsButton('Открыть','parts-small',function(){partOpenProgram(ref,this);}));
+    else if(ref.kind==='program'){
+      actions.appendChild(partsButton('Открыть','parts-small',function(){partOpenProgram(ref,this);}));
+      var modelRef=(setup.files||[]).find(function(f){return f.kind==='model'&&f.state==='ok';});
+      if(modelRef)actions.appendChild(partsButton('Открыть + модель','parts-small',function(){partOpenProgramWithModel(setup,ref,modelRef,this);}));
+    }else if(ref.kind==='model')actions.appendChild(partsButton('Открыть модель','parts-small',function(){partOpenModel(setup,ref,this,false);}));
     var removeBtn=partsButton('Убрать','parts-small parts-danger',function(){
       if(confirm('Убрать «'+ref.name+'» из карточки? Сам файл останется в облаке.'))partChange({type:'removeFile',setupId:setup.id,ref:ref.ref});
     });removeBtn.disabled=!partsCanWrite();actions.appendChild(removeBtn);
@@ -3928,18 +3940,18 @@ function partDecodeProgram(data){
   return code;
 }
 async function partOpenProgram(ref,btn){
-  btn.disabled=true;
+  btn.disabled=true;var openedTabId='';
   try{
     var cached=await partProgramCacheGet(ref.id,ref.ref);
     if(cached&&cached.text){
-      var tabId=partProgramOpenTab(ref,cached.text,cached);
+      var tabId=partProgramOpenTab(ref,cached.text,cached);openedTabId=tabId;
       partsSay('partStatus',navigator.onLine===false?'Открыта сохранённая программа · офлайн.':'Открыта сохранённая программа · проверяю версию…');
-      if(navigator.onLine===false)return;
+      if(navigator.onLine===false)return openedTabId;
       try{
         var meta=await cloudApiRun('getFileMeta',[cached.id||ref.id]);
         if(meta.id===String(ref.id)&&meta.updated===cached.updated){
           partsSay('partStatus','Программа актуальна.');
-          return;
+          return openedTabId;
         }
         var fresh=await cloudApiRun('getFileContent',[meta.id]);
         var code=partDecodeProgram(fresh);
@@ -3949,19 +3961,48 @@ async function partOpenProgram(ref,btn){
       }catch(checkError){
         partsSay('partStatus','Открыта сохранённая копия · не удалось проверить версию: '+checkError.message,true);
       }
-      return;
+      return openedTabId;
     }
     if(!partsCanWrite())throw new Error('Программа ещё не сохранена на телефоне. Нужен интернет для первой загрузки.');
     partsSay('partStatus','Скачиваю программу из облака…');
     var data=await cloudApiRun('getFileContent',[ref.id]);
     var text=partDecodeProgram(data);
     await partProgramCachePut({id:String(data.id||ref.id),ref:String(ref.ref||''),name:data.name||ref.name,updated:data.updated||'',checksum:data.checksum||'',text:text});
-    partProgramOpenTab(ref,text,data);
+    openedTabId=partProgramOpenTab(ref,text,data);
     partsSay('partStatus','Программа открыта и сохранена на телефоне.');
   }catch(error){
     partsSay('partStatus',error.message||'Не удалось открыть программу.',true);
     try{gcToast(error.message||'Не удалось открыть программу.',7000);}catch(e){}
   }finally{btn.disabled=false;}
+  return openedTabId;
+}
+async function partOpenProgramWithModel(setup,programRef,modelRef,btn){
+  if(btn)btn.disabled=true;
+  try{
+    await partOpenProgram(programRef,btn||{disabled:false});
+    await partOpenModel(setup,modelRef,null,true);
+  }finally{if(btn)btn.disabled=false;}
+}
+async function partOpenModel(setup,ref,btn,reuseTab){
+  if(btn)btn.disabled=true;
+  try{
+    if(!partsCanWrite())throw new Error('Для первой загрузки модели нужен интернет.');
+    partsSay('partStatus','Загружаю 3D-модель…');
+    var data=await cloudApiRun('getFileContent',[ref.id]);
+    if(!data||!data.base64)throw new Error('Облако не вернуло файл модели.');
+    if(!reuseTab){
+      gcTabsIncoming([{name:'Модель · '+(ref.name||data.name||'3D-модель'),text:''}],0,false);
+      tabsEnsure();gc.edTab=gc.act;gcOpenViewer();
+    }
+    tabsEnsure();
+    var tab=gc.files[gc.act];
+    cncPartModelPending={partId:String(cncPart.id),setupId:String(setup.id),modelRef:String(ref.ref),tabId:String(tab.id||''),binding:setup.modelBinding&&setup.modelBinding.ref===ref.ref?partClone(setup.modelBinding):null};
+    cncPartModelContext={partId:String(cncPart.id),setupId:String(setup.id),modelRef:String(ref.ref),tabId:String(tab.id||'')};
+    var bytes=cloudBytes(data.base64),file=new File([bytes],data.name||ref.name||'model.stl',{type:data.mimeType||'application/octet-stream'});
+    gcModelPick({files:[file],value:''});
+    partsSay('partStatus','Модель загружается в 3D Viewer…');
+  }catch(error){partsSay('partStatus',error.message||'Не удалось открыть модель.',true);try{gcToast(error.message||'Не удалось открыть модель.',7000);}catch(e){}}
+  finally{if(btn)btn.disabled=false;}
 }
 // окно выбора: закрывается только кнопкой «Отмена»
 function partModal(title){var m=cloudModal('');m.title.textContent=title;return m;}
@@ -4073,6 +4114,28 @@ async function partUpload(m,setup,kind,file,link){
     await link(id);
   }catch(e){if(m.sheet.isConnected)fail(e.message||'Не удалось отправить файл.');else partsSay('partStatus',e.message,true);}
 }
+function partCommentBox(box,scope,setup){
+  var value=scope==='part'?(cncPart.comment||''):(setup.comment||''),wrap=document.createElement('div');wrap.className='parts-comment';
+  var label=document.createElement('div');label.className='parts-row-meta';label.textContent=scope==='part'?'Комментарий к детали':'Комментарий к установке '+setup.num;wrap.appendChild(label);
+  if(value){var text=document.createElement('div');text.className='parts-comment-text';text.textContent=value;wrap.appendChild(text);}
+  var edit=partsButton(value?'Изменить':'＋ Добавить комментарий','parts-small',function(){
+    if(!partsCanWrite()){partsSay('partStatus','Комментарии можно менять только при подключении к облаку.',true);return;}
+    wrap.innerHTML='';wrap.appendChild(label);
+    var area=document.createElement('textarea');area.maxLength=2000;area.value=value;area.placeholder='Комментарий…';wrap.appendChild(area);
+    var actions=document.createElement('div');actions.className='parts-links';
+    var save=partsButton('Сохранить','parts-small',async function(){save.disabled=true;var change={type:scope==='part'?'savePartComment':'saveSetupComment',comment:area.value.slice(0,2000)};if(setup)change.setupId=setup.id;await partChange(change);});
+    var cancel=partsButton('Отмена','parts-small',function(){partRender();});actions.appendChild(save);actions.appendChild(cancel);wrap.appendChild(actions);area.focus();
+  });edit.disabled=!partsCanWrite();wrap.appendChild(edit);box.appendChild(wrap);
+}
+function partModelSaveBinding(){
+  var ctx=cncPartModelContext,m=gc&&gc.model;
+  if(!ctx||!m||String(gcMTab())!==String(ctx.tabId)||!cncPart||String(cncPart.id)!==String(ctx.partId))return;
+  var setup=(cncPart.setups||[]).find(function(s){return String(s.id)===String(ctx.setupId);});
+  if(!setup||!(setup.files||[]).some(function(f){return f.kind==='model'&&String(f.ref)===String(ctx.modelRef);}))return;
+  var binding={ref:String(ctx.modelRef),off:(m.off||[0,0,0]).slice(0,3),rz:Number(m.rz)||0,zref:m.zref||'bottom',mode:m.mode||'solid',al:m.al||{}};
+  if(setup.modelBinding&&JSON.stringify(setup.modelBinding)===JSON.stringify(binding))return;
+  partChange({type:'saveModelBinding',setupId:ctx.setupId,modelRef:ctx.modelRef,binding:binding});
+}
 function partRender(){
   var body=partsEl('partBody');if(!body)return;
   body.innerHTML='';
@@ -4084,6 +4147,7 @@ function partRender(){
     var label='Установка '+setup.num;
     var box=document.createElement('div');box.className='parts-setup';
     var title=document.createElement('div');title.className='parts-row-name';title.textContent=label+(setup.title?' · '+setup.title:'');box.appendChild(title);
+    partCommentBox(box,'setup',setup);
     partFilesBox(box,setup);
     var addFileBtn=partsButton('＋ Добавить','parts-small parts-add',function(){partAddKind(setup);});addFileBtn.disabled=!partsCanWrite();box.appendChild(addFileBtn);
     var actions=document.createElement('div');actions.className='parts-links';
@@ -4096,6 +4160,7 @@ function partRender(){
     });removeSetupBtn.disabled=!partsCanWrite();actions.appendChild(removeSetupBtn);
     box.appendChild(actions);box.appendChild(form);body.appendChild(box);
   });
+  partCommentBox(body,'part',null);
   var addSetupBtn=partsButton('＋ Установка','btn',function(){partChange({type:'addSetup'});});addSetupBtn.disabled=!partsCanWrite();body.appendChild(addSetupBtn);
   var nameForm=document.createElement('div');
   var links=document.createElement('div');links.className='parts-links';
@@ -7731,6 +7796,7 @@ function gcModelSaveParams(now){
         }
       }catch(e){}
     }
+    try{partModelSaveBinding();}catch(e){}
   };
   if(now)run();else gcModelTimer=setTimeout(run,300);
 }
@@ -7903,7 +7969,14 @@ function gcModelPick(inp){
       if(r.seg){if(!r.seg.length)throw new Error('dxfempty');}
       else if(!r.tri.length)throw new Error('empty');
       if(r.tri.length/9>600000)throw new Error('big');
-      gc.libId=null;gcModelBuild(f.name,r.tri,[0,0,0],0,'bottom','solid',r.seg||null,{});gc.pick=null;gc.pickMsg='';
+      gc.libId=null;gcModelBuild(f.name,r.tri,[0,0,0],0,'bottom','solid',r.seg||null,{});
+      var pending=cncPartModelPending;
+      if(pending&&pending.tabId===String(gc.files[gc.act]&&gc.files[gc.act].id||'')){
+        if(pending.binding)gcModelBuild(f.name,r.tri,pending.binding.off,pending.binding.rz,pending.binding.zref,pending.binding.mode,r.seg||null,pending.binding.al||{});
+        cncPartModelContext={partId:pending.partId,setupId:pending.setupId,modelRef:pending.modelRef,tabId:pending.tabId};
+        cncPartModelPending=null;
+      }
+      gc.pick=null;gc.pickMsg='';
       gcModelUi();gcModelSaveParams(true);gcModelSaveGeom();gcDraw();
       var ok='Модель загружена: '+f.name+(r.skipped?' · DXF пропущено: '+r.skipped:'');
       gcToast(ok,30000);
@@ -10660,7 +10733,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.63',APP_DATE='29.11.2026';
+var APP_VERSION='v142.64',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
