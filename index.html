@@ -3759,7 +3759,7 @@ function partApplyLocalChange(card,change){
   if(change.type==='rename')card.name=change.name;
   else if(change.type==='addSetup'){
     var last=(card.setups||[]).reduce(function(m,s){return Math.max(m,+s.num||0);},0);
-    card.setups.push({id:'local-'+Date.now()+'-'+Math.random().toString(36).slice(2),num:last+1,title:'',files:[]});
+    card.setups.push({id:change.setupId||('local-'+Date.now()+'-'+Math.random().toString(36).slice(2)),num:last+1,title:'',files:[]});
   }else if(change.type==='renameSetup'&&setup)setup.title=change.title;
   else if(change.type==='removeSetup'&&setup)setup.removed=new Date().toISOString();
   else if(change.type==='restoreSetup'&&setup)delete setup.removed;
@@ -3817,6 +3817,7 @@ async function partChange(change){
   if(cncPartQueueId&&String(cncPartQueueId)!==id&&(cncPartQueue.length||cncPartDrainRunning))return false;
   if(!cncPartRemote||String(cncPartRemote.id)!==id)cncPartRemote=partClone(cncPart);
   var optimistic=['rename','addSetup','renameSetup','removeSetup','restoreSetup','removeFile'].indexOf(change.type)>=0;
+  if(change.type==='addSetup'&&!change.setupId)change.setupId='local-'+Date.now()+'-'+Math.random().toString(36).slice(2);
   if(optimistic){partApplyLocalChange(cncPart,change);cncPart.rev=(+cncPart.rev||0)+1;partRender();}
   cncPartQueueId=id;
   cncPartQueue.push({change:partClone(change),optimistic:optimistic});
