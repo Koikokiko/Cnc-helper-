@@ -7,7 +7,7 @@
 <title>CNC Helper — Babylon Lab</title>
 <style>
 :root{color-scheme:dark;--bg:#111418;--panel:rgba(28,33,39,.88);--line:rgba(255,255,255,.09);--text:#edf1f5;--muted:#9ba6b2;--accent:#a9c7e8}
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:linear-gradient(180deg,#e5e9ee 0%,#b5bdc6 25%,#68717c 52%,#252a31 76%,#020304 100%);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 #renderCanvas{width:100%;height:100%;display:block;touch-action:none;outline:0}
 .top{position:fixed;z-index:5;top:calc(env(safe-area-inset-top) + 10px);left:14px;right:14px;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
 .brand,.status{background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:15px;padding:10px 13px;box-shadow:0 8px 28px #0005}
@@ -40,7 +40,7 @@ input[type=range]{width:100%;accent-color:#b6cde6}
  </div></div>
  <div class="row"><div class="section">Яркость</div><div class="sliderwrap"><input id="brightness" type="range" min="20" max="160" value="90"><span class="value" id="brightnessVal">90%</span></div></div>
  <div class="row actions">
-  <button id="gridBtn" class="active">Сетка: вкл.</button><button id="shadowBtn" class="active">Тени: вкл.</button><button id="edgesBtn">Рёбра: выкл.</button><button id="resetBtn">Сброс</button>
+  <button id="shadowBtn" class="active">Тени: вкл.</button><button id="edgesBtn">Рёбра: выкл.</button><button id="resetBtn">Сброс</button>
  </div>
  <div class="row actions"><button id="loadModelBtn">Загрузить STL / STEP</button><input id="modelFile" type="file" accept=".stl,.step,.stp,model/stl,application/octet-stream" hidden></div>
 </div>
@@ -49,9 +49,9 @@ input[type=range]{width:100%;accent-color:#b6cde6}
 'use strict';
 var canvas=document.getElementById('renderCanvas'),status=document.getElementById('status');
 if(!window.BABYLON){status.textContent='Babylon.js не загрузился';return;}
-var B=window.BABYLON,engine=new B.Engine(canvas,true,{preserveDrawingBuffer:false,stencil:true,antialias:true,powerPreference:'high-performance'},true);
+var B=window.BABYLON,engine=new B.Engine(canvas,true,{alpha:true,preserveDrawingBuffer:false,stencil:true,antialias:true,powerPreference:'high-performance'},true);
 engine.setHardwareScalingLevel(.5);
-var scene=new B.Scene(engine);scene.clearColor=new B.Color4(.055,.067,.082,1);
+var scene=new B.Scene(engine);scene.clearColor=new B.Color4(0,0,0,0);
 var camera=new B.ArcRotateCamera('camera',-Math.PI/3,1.08,155,new B.Vector3(0,0,14),scene);
 camera.lowerRadiusLimit=8;camera.upperRadiusLimit=2000;camera.lowerBetaLimit=.12;camera.upperBetaLimit=Math.PI-.12;camera.upVector=new B.Vector3(0,0,1);
 camera.wheelPrecision=35;camera.panningSensibility=0;camera.inertia=0;camera.inputs.clear();
@@ -69,10 +69,6 @@ function makeLocalEnvironment(){
  env=B.CubeTexture.CreateFromImages(urls,scene,false,function(){requestRender();});env.gammaSpace=false;scene.environmentTexture=env;scene.environmentIntensity=1.05;
 }
 try{makeLocalEnvironment();}catch(e){status.textContent='Локальное окружение недоступно';}
-var floorMat=new B.StandardMaterial('floorMat',scene);floorMat.diffuseColor=new B.Color3(.105,.12,.14);floorMat.specularColor=new B.Color3(.12,.12,.12);
-var floor=B.MeshBuilder.CreateGround('floor',{width:5000,height:5000},scene);floor.rotation.x=Math.PI/2;floor.position.z=-5.2;floor.material=floorMat;floor.receiveShadows=false;floor.isPickable=false;
-var grid=B.MeshBuilder.CreateGround('grid',{width:5000,height:5000},scene);grid.rotation.x=Math.PI/2;grid.position.z=-5.18;grid.isPickable=false;
-var gridMat=new B.GridMaterial('gridMat',scene);gridMat.majorUnitFrequency=5;gridMat.minorUnitVisibility=.28;gridMat.gridRatio=10;gridMat.backFaceCulling=false;gridMat.mainColor=new B.Color3(.24,.29,.34);gridMat.lineColor=new B.Color3(.43,.5,.57);gridMat.opacity=.42;grid.material=gridMat;
 var detailPivot=new B.TransformNode('detailPivot',scene);detailPivot.position.set(0,0,14);
 function pbr(name,metallic,roughness,color){var m=new B.PBRMaterial(name,scene);m.metallic=metallic;m.roughness=roughness;m.albedoColor=color;if(env)m.environmentTexture=env;return m;}
 var metal=pbr('partMetal',.72,.3,new B.Color3(.48,.55,.63)),dark=pbr('darkMetal',.82,.38,new B.Color3(.19,.23,.28)),accent=pbr('accent',.55,.28,new B.Color3(.66,.72,.78));
@@ -94,7 +90,6 @@ function setLight(mode){var cfg={soft:{hemi:1.05,key:1.35,fill:.38,dir:new B.Vec
 var brightness=.9,lightMode='soft';
 document.querySelectorAll('[data-light]').forEach(function(b){b.addEventListener('click',function(){lightMode=b.dataset.light;setLight(lightMode);});});
 document.getElementById('brightness').addEventListener('input',function(){brightness=Number(this.value)/100;document.getElementById('brightnessVal').textContent=this.value+'%';setLight(lightMode);});
-document.getElementById('gridBtn').addEventListener('click',function(){var show=!grid.isVisible;grid.isVisible=show;floor.isVisible=show;this.textContent='Сетка: '+(show?'вкл.':'выкл.');this.classList.toggle('active',show);requestRender();});
 document.getElementById('shadowBtn').addEventListener('click',function(){var enable=!this.classList.contains('active');shadowCasters.forEach(function(m){m.receiveShadows=enable;});this.classList.toggle('active',enable);this.textContent='Тени: '+(enable?'вкл.':'выкл.');requestRender();});
 document.getElementById('edgesBtn').addEventListener('click',function(){setEdges(!edgesOn);requestRender();});
 function reset(){camera.alpha=-Math.PI/3;camera.beta=1.08;camera.radius=155;camera.target.set(0,0,14);requestRender();}
