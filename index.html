@@ -3692,7 +3692,7 @@ function partsRender(){
   shown.forEach(function(p){
     var row=document.createElement(cncPartsArchived?'div':'button');row.className='parts-row';
     var name=document.createElement('span');name.className='parts-row-name';name.textContent=p.name;row.appendChild(name);
-    if(cncPartsArchived)row.appendChild(partsButton('Вернуть','parts-small',function(){partsRestore(p,this);}));
+    if(cncPartsArchived){var restoreBtn=partsButton('Вернуть','parts-small',function(){partsRestore(p,this);});restoreBtn.disabled=!partsCanWrite();row.appendChild(restoreBtn);}
     else{
       row.type='button';
       var meta=document.createElement('span');meta.className='parts-row-meta';meta.textContent=partsSetupsText(p.setups)+' ›';row.appendChild(meta);
