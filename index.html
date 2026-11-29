@@ -4113,7 +4113,9 @@ async function partDrawingLoad(){
 function partDrawingThumbLoad(ref,img){
   if(ref.state!=='ok')return;
   var ext=cloudExt(ref.name||'');
-  if(ext==='pdf'||ext==='dwg'||ext==='dxf'){img.className='parts-photo-file';img.textContent=ext.toUpperCase();return;}
+  if(ext==='pdf'||ext==='dwg'||ext==='dxf'){
+    var fileLabel=document.createElement('span');fileLabel.className='parts-photo-file';fileLabel.textContent=ext.toUpperCase();img.replaceWith(fileLabel);return;
+  }
   (async function(){
     try{
       var cached=await partDrawingCacheGet(ref),blob=null,mime='';
@@ -4125,9 +4127,13 @@ function partDrawingThumbLoad(ref,img){
         try{await partDrawingCachePut(ref,blob,mime);}catch(e){}
       }
       if(!img.isConnected)return;
-      if(!/^image\//i.test(mime)&&! /\.(jpe?g|png|gif|heic|webp)$/i.test(ref.name||'')){img.className='parts-photo-file';img.textContent='Файл';return;}
+      if(!/^image\//i.test(mime)&&! /\.(jpe?g|png|gif|heic|webp)$/i.test(ref.name||'')){
+        var other=document.createElement('span');other.className='parts-photo-file';other.textContent='Файл';img.replaceWith(other);return;
+      }
       var url=URL.createObjectURL(blob);img.dataset.objectUrl=url;img.src=url;
-    }catch(e){if(img.isConnected){img.className='parts-photo-file';img.textContent='Нет превью';}}
+    }catch(e){
+      if(img.isConnected){var failed=document.createElement('span');failed.className='parts-photo-file';failed.textContent='Нет превью';img.replaceWith(failed);}
+    }
   })();
 }
 function partFilesBox(box,setup){
