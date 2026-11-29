@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v142.92 | Claude | 29.11.2026 | Возвращены «В корзину» в меню файла (с предупреждением о карточках деталей) и «Корзина» в «Управлении диском». Нужен api-update.
   v142.91 | Claude | 29.11.2026 | Исправления B1–B7: комментарий в «Деталях» не теряет курсор; массовое переименование берёт все отмеченные программы и даёт имя «O0136 (НАЗВАНИЕ).nc»; отправка в облако программы без расширения; устаревший ответ не затирает карточку; загрузка в карточку файла без расширения; номера новых фото не повторяют имеющиеся в облаке. B8: свет в babylon-lab.html. Нужен api-update.
   v142.90 | GPT-6 | 29.11.2026 | Исправлен селектор кнопки «Назад» в полноэкранных страницах управления диском; устранена ошибка JavaScript при их открытии.
   v142.89 | GPT-6 | 29.11.2026 | Кнопки «Назад» на страницах управления диском приведены к общему стилю кнопок возврата приложения.
@@ -5462,7 +5463,8 @@ function cloudFileMenu(file){
         var url=file.url||('https://drive.google.com/file/d/'+encodeURIComponent(file.id)+'/view');
         window.open(url,'_blank','noopener');
       }},
-      {text:'В архив копий',run:archive}
+      {text:'В архив копий',run:archive},
+      {text:'В корзину',run:trash}
     ]);
   }
   function rename(){
@@ -5550,6 +5552,7 @@ function cloudManagementOpen(){
   item('Массовое переименование программ','Номер O и первый комментарий: O0136 (НАЗВАНИЕ).nc',cloudCommentRenameOpen);
   item('Навести порядок','Проверка имён программ и одинаковых копий',cloudTidyOpen);
   item('Архив копий','Просмотр и восстановление резервных копий',cloudArchiveOpen);
+  item('Корзина','Восстановление удалённых файлов',cloudTrashOpen);
 }
 async function cloudOrganizeFromManagement(){
   if(!cloudReady()||cloudTidying||cloudUploading)return;
@@ -5574,7 +5577,7 @@ async function cloudOrganizeFromManagement(){
 }
 async function cloudTrashOpen(){
   if(!cloudReady())return;
-  var sh=cloudSheet('Корзина','<p class="subtle-note cloud-pick-status">Загружаю корзину…</p><div class="cloud-pick-list"></div>');
+  var sh=cloudSheet('Корзина','<p class="subtle-note cloud-pick-status">Загружаю корзину…</p><div class="cloud-pick-list"></div>',true);
   var st=sh.querySelector('.cloud-pick-status'),box=sh.querySelector('.cloud-pick-list'),files=[];
   function say(t,err){st.textContent=t;st.classList.toggle('cloud-status-error',!!err);}
   function render(){
@@ -11542,7 +11545,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.91',APP_DATE='29.11.2026';
+var APP_VERSION='v142.92',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
