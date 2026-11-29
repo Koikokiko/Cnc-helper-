@@ -3677,6 +3677,7 @@ function partsRender(){
   partsEl('partsTitle').textContent=cncPartsArchived?'Архив деталей':'Детали';
   partsEl('partsSub').textContent=cncPartsArchived?'Удалённые карточки можно вернуть':'Карточки деталей и установок';
   partsEl('partsAddBtn').hidden=cncPartsArchived;
+  partsEl('partsAddBtn').disabled=!partsCanWrite();
   partsEl('partsArchiveBtn').textContent=cncPartsArchived?'К списку деталей':'Архив деталей';
   list.innerHTML='';
   if(!cncPartsLoaded)return;
@@ -3845,11 +3846,11 @@ function partFilesBox(box,setup){
     if(lost)meta.classList.add('cloud-status-error');
     row.appendChild(meta);
     var actions=document.createElement('div');actions.className='parts-links';
-    if(lost)actions.appendChild(partsButton('Выбрать другой','parts-small',function(){partAddSource(setup,ref.kind,ref);}));
+    if(lost){var chooseBtn=partsButton('Выбрать другой','parts-small',function(){partAddSource(setup,ref.kind,ref);});chooseBtn.disabled=!partsCanWrite();actions.appendChild(chooseBtn);}
     else if(ref.kind==='program')actions.appendChild(partsButton('Открыть','parts-small',function(){partOpenProgram(ref,this);}));
-    actions.appendChild(partsButton('Убрать','parts-small parts-danger',function(){
+    var removeBtn=partsButton('Убрать','parts-small parts-danger',function(){
       if(confirm('Убрать «'+ref.name+'» из карточки? Сам файл останется в облаке.'))partChange({type:'removeFile',setupId:setup.id,ref:ref.ref});
-    }));
+    });removeBtn.disabled=!partsCanWrite();actions.appendChild(removeBtn);
     row.appendChild(actions);box.appendChild(row);
   });
   if(!files.length){var p=document.createElement('p');p.className='subtle-note';p.textContent='Файлов пока нет.';box.appendChild(p);}
@@ -4066,29 +4067,29 @@ function partRender(){
     var box=document.createElement('div');box.className='parts-setup';
     var title=document.createElement('div');title.className='parts-row-name';title.textContent=label+(setup.title?' · '+setup.title:'');box.appendChild(title);
     partFilesBox(box,setup);
-    box.appendChild(partsButton('＋ Добавить','parts-small parts-add',function(){partAddKind(setup);}));
+    var addFileBtn=partsButton('＋ Добавить','parts-small parts-add',function(){partAddKind(setup);});addFileBtn.disabled=!partsCanWrite();box.appendChild(addFileBtn);
     var actions=document.createElement('div');actions.className='parts-links';
     var form=document.createElement('div');
-    actions.appendChild(partsButton('Переименовать','parts-small',function(){
+    var renameSetupBtn=partsButton('Переименовать','parts-small',function(){
       partsInputForm(form,setup.title,'Название установки (можно пустое)','Сохранить',function(v){return partChange({type:'renameSetup',setupId:setup.id,title:v});},true);
-    }));
-    actions.appendChild(partsButton('Удалить','parts-small parts-danger',function(){
+    });renameSetupBtn.disabled=!partsCanWrite();actions.appendChild(renameSetupBtn);
+    var removeSetupBtn=partsButton('Удалить','parts-small parts-danger',function(){
       if(confirm('Удалить «'+label+'»? Её можно будет вернуть внизу карточки. Файлы останутся.'))partChange({type:'removeSetup',setupId:setup.id});
-    }));
+    });removeSetupBtn.disabled=!partsCanWrite();actions.appendChild(removeSetupBtn);
     box.appendChild(actions);box.appendChild(form);body.appendChild(box);
   });
-  body.appendChild(partsButton('＋ Установка','btn',function(){partChange({type:'addSetup'});}));
+  var addSetupBtn=partsButton('＋ Установка','btn',function(){partChange({type:'addSetup'});});addSetupBtn.disabled=!partsCanWrite();body.appendChild(addSetupBtn);
   var nameForm=document.createElement('div');
   var links=document.createElement('div');links.className='parts-links';
-  links.appendChild(partsButton('Переименовать деталь','parts-small',function(){
+  var renamePartBtn=partsButton('Переименовать деталь','parts-small',function(){
     partsInputForm(nameForm,cncPart.name,'Название детали','Сохранить',function(v){return partChange({type:'rename',name:v});});
-  }));
-  links.appendChild(partsButton('Удалить деталь','parts-small parts-danger',partDelete));
+  });renamePartBtn.disabled=!partsCanWrite();links.appendChild(renamePartBtn);
+  var deletePartBtn=partsButton('Удалить деталь','parts-small parts-danger',partDelete);deletePartBtn.disabled=!partsCanWrite();links.appendChild(deletePartBtn);
   body.appendChild(links);body.appendChild(nameForm);
   removed.forEach(function(setup){
     var row=document.createElement('div');row.className='parts-row';row.style.marginTop='8px';
     var name=document.createElement('span');name.className='parts-row-meta';name.style.whiteSpace='normal';name.textContent='Удалена: установка '+setup.num+(setup.title?' · '+setup.title:'');row.appendChild(name);
-    row.appendChild(partsButton('Вернуть','parts-small',function(){partChange({type:'restoreSetup',setupId:setup.id});}));
+    var restoreSetupBtn=partsButton('Вернуть','parts-small',function(){partChange({type:'restoreSetup',setupId:setup.id});});restoreSetupBtn.disabled=!partsCanWrite();row.appendChild(restoreSetupBtn);
     body.appendChild(row);
   });
 }
