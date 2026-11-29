@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v142.89 | GPT-6 | 29.11.2026 | Кнопки «Назад» на страницах управления диском приведены к общему стилю кнопок возврата приложения.
   v142.88 | GPT-6 | 29.11.2026 | Исправлена обработка кнопки закрытия в полноэкранных окнах хода и результата наведения порядка.
   v142.87 | GPT-6 | 29.11.2026 | Инструменты управления диском открываются отдельными полноэкранными страницами с общей шапкой и прокруткой; разбор файлов показывает отдельный отчёт, ход и итог наведения порядка остаются на странице.
   v142.85 | GPT-6 | 29.11.2026 | Обычные операции с файлами перенаправлены в Google Диск; в CNC Helper оставлены ЧПУ-инструменты. Добавлен кеш облачного каталога с мгновенным показом сохранённого списка и фоновой синхронизацией.
@@ -1717,7 +1718,7 @@ body.gc-fs-on .bug-fab{display:none}
 .cloud-management-page .gc-zero-card{width:100%;max-width:none;height:100%;min-height:100%;max-height:none;display:flex;flex-direction:column;overflow:hidden;padding:calc(10px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom));border:0;border-radius:0;box-shadow:none}
 .cloud-management-header{display:flex;align-items:center;gap:12px;flex:0 0 auto;margin:0 0 14px;padding:0 0 14px;border-bottom:1px solid var(--line)}
 .cloud-management-header .gc-zero-title{flex:1;margin:0;text-align:left}
-.cloud-management-back{width:auto;min-width:78px;min-height:40px;margin:0;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--card2);color:var(--text);font:inherit;font-size:.85rem;font-weight:650}
+.cloud-management-header .back{margin:0;flex-shrink:0}
 .cloud-management-page .cloud-modal-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 0 8px}
 .cloud-management-section{padding:12px 4px 2px;color:var(--muted);font-size:12px;font-weight:650;letter-spacing:.04em;text-transform:uppercase}
 .cloud-management-item{display:flex;flex-direction:column;align-items:flex-start;gap:5px;width:100%;min-height:64px;margin:0 0 9px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--text);text-align:left}
@@ -2770,7 +2771,7 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
       <div class="gc-wiz-bar" id="gcWizBar" style="display:none">
         <div class="gc-wiz-txt" id="gcWizTxt"></div>
         <div class="gc-wiz-btns">
-          <button type="button" onclick="gcWizBack()">‹ Назад</button>
+          <button type="button" onclick="gcWizBack()">← Назад</button>
           <button type="button" onclick="gcWizSkip()">Пропустить</button>
           <button type="button" id="gcWizSkipAllBtn" onclick="gcWizSkipAll()">Пропустить всё</button>
           <button type="button" onclick="gcWizCancel()">Отмена</button>
@@ -5487,7 +5488,7 @@ function cloudManagementOpen(){
   var title=card.querySelector('.gc-zero-title'),back=card.querySelector('.gc-zero-close');
   var header=cloudEl('div','cloud-management-header');
   back.textContent='‹ Назад';
-  back.className='cloud-management-back';
+  back.className='back';
   header.appendChild(back);
   header.appendChild(title);
   card.insertBefore(header,box);
@@ -5740,7 +5741,7 @@ function cloudSheet(title,html,fullscreen){
   cloudSheetClose();
   var sh=document.createElement('div');sh.className='gc-zero-sheet cloud-sheet'+(fullscreen?' cloud-full-page':'');sh.id='cloudSheet';
   if(fullscreen){
-    sh.innerHTML='<div class="gc-zero-card"><div class="cloud-management-header"><button type="button" class="cloud-management-back">‹ Назад</button><div class="gc-zero-title">'+title+'</div></div><div class="cloud-full-body">'+html+'</div></div>';
+    sh.innerHTML='<div class="gc-zero-card"><div class="cloud-management-header"><button type="button" class="back">‹ Назад</button><div class="gc-zero-title">'+title+'</div></div><div class="cloud-full-body">'+html+'</div></div>';
     sh.querySelector('.cloud-management-back').onclick=cloudSheetClose;
     sh.onclick=null;
   }else{
@@ -11496,7 +11497,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.88',APP_DATE='29.11.2026';
+var APP_VERSION='v142.89',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
