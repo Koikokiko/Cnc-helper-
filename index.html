@@ -58,7 +58,8 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
-  v142.61 | Claude Sonnet 5.5 | 29.11.2026 | «Детали», часть 4.2: в установке «＋ Добавить» программу, модель, чертёж или фото из облака или с телефона (ссылки, без копий; модель одна на установку); «Открыть» программу в 3D Viewer; «Убрать», «Выбрать другой», если файл пропал; поиск по номеру программы; фото больше 10 МБ уменьшаются. При замене программы ссылка переходит на новую версию. Требует api-update. План и состояние: docs/DETALI.md в репозитории Cnc-helper-cloud. Не проверено на iPhone.\n  v142.60 | Claude Sonnet 5.5 | 29.11.2026 | «Детали», часть 4.1: в «Документах» после облака раздел «Детали» — список, поиск по названию, создание (с «Установкой 1»), переименование, установки, удаление в архив и возврат. Карточки хранятся в облаке (папка «Детали»), файлы не копируются. Требует обновлённый CNC Helper API (api-update). Дальше: 4.2 файлы по ссылкам (при замене/обновлении/возврате программы API должен переключать ссылки на новый ID), 4.3 модель и комментарии, 4.4 фото и чертежи. Не проверено на iPhone и настоящем Google Drive.\n  v142.59 | GPT-6 | 29.11.2026 | Все три источника загрузки в редакторе раскрываются в общей панели на одном уровне под кнопками. Списки облака и Local storage показываются внутри редактора; выбор локальной программы заменяет набор вкладок только выбранной программой. Убрана постоянная подсветка кнопки Local storage, вкладки перемещены под блок загрузки.
+  v142.62 | GPT-6 | 29.11.2026 | Усилена проверка файлов в карточках деталей: разрешённые форматы проверяются и в приложении, и на API; DXF относится к чертежам, а не к 3D-моделям. При замене файла сохраняется постоянный ref ссылки. Кеш PWA обновлён. Не проверено на iPhone и реальном Google Drive.
+  v142.61 | Claude Sonnet 5.5 | 29.11.2026 | «Детали», часть 4.2: в установке «＋ Добавить» программу, модель, чертёж или фото из облака или с телефона (ссылки, без копий; модель одна на установку); «Открыть» программу в 3D Viewer; «Убрать», «Выбрать другой», если файл пропал; поиск по номеру программы; фото больше 10 МБ уменьшаются. При замене программы ссылка переходит на новую версию. API опубликован отдельным обновлением. План и состояние: docs/DETALI.md в репозитории Cnc-helper-cloud. Не проверено на iPhone.\n  v142.60 | Claude Sonnet 5.5 | 29.11.2026 | «Детали», часть 4.1: в «Документах» после облака раздел «Детали» — список, поиск по названию, создание (с «Установкой 1»), переименование, установки, удаление в архив и возврат. Карточки хранятся в облаке (папка «Детали»), файлы не копируются. Требует обновлённый CNC Helper API (api-update). Дальше: 4.2 файлы по ссылкам (при замене/обновлении/возврате программы API должен переключать ссылки на новый ID), 4.3 модель и комментарии, 4.4 фото и чертежи. Не проверено на iPhone и настоящем Google Drive.\n  v142.59 | GPT-6 | 29.11.2026 | Все три источника загрузки в редакторе раскрываются в общей панели на одном уровне под кнопками. Списки облака и Local storage показываются внутри редактора; выбор локальной программы заменяет набор вкладок только выбранной программой. Убрана постоянная подсветка кнопки Local storage, вкладки перемещены под блок загрузки.
   v142.58 | GPT-6 | 29.11.2026 | Выбор программы из Local storage открывает только выбранную программу. Добавлены массовое закрытие вкладок слева, справа или всех, загрузка из Local storage прямо в редакторе и единый ряд из трёх источников загрузки.
   v142.57 | GPT-6 | 29.11.2026 | В меню выбора программы и модели пункт «Из приложения» переименован в «Из Local storage». Убран пункт «Комплект файлов · подпрограммы» и связанная подсказка; логика обработки комплектов файлов не удалялась.
  v142.56 | GPT-6 | 29.11.2026 | Уведомления о загрузке перенесены наверх без изменения стиля. После завершения обнуления 3D-модели просмотр возвращается в компактный режим. Сохранена выбранная модель при загрузке новой программы. Замечания открываются в редакторе с жёлтой подсветкой строки и навигацией стрелками; подсветка снимается после изменения строки. Добавлен выбор локальных программ и моделей; локальные списки и общий список Cloud для выбора программы/модели кешируются и повторно загружаются только после обновления каталога. Устранено смещение главного экрана при обновлении объёма памяти.
@@ -3693,12 +3694,13 @@ async function partChange(change){
 }
 // ----- 4.2: файлы установки (ссылки на файлы облака) -----
 var PART_KIND={program:'Программа',model:'Модель',drawing:'Чертёж или фото'};
-var PART_DRAW_EXT=/^(pdf|jpe?g|png|heic|gif|dwg|dxf)$/,PART_MODEL_FILE=/^(stl|obj|step|stp|dxf|prt|iges|igs)$/,PART_LIMIT=10*1024*1024;
+var PART_DRAW_EXT=/^(pdf|jpe?g|png|heic|gif|dwg|dxf)$/,PART_MODEL_FILE=/^(stl|obj|step|stp|prt|iges|igs)$/,PART_LIMIT=10*1024*1024;
 function partFileFits(file,kind){
-  var info=cloudInfo(file),ext=cloudExt(info.clean);
-  if(kind==='program')return info.kind==='program';
-  if(kind==='model')return PART_MODEL_FILE.test(ext);
-  return file.category==='Чертежи'||PART_DRAW_EXT.test(ext);
+  var clean=cloudCleanName(file.name),ext=cloudExt(clean),category=file.category||'';
+  if(kind==='program')return category==='Программы ЧПУ'&&(CLOUD_PROG_EXT.test(ext)||(!ext&&/^[oо]\d{1,6}$/i.test(clean)));
+  if(kind==='model')return category==='3D-модели'&&PART_MODEL_FILE.test(ext);
+  return kind==='drawing'&&PART_DRAW_EXT.test(ext)&&
+    (category==='Чертежи'||category==='Другие файлы');
 }
 function partFilesBox(box,setup){
   var files=(setup.files||[]).slice(),order={program:0,model:1,drawing:2};
@@ -3813,9 +3815,13 @@ async function partUpload(m,setup,kind,file,link){
   var say=function(text){box.innerHTML='';box.appendChild(cloudEl('div','cloud-line',text));};
   var fail=function(text){say(text);cloudButtons(box,[{text:'Закрыть',primary:true,run:cloudSheetClose}]);};
   var ext=cloudExt(cloudCleanName(file.name));
-  if(kind==='model'&&!PART_MODEL_FILE.test(ext))return fail('Это не файл модели: '+file.name);
-  if(kind==='drawing'&&!PART_DRAW_EXT.test(ext))return fail('Это не чертёж и не фото: '+file.name);
-  if(kind==='program'&&(PART_MODEL_FILE.test(ext)||PART_DRAW_EXT.test(ext)||/^(zip|rar|7z|tar|gz|docx?|xlsx?|mp4|mov)$/.test(ext)))return fail('Это не программа: '+file.name);
+  var clean=cloudCleanName(file.name);
+  var valid=kind==='program'?
+    (CLOUD_PROG_EXT.test(ext)||(!ext&&/^[oо]\d{1,6}$/i.test(clean))):
+    kind==='model'?PART_MODEL_FILE.test(ext):
+    kind==='drawing'?PART_DRAW_EXT.test(ext):false;
+  if(!valid)return fail(kind==='model'?'Это не файл модели: '+file.name:
+    kind==='drawing'?'Это не чертёж и не фото: '+file.name:'Это не поддерживаемый файл программы: '+file.name);
   try{
     say('Отправляю '+file.name+'…');
     var name=file.name;
@@ -4046,7 +4052,7 @@ async function cloudRefresh(){
 
 // ===== v142.38: группы по номерам, поиск, «Недавние», распознавание программ =====
 var CNC_CLOUD_RECENT_KEY='cncCloudRecent';
-var CLOUD_PAGE=30,CLOUD_PROG_EXT=/^(nc|tap|cnc|txt|eia|mpf|spf|h|min|gcode|nc1)$/,CLOUD_MODEL_EXT=/^(stl|obj|step|stp|dxf)$/;
+var CLOUD_PAGE=30,CLOUD_PROG_EXT=/^(nc|tap|cnc|txt|eia|mpf|spf|h|min|gcode|nc1)$/,CLOUD_MODEL_EXT=/^(stl|obj|step|stp)$/;
 // имя без хвостов « 2», « (1)», «.copy»; на Диске ничего не переименовывается
 function cloudCleanName(name){
   var s=String(name||'').trim(),prev;
@@ -10420,7 +10426,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.61',APP_DATE='29.11.2026';
+var APP_VERSION='v142.62',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
