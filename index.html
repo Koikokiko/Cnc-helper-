@@ -58,7 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
-  v142.60 | Claude Sonnet 5.5 | 29.11.2026 | «Детали», часть 4.1: в «Документах» после облака раздел «Детали» — список, поиск по названию, создание (с «Установкой 1»), переименование, установки, удаление в архив и возврат. Карточки хранятся в облаке (папка «Детали»), файлы не копируются. Требует обновлённый CNC Helper API (api-update). Дальше: 4.2 файлы по ссылкам (при замене/обновлении/возврате программы API должен переключать ссылки на новый ID), 4.3 модель и комментарии, 4.4 фото и чертежи. Не проверено на iPhone и настоящем Google Drive.\n  v142.59 | GPT-6 | 29.11.2026 | Все три источника загрузки в редакторе раскрываются в общей панели на одном уровне под кнопками. Списки облака и Local storage показываются внутри редактора; выбор локальной программы заменяет набор вкладок только выбранной программой. Убрана постоянная подсветка кнопки Local storage, вкладки перемещены под блок загрузки.
+  v142.61 | Claude Sonnet 5.5 | 29.11.2026 | «Детали», часть 4.2: в установке «＋ Добавить» программу, модель, чертёж или фото из облака или с телефона (ссылки, без копий; модель одна на установку); «Открыть» программу в 3D Viewer; «Убрать», «Выбрать другой», если файл пропал; поиск по номеру программы; фото больше 10 МБ уменьшаются. При замене программы ссылка переходит на новую версию. Требует api-update. План и состояние: docs/DETALI.md в репозитории Cnc-helper-cloud. Не проверено на iPhone.\n  v142.60 | Claude Sonnet 5.5 | 29.11.2026 | «Детали», часть 4.1: в «Документах» после облака раздел «Детали» — список, поиск по названию, создание (с «Установкой 1»), переименование, установки, удаление в архив и возврат. Карточки хранятся в облаке (папка «Детали»), файлы не копируются. Требует обновлённый CNC Helper API (api-update). Дальше: 4.2 файлы по ссылкам (при замене/обновлении/возврате программы API должен переключать ссылки на новый ID), 4.3 модель и комментарии, 4.4 фото и чертежи. Не проверено на iPhone и настоящем Google Drive.\n  v142.59 | GPT-6 | 29.11.2026 | Все три источника загрузки в редакторе раскрываются в общей панели на одном уровне под кнопками. Списки облака и Local storage показываются внутри редактора; выбор локальной программы заменяет набор вкладок только выбранной программой. Убрана постоянная подсветка кнопки Local storage, вкладки перемещены под блок загрузки.
   v142.58 | GPT-6 | 29.11.2026 | Выбор программы из Local storage открывает только выбранную программу. Добавлены массовое закрытие вкладок слева, справа или всех, загрузка из Local storage прямо в редакторе и единый ряд из трёх источников загрузки.
   v142.57 | GPT-6 | 29.11.2026 | В меню выбора программы и модели пункт «Из приложения» переименован в «Из Local storage». Убран пункт «Комплект файлов · подпрограммы» и связанная подсказка; логика обработки комплектов файлов не удалялась.
  v142.56 | GPT-6 | 29.11.2026 | Уведомления о загрузке перенесены наверх без изменения стиля. После завершения обнуления 3D-модели просмотр возвращается в компактный режим. Сохранена выбранная модель при загрузке новой программы. Замечания открываются в редакторе с жёлтой подсветкой строки и навигацией стрелками; подсветка снимается после изменения строки. Добавлен выбор локальных программ и моделей; локальные списки и общий список Cloud для выбора программы/модели кешируются и повторно загружаются только после обновления каталога. Устранено смещение главного экрана при обновлении объёма памяти.
@@ -1771,6 +1771,10 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
 .parts-links button,.parts-small{min-height:40px;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:none;color:var(--accent);font:inherit;font-size:.85rem;cursor:pointer}
 .parts-card button:disabled{opacity:.5}
 .parts-danger{color:var(--muted)!important}
+.parts-file{border-top:1px solid rgba(255,255,255,.09);padding:10px 0 2px;margin-top:8px}
+.parts-file .parts-row-meta{white-space:normal}
+.parts-card .parts-add{display:block;width:100%;margin:10px 0 0}
+.parts-pick{max-height:42vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
 </style>
 </head>
 <body>
@@ -1969,7 +1973,7 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
   <div class="card parts-card">
     <button class="btn" type="button" id="partsAddBtn" onclick="partsNewForm()">＋ Деталь</button>
     <div id="partsForm"></div>
-    <input id="partsSearch" class="parts-input" type="search" placeholder="Поиск по названию" aria-label="Поиск детали" autocomplete="off" oninput="partsRender()">
+    <input id="partsSearch" class="parts-input" type="search" placeholder="Поиск: деталь или программа" aria-label="Поиск детали" autocomplete="off" oninput="partsRender()">
     <p class="subtle-note" id="partsStatus" aria-live="polite"></p>
     <div id="partsList"></div>
     <div class="parts-links">
@@ -3619,7 +3623,7 @@ function partsRender(){
   if(!cncPartsLoaded)return;
   var norm=function(v){return String(v).toLowerCase().replace(/ё/g,'е').trim();};
   var query=norm(partsEl('partsSearch').value);
-  var shown=cncParts.filter(function(p){return !query||norm(p.name).indexOf(query)>=0;});
+  var shown=cncParts.filter(function(p){return !query||[p.name].concat(p.programs||[]).some(function(v){return norm(v).indexOf(query)>=0;});});
   if(!shown.length){
     var empty=document.createElement('p');empty.className='subtle-note';
     empty.textContent=query?'Ничего не найдено.':(cncPartsArchived?'Архив пуст.':'Деталей пока нет. Нажми «＋ Деталь».');
@@ -3687,6 +3691,149 @@ async function partChange(change){
   }catch(e){partsSay('partStatus',e.message,true);return false;}
   finally{cncPartsBusy=false;}
 }
+// ----- 4.2: файлы установки (ссылки на файлы облака) -----
+var PART_KIND={program:'Программа',model:'Модель',drawing:'Чертёж или фото'};
+var PART_DRAW_EXT=/^(pdf|jpe?g|png|heic|gif|dwg|dxf)$/,PART_MODEL_FILE=/^(stl|obj|step|stp|dxf|prt|iges|igs)$/,PART_LIMIT=10*1024*1024;
+function partFileFits(file,kind){
+  var info=cloudInfo(file),ext=cloudExt(info.clean);
+  if(kind==='program')return info.kind==='program';
+  if(kind==='model')return PART_MODEL_FILE.test(ext);
+  return file.category==='Чертежи'||PART_DRAW_EXT.test(ext);
+}
+function partFilesBox(box,setup){
+  var files=(setup.files||[]).slice(),order={program:0,model:1,drawing:2};
+  files.sort(function(a,b){return order[a.kind]-order[b.kind];});
+  files.forEach(function(ref){
+    var row=document.createElement('div');row.className='parts-file';
+    var name=document.createElement('div');name.className='parts-row-name';name.textContent=ref.name;row.appendChild(name);
+    var meta=document.createElement('div');meta.className='parts-row-meta';
+    var lost=ref.state!=='ok';
+    meta.textContent=PART_KIND[ref.kind]+(lost?(ref.state==='archived'?' · файл в «Архиве копий»':' · файл не найден'):'');
+    if(lost)meta.classList.add('cloud-status-error');
+    row.appendChild(meta);
+    var actions=document.createElement('div');actions.className='parts-links';
+    if(lost)actions.appendChild(partsButton('Выбрать другой','parts-small',function(){partAddSource(setup,ref.kind,ref);}));
+    else if(ref.kind==='program')actions.appendChild(partsButton('Открыть','parts-small',function(){partOpenProgram(ref,this);}));
+    actions.appendChild(partsButton('Убрать','parts-small parts-danger',function(){
+      if(confirm('Убрать «'+ref.name+'» из карточки? Сам файл останется в облаке.'))partChange({type:'removeFile',setupId:setup.id,ref:ref.ref});
+    }));
+    row.appendChild(actions);box.appendChild(row);
+  });
+  if(!files.length){var p=document.createElement('p');p.className='subtle-note';p.textContent='Файлов пока нет.';box.appendChild(p);}
+}
+async function partOpenProgram(ref,btn){
+  btn.disabled=true;partsSay('partStatus','Открываю '+ref.name+'…');
+  await cloudOpenInViewer({id:ref.id,name:ref.name,category:ref.category},'program');
+  var s=partsEl('cloudStatus');
+  btn.disabled=false;
+  partsSay('partStatus',s&&s.classList.contains('cloud-status-error')?s.textContent:'',true);
+}
+// окно выбора: закрывается только кнопкой «Отмена»
+function partModal(title){var m=cloudModal('');m.title.textContent=title;return m;}
+function partAddKind(setup){
+  var m=partModal('Что добавить');
+  var list=['program','model','drawing'].map(function(kind){return {text:PART_KIND[kind],run:function(){partAddSource(setup,kind,null);}};});
+  list.push({text:'Отмена',run:cloudSheetClose});
+  cloudButtons(m.body,list);
+}
+function partAddSource(setup,kind,old){
+  var m=partModal(PART_KIND[kind]);
+  if(kind==='model'&&!old&&(setup.files||[]).some(function(f){return f.kind==='model';}))
+    m.body.appendChild(cloudEl('div','cloud-line','Модель в установке одна: новая заменит прежнюю.'));
+  var link=function(fileId){
+    return partChange(old?{type:'replaceFile',setupId:setup.id,ref:old.ref,fileId:fileId}:{type:'addFile',setupId:setup.id,fileId:fileId,kind:kind});
+  };
+  var input=document.createElement('input');input.type='file';input.hidden=true;
+  if(kind==='drawing')input.accept='image/*,.pdf,.dwg,.dxf';
+  input.onchange=function(){if(input.files&&input.files[0])partUpload(m,setup,kind,input.files[0],link);};
+  m.body.appendChild(input);
+  cloudButtons(m.body,[
+    {text:'Из облака',primary:true,run:function(){partPickCloud(kind,link);}},
+    {text:'С телефона',run:function(){input.value='';input.click();}},
+    {text:'Отмена',run:cloudSheetClose}
+  ]);
+}
+function partPickCloud(kind,link){
+  var m=partModal(PART_KIND[kind]+': из облака'),all=null;
+  var q=document.createElement('input');q.type='search';q.className='parts-input';q.placeholder='Поиск: номер или название';q.setAttribute('aria-label','Поиск по облаку');q.autocomplete='off';
+  var note=cloudEl('p','subtle-note','Загружаю список…'),list=cloudEl('div','parts-pick');
+  m.body.appendChild(q);m.body.appendChild(note);m.body.appendChild(list);
+  cloudButtons(m.body,[
+    {text:'Обновить список',run:function(){load(true);}},
+    {text:'Отмена',run:cloudSheetClose}
+  ]);
+  function draw(){
+    if(!all)return;
+    var query=q.value.toLowerCase().trim();
+    var found=all.filter(function(f){return !query||f.name.toLowerCase().indexOf(query)>=0;});
+    found.sort(function(a,b){return a.name.localeCompare(b.name,'ru',{numeric:true});});
+    list.innerHTML='';
+    note.textContent=!found.length?'Ничего не найдено.':(found.length>50?'Показаны первые 50 из '+found.length+'. Уточни поиск.':'');
+    found.slice(0,50).forEach(function(f){
+      var b=cloudEl('button','ct-item',f.name);b.type='button';
+      b.appendChild(cloudEl('small','',cloudMeta(cloudInfo(f),false)));
+      b.onclick=function(){cloudSheetClose();link(f.id);};
+      list.appendChild(b);
+    });
+  }
+  async function load(fresh){
+    if(fresh){gcCloudPickerCache=null;cncCloudLoaded=false;}
+    all=null;list.innerHTML='';note.textContent='Загружаю список…';
+    try{
+      var files=await gcCloudPickerList();
+      if(!m.sheet.isConnected)return;
+      all=files.filter(function(f){return partFileFits(f,kind);});draw();
+    }catch(e){if(m.sheet.isConnected)note.textContent=e.message;}
+  }
+  q.oninput=draw;load(false);
+}
+// фото больше лимита уменьшается перед отправкой
+async function partShrinkPhoto(file){
+  var url=URL.createObjectURL(file);
+  try{
+    var img=new Image();
+    await new Promise(function(ok,no){img.onload=ok;img.onerror=function(){no(new Error('Не удалось уменьшить фото. Файл превышает лимит 10 МБ.'));};img.src=url;});
+    var k=Math.min(1,3000/Math.max(img.naturalWidth,img.naturalHeight));
+    var c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
+    var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
+    var blob=await new Promise(function(ok){c.toBlob(ok,'image/jpeg',0.85);});
+    if(!blob||blob.size>PART_LIMIT)throw new Error('Фото не удалось уменьшить до 10 МБ.');
+    return new File([blob],file.name.replace(/\.[^.]*$/,'')+'.jpg',{type:'image/jpeg'});
+  }finally{URL.revokeObjectURL(url);}
+}
+// камера iPhone называет все снимки image.jpg — даём имя по детали и времени
+function partPhotoName(setup,name){
+  var m=/^image\.(jpe?g|png|heic)$/i.exec(name);
+  if(!m||!cncPart)return name;
+  var d=new Date(),two=function(n){return String(n).padStart(2,'0');};
+  return cncPart.name.replace(/[\\\/:*?"<>|]+/g,' ').trim()+' уст '+setup.num+' фото '+d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate())+' '+two(d.getHours())+two(d.getMinutes())+two(d.getSeconds())+'.'+m[1].toLowerCase();
+}
+async function partUpload(m,setup,kind,file,link){
+  var box=m.body;
+  var say=function(text){box.innerHTML='';box.appendChild(cloudEl('div','cloud-line',text));};
+  var fail=function(text){say(text);cloudButtons(box,[{text:'Закрыть',primary:true,run:cloudSheetClose}]);};
+  var ext=cloudExt(cloudCleanName(file.name));
+  if(kind==='model'&&!PART_MODEL_FILE.test(ext))return fail('Это не файл модели: '+file.name);
+  if(kind==='drawing'&&!PART_DRAW_EXT.test(ext))return fail('Это не чертёж и не фото: '+file.name);
+  if(kind==='program'&&(PART_MODEL_FILE.test(ext)||PART_DRAW_EXT.test(ext)||/^(zip|rar|7z|tar|gz|docx?|xlsx?|mp4|mov)$/.test(ext)))return fail('Это не программа: '+file.name);
+  try{
+    say('Отправляю '+file.name+'…');
+    var name=file.name;
+    if(file.size>PART_LIMIT){
+      if(!/^(jpe?g|png|heic)$/.test(ext))throw new Error('Файл превышает лимит 10 МБ.');
+      file=await partShrinkPhoto(file);name=file.name;
+    }
+    if(kind==='drawing')name=partPhotoName(setup,name);
+    var base64=await cloudReadBase64(file);
+    var r=await cloudSendChecked(name,file.type||'application/octet-stream',base64,function(c){return cloudAskConflict(box,c,'Отмена');},function(){say('Отправляю '+name+'…');});
+    if(r.status==='skipped'){cloudSheetClose();return;}
+    var id=r.status==='same'?(r.same&&r.same.id):r.id;
+    gcCloudPickerCache=null;cncCloudLoaded=false;
+    if(!id)throw new Error('Файл сохранён, но API не обновлён: запусти api-update и подключи файл «Из облака».');
+    cloudSheetClose();
+    await link(id);
+  }catch(e){if(m.sheet.isConnected)fail(e.message||'Не удалось отправить файл.');else partsSay('partStatus',e.message,true);}
+}
 function partRender(){
   var body=partsEl('partBody');if(!body)return;
   body.innerHTML='';
@@ -3698,7 +3845,8 @@ function partRender(){
     var label='Установка '+setup.num;
     var box=document.createElement('div');box.className='parts-setup';
     var title=document.createElement('div');title.className='parts-row-name';title.textContent=label+(setup.title?' · '+setup.title:'');box.appendChild(title);
-    var note=document.createElement('p');note.className='subtle-note';note.textContent='Добавление файлов появится в следующей части.';box.appendChild(note);
+    partFilesBox(box,setup);
+    box.appendChild(partsButton('＋ Добавить','parts-small parts-add',function(){partAddKind(setup);}));
     var actions=document.createElement('div');actions.className='parts-links';
     var form=document.createElement('div');
     actions.appendChild(partsButton('Переименовать','parts-small',function(){
@@ -10272,7 +10420,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.60',APP_DATE='29.11.2026';
+var APP_VERSION='v142.61',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
