@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v142.71 | GPT-6 | 29.11.2026 | Фото и чертежи: первая загрузка из облака с сохранением в IndexedDB; последующие открытия из кеша с привязкой к версии файла.
   v142.70 | GPT-6 | 29.11.2026 | Этап 4.4: просмотр фото и PDF-чертежей прямо из установки; полноэкранное окно, переключение файлов, масштабирование и перемещение изображения.
   v142.69 | GPT-6 | 29.11.2026 | Убрана кнопка сохранения комментария; комментарии к установкам автоматически сохраняются после паузы ввода или при выходе из поля.
   v142.64 | GPT-6 | 29.11.2026 | Этап 4.3: добавлены комментарии к детали и каждой установке; модель открывается из установки с восстановлением и сохранением индивидуальной привязки; программу можно открыть вместе с моделью.
@@ -3911,6 +3912,34 @@ async function partDrawingOpen(setup,ref){
   partDrawingViewer.setup=setup;partDrawingViewer.files=files;partDrawingViewer.index=index;
   await partDrawingLoad();
 }
+
+// Локальный кеш фото и чертежей установок (IndexedDB)
+function partDrawingCacheDb(){
+  return new Promise(function(resolve,reject){
+    var req=indexedDB.open('cncHelperDrawingCache',1);
+    req.onupgradeneeded=function(){var db=req.result;if(!db.objectStoreNames.contains('files'))db.createObjectStore('files',{keyPath:'key'});};
+    req.onsuccess=function(){resolve(req.result);};req.onerror=function(){reject(req.error||new Error('Не удалось открыть кеш'));};
+  });
+}
+function partDrawingCacheKey(ref){
+  return String(ref.id)+'|'+String(ref.checksum||ref.updated||ref.rev||'');
+}
+async function partDrawingCacheGet(ref){
+  var db=await partDrawingCacheDb();
+  try{return await new Promise(function(resolve,reject){
+    var req=db.transaction('files','readonly').objectStore('files').get(partDrawingCacheKey(ref));
+    req.onsuccess=function(){resolve(req.result||null);};req.onerror=function(){reject(req.error);};
+  });}finally{db.close();}
+}
+async function partDrawingCachePut(ref,blob,mime){
+  var db=await partDrawingCacheDb();
+  try{await new Promise(function(resolve,reject){
+    var tx=db.transaction('files','readwrite');
+    tx.objectStore('files').put({key:partDrawingCacheKey(ref),id:String(ref.id),name:ref.name,mime:mime,blob:blob,saved:Date.now()});
+    tx.oncomplete=resolve;tx.onerror=tx.onabort=function(){reject(tx.error||new Error('Не удалось сохранить файл в кеш'));};
+  });}finally{db.close();}
+}
+
 async function partDrawingLoad(){
   var state=partDrawingViewer,ref=state.files[state.index];if(!ref)return;
   var old=document.getElementById('partDrawingViewer');
@@ -3934,11 +3963,23 @@ async function partDrawingLoad(){
   nav.append(prev,hint,next);overlay.appendChild(nav);
   document.body.appendChild(overlay);document.addEventListener('keydown',partDrawingKey);
   try{
-    var data=await cloudApiRun('getFileContent',[ref.id]);
+    var cached=null,blob=null,mime='';
+    try{cached=await partDrawingCacheGet(ref);}catch(cacheError){}
     if(!overlay.isConnected)return;
-    if(!data||typeof data.base64!=='string')throw new Error('Облако не вернуло файл.');
-    var mime=data.mimeType||(/\.pdf$/i.test(ref.name)?'application/pdf':'image/jpeg');
-    var blob=new Blob([cloudBytes(data.base64)],{type:mime});state.url=URL.createObjectURL(blob);
+    if(cached&&cached.blob){
+      blob=cached.blob;mime=cached.mime||blob.type||'';
+      status.textContent='Открываю из кеша…';
+    }else{
+      status.textContent='Загружаю из облака…';
+      var data=await cloudApiRun('getFileContent',[ref.id]);
+      if(!overlay.isConnected)return;
+      if(!data||typeof data.base64!=='string')throw new Error('Облако не вернуло файл.');
+      mime=data.mimeType||(/\.pdf$/i.test(ref.name)?'application/pdf':'image/jpeg');
+      blob=new Blob([cloudBytes(data.base64)],{type:mime});
+      try{await partDrawingCachePut(ref,blob,mime);}catch(cacheError){}
+      if(!overlay.isConnected)return;
+    }
+    state.url=URL.createObjectURL(blob);
     stage.innerHTML='';
     if(mime==='application/pdf'||/\.pdf$/i.test(ref.name)){
       var frame=document.createElement('iframe');frame.src=state.url;frame.title=ref.name;
@@ -10873,7 +10914,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.70',APP_DATE='29.11.2026';
+var APP_VERSION='v142.71',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
