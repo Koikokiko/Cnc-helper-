@@ -4473,14 +4473,20 @@ async function partUploadMany(m,setup,kind,files,link){
       say('Загружено '+done+' из '+files.length+'…');
     }
   }
+  partsSay('partStatus','Загружаю фотографии…');
   say('Подготавливаю фотографии…');
   await Promise.all([worker(),worker()]);
   if(uploaded.length){
     gcCloudPickerCache=null;cncCloudLoaded=false;
     say('Сохраняю '+uploaded.length+' ссылок в установке одним запросом…');
-    await partChange({type:'addFiles',setupId:setup.id,files:uploaded.map(function(item){return {fileId:item.id,kind:kind};})});
+    var queued=await partChange({type:'addFiles',setupId:setup.id,files:uploaded.map(function(item){return {fileId:item.id,kind:kind};})});
+    if(!queued)failed.push({name:'Синхронизация',error:'Не удалось добавить ссылки в очередь карточки.'});
     while(cncPartDrainRunning||cncPartQueue.length){
       await new Promise(function(resolve){setTimeout(resolve,120);});
+    }
+    var syncStatus=partsEl('partStatus');
+    if(syncStatus&&syncStatus.classList.contains('cloud-status-error')){
+      failed.push({name:'Синхронизация',error:syncStatus.textContent||'Не удалось сохранить ссылки в карточке.'});
     }
   }
   if(m.sheet.isConnected){
