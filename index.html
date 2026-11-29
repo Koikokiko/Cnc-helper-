@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v142.86 | GPT-6 | 29.11.2026 | Ссылка «Открыть Google Диск» ведёт прямо в корневую папку CNC Helper, а не в общий список диска.
   v142.85 | GPT-6 | 29.11.2026 | Обычные операции с файлами перенаправлены в Google Диск; в CNC Helper оставлены ЧПУ-инструменты. Добавлен кеш облачного каталога с мгновенным показом сохранённого списка и фоновой синхронизацией.
   v142.83 | GPT-6 | 29.11.2026 | Добавлено «Управление диском»: общая корзина, состояние хранилища, перенос «Разобрать файлы» внутрь управления и массовое переименование программ по первому содержательному комментарию с ручным вводом для проблемных файлов.
  v142.82 | GPT-6 | 29.11.2026 | Статус загрузки размещается непосредственно под блоком соответствующего типа: под программами, под моделями или под фотографиями.
@@ -5490,7 +5491,7 @@ function cloudManagementOpen(){
     b.type='button';b.appendChild(t);b.appendChild(d);b.onclick=action;box.appendChild(b);
   }
   item('Открыть Google Диск','Обычные операции: поиск, переименование, перемещение и корзина',function(){
-    window.open('https://drive.google.com/drive/my-drive','_blank','noopener');
+    window.open('https://drive.google.com/drive/folders/1321XXOnswuC_wsW6BWmvl013Bj1U-7uW','_blank','noopener');
   });
   box.appendChild(cloudEl('div','cloud-management-section','Инструменты CNC Helper'));
   item('Разобрать файлы','Переместить файлы из папки «На разбор» по категориям',cloudOrganizeFromManagement);
@@ -11462,7 +11463,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.85',APP_DATE='29.11.2026';
+var APP_VERSION='v142.86',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
