@@ -58,7 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
-  v142.77 | GPT-6 | 29.11.2026 | После пакетной загрузки убрана кнопка «Готово»: в окне остаётся только итог загрузки и ошибки, если они есть.
+  v142.78 | GPT-6 | 29.11.2026 | Статус пакетной загрузки перенесён под фотографии: прогресс и счётчик N/N, скрытие свайпом вверх; после завершения «Готово ✔️» показывается 2 секунды.
   v142.76 | GPT-6 | 29.11.2026 | Статус пакетной загрузки фото обновлён: компактная строка вверху окна, счётчик обработанных файлов, тонкая полоса прогресса и отдельный этап синхронизации ссылок.
   v142.74 | GPT-6 | 29.11.2026 | Имена фотографий: «Деталь_уст.Номер_(порядковый номер).ext»; номер увеличивается по уже прикреплённым фото этой установки.
   v142.73 | GPT-6 | 29.11.2026 | Фото и чертежи установок показаны компактными карточками в горизонтальном ряду; нажатие открывает просмотрщик, крестик убирает только ссылку из установки.
@@ -1791,6 +1791,13 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
 .parts-file{border-top:1px solid rgba(255,255,255,.09);padding:10px 0 2px;margin-top:8px}
 .parts-file .parts-row-meta{white-space:normal}
 .parts-photo-strip{display:flex;gap:9px;overflow-x:auto;overscroll-behavior-x:contain;padding:7px 2px 12px;scrollbar-width:thin}
+.parts-upload-status{margin:0 2px 10px;padding:7px 0 5px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.parts-upload-status[hidden]{display:none}
+.parts-upload-status-head{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--muted);font-size:.76rem;line-height:1.35}
+.parts-upload-status-count{flex:0 0 auto;font-variant-numeric:tabular-nums;color:var(--text)}
+.parts-upload-status-bar{height:3px;margin-top:7px;overflow:hidden;border-radius:99px;background:var(--card3)}
+.parts-upload-status-bar i{display:block;height:100%;border-radius:99px;background:#78b88d;transition:width .2s ease}
+
 .parts-photo-card{position:relative;flex:0 0 82px;width:82px;min-width:82px}
 .parts-photo-open{display:flex;width:82px;height:76px;padding:0;align-items:center;justify-content:center;overflow:hidden;border:1px solid rgba(255,255,255,.11);border-radius:12px;background:#17181b;color:#a1a1aa;cursor:pointer}
 .parts-photo-thumb{display:block;width:100%;height:100%;object-fit:cover}
@@ -3618,7 +3625,7 @@ async function cloudApiRun(functionName,parameters,config){
 }
 /* v142.60: Детали — карточки хранятся в облаке (CNC Helper API) */
 var cncParts=[],cncPartsCards=[],cncPartsArchived=false,cncPartsLoaded=false,cncPart=null,cncPartsSeq=0,cncPartsBusy=false,cncPartQueue=[],cncPartQueueId='',cncPartRemote=null,cncPartDrainRunning=false;
-var cncPartModelContext=null,cncPartModelPending=null;
+var cncPartModelContext=null,cncPartModelPending=null,cncPartUploadUi={};
 var PARTS_CACHE_KEY='cncPartsCache_v2';
 function partsEl(id){return document.getElementById(id);}
 function partsSay(id,message,isError){var el=partsEl(id);if(!el)return;el.textContent=message||'';el.classList.toggle('cloud-status-error',!!isError);}
@@ -4349,7 +4356,7 @@ function partAddSource(setup,kind,old){
   input.onchange=function(){
     var picked=Array.from(input.files||[]);
     if(!picked.length)return;
-    if(kind==='drawing')partUploadMany(m,setup,kind,picked,link);
+    if(kind==='drawing'){cloudSheetClose();partUploadMany(m,setup,kind,picked,link);}
     else partUpload(m,setup,kind,picked[0],link);
     input.value='';
   };
@@ -4427,30 +4434,62 @@ function partPhotoName(setup,name,reserved){
   });
   return prefix+(max+1)+').'+m[1].toLowerCase();
 }
+function partUploadUiMount(box,setupId){
+  var state=cncPartUploadUi[String(setupId)];
+  if(!state)return null;
+  var el=box.querySelector('.parts-upload-status');
+  if(!el){el=document.createElement('div');el.className='parts-upload-status';el.setAttribute('role','status');el.setAttribute('aria-live','polite');}
+  el.innerHTML='';
+  if(state.hidden&&!state.done){el.hidden=true;return el;}
+  el.hidden=false;
+  var head=document.createElement('div');head.className='parts-upload-status-head';
+  var message=document.createElement('span');message.textContent=state.message||'Загружаю фотографии…';
+  var count=document.createElement('span');count.className='parts-upload-status-count';count.textContent=state.done?'':state.completed+'/'+state.total;
+  head.appendChild(message);head.appendChild(count);el.appendChild(head);
+  if(!state.done){
+    var bar=document.createElement('div');bar.className='parts-upload-status-bar';
+    var fill=document.createElement('i');fill.style.width=Math.max(0,Math.min(100,state.percent||0))+'%';bar.appendChild(fill);el.appendChild(bar);
+  }
+  if(!el.dataset.swipeBound){
+    el.dataset.swipeBound='1';
+    var touchY=0;
+    el.addEventListener('touchstart',function(e){if(e.touches&&e.touches.length===1)touchY=e.touches[0].clientY;},{passive:true});
+    el.addEventListener('touchend',function(e){
+      if(!e.changedTouches||!e.changedTouches.length)return;
+      var delta=e.changedTouches[0].clientY-touchY;
+      if(delta<-28){
+        var current=cncPartUploadUi[String(setupId)];
+        if(current&&!current.done){current.hidden=true;el.hidden=true;}
+      }
+    },{passive:true});
+  }
+  var strip=box.querySelector('.parts-photo-strip');
+  if(strip&&strip.parentNode===box)strip.insertAdjacentElement('afterend',el);
+  else box.appendChild(el);
+  return el;
+}
+function partUploadUiUpdate(setupId,state){
+  var key=String(setupId);cncPartUploadUi[key]=state;
+  var box=Array.from(document.querySelectorAll('.parts-setup')).find(function(el){return el.dataset.setupId===key;});
+  if(box)partUploadUiMount(box,key);
+}
+function partUploadUiClear(setupId){
+  var key=String(setupId);delete cncPartUploadUi[key];
+  var box=Array.from(document.querySelectorAll('.parts-setup')).find(function(el){return el.dataset.setupId===key;});
+  if(box){var el=box.querySelector('.parts-upload-status');if(el)el.remove();}
+}
 async function partUploadMany(m,setup,kind,files,link){
   files=Array.from(files||[]);
   if(!files.length)return;
-  var box=m.body,completed=0,next=0,uploaded=[],failed=[],reserved=[],active={},conflictActive=false;
-  var conflictTail=Promise.resolve(),progressValue=0;
+  var completed=0,next=0,uploaded=[],failed=[],reserved=[],active={},conflictTail=Promise.resolve(),progressValue=0;
   function showProgress(message){
-    if(!m.sheet.isConnected||conflictActive)return;
-    box.innerHTML='';
-    var wrap=cloudEl('div','part-upload-progress');
-    var head=cloudEl('div','part-upload-progress-head');
-    head.appendChild(cloudEl('span','',message||'Загружаю фотографии…'));
-    head.appendChild(cloudEl('span','part-upload-progress-count',completed+' из '+files.length));
-    wrap.appendChild(head);
-    var names=Object.keys(active).map(function(k){return active[k];});
-    if(names.length)wrap.appendChild(cloudEl('div','part-upload-progress-detail',names.join(' · ')));
-    var bar=cloudEl('div','cloud-bar'),fill=cloudEl('i');
-    fill.style.width=Math.max(0,Math.min(100,progressValue))+'%';
-    bar.appendChild(fill);wrap.appendChild(bar);box.appendChild(wrap);
+    partUploadUiUpdate(setup.id,{message:message||'Загружаю фотографии…',completed:completed,total:files.length,percent:progressValue,hidden:false,done:false});
   }
   function askConflict(conflict){
     var task=conflictTail.then(async function(){
-      conflictActive=true;
-      try{return await cloudAskConflict(box,conflict,'Отмена');}
-      finally{conflictActive=false;showProgress('Продолжаю загрузку…');}
+      var dialog=partModal('Проверка файла');
+      var choice=await cloudAskConflict(dialog.body,conflict,'Отмена');
+      cloudSheetClose();return choice;
     });
     conflictTail=task.then(function(){},function(){});
     return task;
@@ -4464,8 +4503,7 @@ async function partUploadMany(m,setup,kind,files,link){
       var index=next++;
       if(index>=files.length)return;
       var file=files[index],name=file.name;
-      active[index]='Подготовка: '+name;
-      showProgress('Подготавливаю фотографии…');
+      active[index]='Подготовка: '+name;showProgress('Подготавливаю фотографии…');
       try{
         if(!validFile(file))throw new Error('Не поддерживается формат: '+file.name);
         if(!file.size)throw new Error('Файл пустой: '+file.name);
@@ -4473,12 +4511,10 @@ async function partUploadMany(m,setup,kind,files,link){
           if(!/^(jpe?g|png|heic)$/i.test(cloudExt(file.name)))throw new Error('Файл больше 10 МБ: '+file.name);
           file=await partShrinkPhoto(file);
         }
-        name=partPhotoName(setup,file.name,reserved);
-        reserved.push(name);
+        name=partPhotoName(setup,file.name,reserved);reserved.push(name);
         var base64=await cloudReadBase64(file);
         active[index]='Отправляю: '+name;
-        progressValue=Math.max(progressValue,Math.round(completed/files.length*85));
-        showProgress('Загружаю фотографии…');
+        progressValue=Math.max(progressValue,Math.round(completed/files.length*85));showProgress('Загружаю фотографии…');
         var r=await cloudApiRun('uploadFile',[name,file.type||'application/octet-stream',base64,'check']);
         if(r&&r.status==='conflict'){
           var choice=await askConflict(r);
@@ -4490,41 +4526,23 @@ async function partUploadMany(m,setup,kind,files,link){
         if(r.status!=='skipped'&&!id)throw new Error('Нет ID загруженного файла: '+name);
         if(id)uploaded.push({id:id,name:r.name||name});
       }catch(error){failed.push({name:name,error:error.message||'ошибка загрузки'});}
-      completed++;
-      delete active[index];
-      progressValue=Math.round(completed/files.length*85);
-      showProgress('Загружено фотографий');
+      completed++;delete active[index];
+      progressValue=Math.round(completed/files.length*85);showProgress('Загружено фотографий');
     }
   }
-  partsSay('partStatus','Загружаю фотографии…');
   showProgress('Подготавливаю фотографии…');
   await Promise.all([worker(),worker()]);
   if(uploaded.length){
-    gcCloudPickerCache=null;cncCloudLoaded=false;
-    progressValue=92;
-    showProgress('Сохраняю ссылки в установке…');
+    gcCloudPickerCache=null;cncCloudLoaded=false;progressValue=92;showProgress('Сохраняю ссылки в установке…');
     var queued=await partChange({type:'addFiles',setupId:setup.id,files:uploaded.map(function(item){return {fileId:item.id,kind:kind};})});
     if(!queued)failed.push({name:'Синхронизация',error:'Не удалось добавить ссылки в очередь карточки.'});
-    while(cncPartDrainRunning||cncPartQueue.length){
-      await new Promise(function(resolve){setTimeout(resolve,120);});
-    }
+    while(cncPartDrainRunning||cncPartQueue.length)await new Promise(function(resolve){setTimeout(resolve,120);});
     var syncStatus=partsEl('partStatus');
-    if(syncStatus&&syncStatus.classList.contains('cloud-status-error')){
-      failed.push({name:'Синхронизация',error:syncStatus.textContent||'Не удалось сохранить ссылки в карточке.'});
-    }
+    if(syncStatus&&syncStatus.classList.contains('cloud-status-error'))failed.push({name:'Синхронизация',error:syncStatus.textContent||'Не удалось сохранить ссылки в карточке.'});
   }
-  if(m.sheet.isConnected){
-    box.innerHTML='';
-    var summary=uploaded.length+' фото добавлено';
-    if(failed.length)summary+=' · ошибок: '+failed.length;
-    box.appendChild(cloudEl('div','cloud-line',summary+'.'));
-    failed.forEach(function(item){
-      box.appendChild(cloudEl('div','cloud-line cloud-status-error',item.name+': '+item.error));
-    });
-    // После завершения оставляем только результат; кнопка «Готово» не нужна.
-  }
-  if(uploaded.length&&!failed.length)partsSay('partStatus','Фотографии загружены и синхронизированы.');
-  else if(failed.length)partsSay('partStatus','Загружено: '+uploaded.length+' · ошибок: '+failed.length,true);
+  partUploadUiUpdate(setup.id,{message:failed.length?'Завершено с ошибками':'Готово ✔️',completed:completed,total:files.length,percent:100,hidden:false,done:true});
+  if(failed.length)try{gcToast('Загружено: '+uploaded.length+' · ошибок: '+failed.length,2000);}catch(e){}
+  setTimeout(function(){partUploadUiClear(setup.id);},2000);
 }
 async function partUpload(m,setup,kind,file,link){
   var box=m.body;
@@ -4601,10 +4619,11 @@ function partRender(){
   cncPart.setups.forEach(function(setup){
     if(setup.removed){removed.push(setup);return;}
     var label='Установка '+setup.num;
-    var box=document.createElement('div');box.className='parts-setup';
+    var box=document.createElement('div');box.className='parts-setup';box.dataset.setupId=String(setup.id);
     var title=document.createElement('div');title.className='parts-row-name';title.textContent=label+(setup.title?' · '+setup.title:'');box.appendChild(title);
     partCommentBox(box,'setup',setup);
     partFilesBox(box,setup);
+    if(cncPartUploadUi[String(setup.id)])partUploadUiMount(box,setup.id);
     var addFileBtn=partsButton('＋ Добавить','parts-small parts-add',function(){partAddKind(setup);});addFileBtn.disabled=!partsCanWrite();box.appendChild(addFileBtn);
     var actions=document.createElement('div');actions.className='parts-links';
     var form=document.createElement('div');
@@ -11188,7 +11207,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.77',APP_DATE='29.11.2026';
+var APP_VERSION='v142.78',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
