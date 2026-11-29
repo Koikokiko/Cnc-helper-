@@ -3995,14 +3995,13 @@ async function partDrawingLoad(){
       img.style.transformOrigin='50% 50%';
       img.style.willChange='transform';
       function clampPosition(){
-        var w=img.getBoundingClientRect().width/scale,h=img.getBoundingClientRect().height/scale;
+        var w=img.offsetWidth,h=img.offsetHeight;
         var sw=stage.clientWidth,sh=stage.clientHeight;
         var bw=Math.abs(w*scale*Math.cos(rotation))+Math.abs(h*scale*Math.sin(rotation));
         var bh=Math.abs(w*scale*Math.sin(rotation))+Math.abs(h*scale*Math.cos(rotation));
         var maxX=Math.max(0,(bw-sw)/2),maxY=Math.max(0,(bh-sh)/2);
         tx=Math.max(-maxX,Math.min(maxX,tx));
         ty=Math.max(-maxY,Math.min(maxY,ty));
-        if(scale===1){tx=0;ty=0;rotation=0;}
       }
       function apply(){
         clampPosition();
@@ -4048,7 +4047,10 @@ async function partDrawingLoad(){
           if(!gesture||gesture.type!=='pinch')beginPinch();
           var p=pairInfo();if(!p||!gesture)return;
           scale=Math.max(MIN_SCALE,Math.min(MAX_SCALE,gesture.scale*p.d/gesture.distance));
-          rotation=gesture.rotation+(p.angle-(gesture.angle||p.angle));
+          var angleDelta=p.angle-gesture.angle;
+          while(angleDelta>Math.PI)angleDelta-=Math.PI*2;
+          while(angleDelta< -Math.PI)angleDelta+=Math.PI*2;
+          rotation=gesture.rotation+angleDelta;
           var moved=rotatePoint(gesture.anchor,scale,rotation);
           tx=p.x-stage.clientWidth/2-moved.x;
           ty=p.y-stage.clientHeight/2-moved.y;
@@ -4071,7 +4073,7 @@ async function partDrawingLoad(){
         }
         var wasSwipe=swipeStart&&scale===1&&Math.abs(last.x-swipeStart.x)>65&&Date.now()-swipeStart.time<700;
         gesture=null;
-        if(scale===1){tx=0;ty=0;rotation=0;apply();}
+        if(scale===1&&rotation===0){tx=0;ty=0;apply();}
         if(wasSwipe)partDrawingStep(last.x<swipeStart.x?1:-1);
         swipeStart=null;
       }
@@ -4088,7 +4090,7 @@ async function partDrawingLoad(){
         e.preventDefault();
         var p=point(e),anchor=inverseAt(p);
         scale=Math.max(MIN_SCALE,Math.min(MAX_SCALE,scale+(e.deltaY<0?.2:-.2)));
-        if(scale===1){tx=0;ty=0;rotation=0;}
+        if(scale===1&&rotation===0){tx=0;ty=0;}
         else{var moved=rotatePoint(anchor,scale,rotation);tx=p.x-stage.clientWidth/2-moved.x;ty=p.y-stage.clientHeight/2-moved.y;}
         apply();
       },{passive:false});
