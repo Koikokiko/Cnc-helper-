@@ -58,7 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
-  v142.73 | GPT-6 | 29.11.2026 | Фото и чертежи установок показаны компактными карточками в горизонтальном ряду; нажатие открывает просмотрщик, крестик убирает только ссылку из установки. Фото с телефона автоматически получают имя «название деталиуст.Номер.ext».
+  v142.74 | GPT-6 | 29.11.2026 | Имена фотографий: «Деталь_уст.Номер_(порядковый номер).ext»; номер увеличивается по уже прикреплённым фото этой установки.\n  v142.73 | GPT-6 | 29.11.2026 | Фото и чертежи установок показаны компактными карточками в горизонтальном ряду; нажатие открывает просмотрщик, крестик убирает только ссылку из установки.
   v142.72 | GPT-6 | 29.11.2026 | Просмотр изображений: исправлены жесты масштабирования, панорамирования и поворота; возврат к исходному виду центрирует изображение.
   v142.71 | GPT-6 | 29.11.2026 | Фото и чертежи: первая загрузка из облака с сохранением в IndexedDB; последующие открытия из кеша с привязкой к версии файла.
   v142.70 | GPT-6 | 29.11.2026 | Этап 4.4: просмотр фото и PDF-чертежей прямо из установки; полноэкранное окно, переключение файлов, масштабирование и перемещение изображения.
@@ -4393,13 +4393,19 @@ async function partShrinkPhoto(file){
     return new File([blob],file.name.replace(/\.[^.]*$/,'')+'.jpg',{type:'image/jpeg'});
   }finally{URL.revokeObjectURL(url);}
 }
-// Фото получают имя по детали и установке: «название деталиуст.Номер.ext».
+// Фото получают имя: «Деталь_уст.Номер_(порядковый номер).ext».
 function partPhotoName(setup,name){
   var m=/\.(jpe?g|png|heic|gif|webp)$/i.exec(name);
   if(!m||!cncPart)return name;
   var detail=String(cncPart.name||'').replace(/[\\\\\\/:*?"<>|]+/g,' ').replace(/\s+/g,'').trim();
   if(!detail)detail='Деталь';
-  return detail+'уст.'+String(setup.num)+'.'+m[1].toLowerCase();
+  var prefix=detail+'_уст.'+String(setup.num)+'_(',max=0;
+  (setup.files||[]).forEach(function(f){
+    if(!f||f.kind!=='drawing'||!f.name||String(f.name).indexOf(prefix)!==0)return;
+    var hit=/_\((\d+)\)\.[^.]+$/i.exec(String(f.name));
+    if(hit)max=Math.max(max,Number(hit[1])||0);
+  });
+  return prefix+(max+1)+').'+m[1].toLowerCase();
 }
 async function partUpload(m,setup,kind,file,link){
   var box=m.body;
@@ -11063,7 +11069,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.73',APP_DATE='29.11.2026';
+var APP_VERSION='v142.74',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
