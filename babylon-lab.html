@@ -94,7 +94,7 @@ var brightness=.9,lightMode='soft';
 document.querySelectorAll('[data-light]').forEach(function(b){b.addEventListener('click',function(){lightMode=b.dataset.light;setLight(lightMode);});});
 document.getElementById('brightness').addEventListener('input',function(){brightness=Number(this.value)/100;document.getElementById('brightnessVal').textContent=this.value+'%';setLight(lightMode);});
 document.getElementById('gridBtn').addEventListener('click',function(){var show=!grid.isVisible;grid.isVisible=show;floor.isVisible=show;this.textContent='Сетка: '+(show?'вкл.':'выкл.');this.classList.toggle('active',show);});
-document.getElementById('shadowBtn').addEventListener('click',function(){var list=shadow.getShadowMap().renderList;list.length=0;var enable=!this.classList.contains('active');if(enable)shadowCasters.forEach(function(m){list.push(m);});shadow.setEnabled(enable);this.classList.toggle('active',enable);this.textContent='Тени: '+(enable?'вкл.':'выкл.');});
+document.getElementById('shadowBtn').addEventListener('click',function(){var list=shadow.getShadowMap().renderList;list.length=0;var enable=!this.classList.contains('active');if(enable)shadowCasters.forEach(function(m){list.push(m);});this.classList.toggle('active',enable);this.textContent='Тени: '+(enable?'вкл.':'выкл.');});
 function reset(){detailPivot.rotationQuaternion=BABYLON.Quaternion.Identity();detailPivot.rotation.set(0,0,0);camera.alpha=-Math.PI/3;camera.beta=1.08;camera.radius=155;camera.target.set(0,0,20);}
 document.getElementById('resetBtn').addEventListener('click',reset);
 setLight(lightMode);
