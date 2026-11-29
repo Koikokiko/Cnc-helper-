@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v142.84 | GPT-6 | 29.11.2026 | «Управление диском» переведено из нижнего баннера в отдельную полноэкранную страницу с верхней кнопкой «Назад»; пункт «Все файлы» по-прежнему открывает общий список файлов.
   v142.83 | GPT-6 | 29.11.2026 | Добавлено «Управление диском»: общая корзина, состояние хранилища, перенос «Разобрать файлы» внутрь управления и массовое переименование программ по первому содержательному комментарию с ручным вводом для проблемных файлов.
  v142.82 | GPT-6 | 29.11.2026 | Статус загрузки размещается непосредственно под блоком соответствующего типа: под программами, под моделями или под фотографиями.
   v142.81 | GPT-6 | 29.11.2026 | Для программ и 3D-моделей добавлен единый статус загрузки под фотографиями; источники выбора упорядочены: фото — галерея первой, программы и модели — файлы первой; для файлов заданы фильтры форматов.
@@ -1703,6 +1704,18 @@ body.gc-fs-on .bug-fab{display:none}
 .cloud-extra button{flex:1;min-height:40px;border:1px solid var(--line);border-radius:14px;background:none;color:var(--accent);font:inherit;font-size:.82rem}
 .cloud-extra button[hidden]{display:none}
 .cloud-sheet .gc-zero-card{max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px - env(safe-area-inset-top));overflow-y:auto}
+/* v142.84: «Управление диском» — отдельная полноэкранная страница */
+.cloud-sheet.cloud-management-page{align-items:stretch;justify-content:stretch;padding:0;background:#050506}
+.cloud-management-page .gc-zero-card{width:100%;max-width:none;height:100%;min-height:100%;max-height:none;display:flex;flex-direction:column;overflow:hidden;padding:calc(10px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom));border:0;border-radius:0;box-shadow:none}
+.cloud-management-header{display:flex;align-items:center;gap:12px;flex:0 0 auto;margin:0 0 14px;padding:0 0 14px;border-bottom:1px solid var(--line)}
+.cloud-management-header .gc-zero-title{flex:1;margin:0;text-align:left}
+.cloud-management-back{width:auto;min-width:78px;min-height:40px;margin:0;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--card2);color:var(--text);font:inherit;font-size:.85rem;font-weight:650}
+.cloud-management-page .cloud-modal-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 0 8px}
+.cloud-management-item{display:flex;flex-direction:column;align-items:flex-start;gap:5px;width:100%;min-height:64px;margin:0 0 9px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--text);text-align:left}
+.cloud-management-item strong{font-size:.92rem;font-weight:650}
+.cloud-management-item small{color:var(--muted);font-size:.76rem;line-height:1.4}
+.cloud-management-item:active{background:var(--card2)}
+
 .cloud-bar{height:7px;margin:10px 0;overflow:hidden;border-radius:99px;background:var(--card3)}
 .cloud-bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
 .part-upload-progress{margin:0 0 12px;padding:2px 0 10px;border-bottom:1px solid var(--line);text-align:left}
@@ -5433,7 +5446,18 @@ function cloudFileMenu(file){
 /* ===== Управление диском ===== */
 function cloudManagementOpen(){
   if(!cloudReady())return;
-  var sh=cloudSheet('Управление диском','<div class="cloud-modal-body"></div>'),box=sh.querySelector('.cloud-modal-body');
+  var sh=cloudSheet('Управление диском','<div class="cloud-modal-body"></div>'),card=sh.querySelector('.gc-zero-card'),box=sh.querySelector('.cloud-modal-body');
+  sh.classList.add('cloud-management-page');
+  sh.onclick=null;
+  var title=card.querySelector('.gc-zero-title'),back=card.querySelector('.gc-zero-close');
+  var header=cloudEl('div','cloud-management-header');
+  back.textContent='‹ Назад';
+  back.className='cloud-management-back';
+  header.appendChild(back);
+  header.appendChild(title);
+  card.insertBefore(header,box);
+  sh.setAttribute('role','dialog');
+  sh.setAttribute('aria-modal','true');
   function item(title,description,action){
     var b=cloudEl('button','cloud-management-item'),t=cloudEl('strong','',title),d=cloudEl('small','',description);
     b.type='button';b.appendChild(t);b.appendChild(d);b.onclick=action;box.appendChild(b);
@@ -11410,7 +11434,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.83',APP_DATE='29.11.2026';
+var APP_VERSION='v142.84',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
