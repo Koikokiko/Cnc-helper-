@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v142.88 | GPT-6 | 29.11.2026 | Исправлена обработка кнопки закрытия в полноэкранных окнах хода и результата наведения порядка.
   v142.87 | GPT-6 | 29.11.2026 | Инструменты управления диском открываются отдельными полноэкранными страницами с общей шапкой и прокруткой; разбор файлов показывает отдельный отчёт, ход и итог наведения порядка остаются на странице.
   v142.85 | GPT-6 | 29.11.2026 | Обычные операции с файлами перенаправлены в Google Диск; в CNC Helper оставлены ЧПУ-инструменты. Добавлен кеш облачного каталога с мгновенным показом сохранённого списка и фоновой синхронизацией.
   v142.83 | GPT-6 | 29.11.2026 | Добавлено «Управление диском»: общая корзина, состояние хранилища, перенос «Разобрать файлы» внутрь управления и массовое переименование программ по первому содержательному комментарию с ручным вводом для проблемных файлов.
@@ -5215,7 +5216,7 @@ function cloudEl(tag,cls,text){var e=document.createElement(tag);if(cls)e.classN
 // окно, которое не закрывается тапом мимо: пока идёт загрузка или показан отчёт/вопрос
 function cloudModal(title,fullscreen){
   var sh=cloudSheet(title,'<div class="cloud-modal-body"></div>',!!fullscreen);
-  sh.onclick=null;sh.querySelector('.gc-zero-close').remove();
+  sh.onclick=null;var close=sh.querySelector('.gc-zero-close');if(close)close.remove();
   return {sheet:sh,body:sh.querySelector('.cloud-modal-body'),title:sh.querySelector('.gc-zero-title')};
 }
 function cloudButtons(box,list){
@@ -11495,7 +11496,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.87',APP_DATE='29.11.2026';
+var APP_VERSION='v142.88',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
