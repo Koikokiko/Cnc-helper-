@@ -3617,7 +3617,7 @@ async function cloudApiRun(functionName,parameters,config){
   else if(functionName==='uploadFile'){body.fileName=p[0];body.mimeType=p[1];body.base64=p[2];body.ifExists=p[3];}
   else if(functionName==='applyTidy')body.items=p[0];
   else if(functionName==='renameFile'){body.fileId=p[0];body.newName=p[1];}
-  else if(functionName==='archiveFile'||functionName==='trashFile'||functionName==='restoreTrash')body.fileId=p[0];
+  else if(functionName==='archiveFile'||functionName==='trashFile'||functionName==='restoreTrash'){body.fileId=p[0];if(functionName==='trashFile')body.force=p[1]===true;}
   else if(functionName==='applyCommentRename')body.items=p[0];
   else if(/Parts?$/.test(functionName)&&p[0])Object.assign(body,p[0]);
   var response,payload;
@@ -5397,12 +5397,33 @@ function cloudFileMenu(file){
       {text:'Назад',run:function(){if(!busy)start();}}
     ]);
   }
+  async function moveToTrash(force){
+    if(busy)return;busy=true;
+    box.innerHTML='';box.appendChild(cloudEl('div','cloud-line','Проверяю привязки и перемещаю файл…'));
+    try{
+      var r=await cloudApiRun('trashFile',[file.id,force]);
+      if(r&&r.status==='referenced'){
+        busy=false;box.innerHTML='';
+        box.appendChild(cloudEl('div','cloud-line','Файл используется в карточках. Если продолжить, он станет недоступен из этих карточек:'));
+        (r.references||[]).forEach(function(ref){box.appendChild(cloudEl('div','cloud-line','• '+ref.part+' — '+ref.setup));});
+        cloudButtons(box,[
+          {text:'Всё равно в корзину',primary:true,run:function(){moveToTrash(true);}},
+          {text:'Отмена',run:function(){start();}}
+        ]);
+        return;
+      }
+      if(!r||!r.success||r.status!=='trashed')throw new Error('Облако не подтвердило перемещение в корзину.');
+      if(sh.isConnected)cloudSheetClose();
+      try{gcToast('В корзине: '+r.name,6000);}catch(e){}
+      cloudRefresh();
+    }catch(error){busy=false;box.innerHTML='';box.appendChild(cloudEl('div','cloud-line cloud-status-error',cloudErrorText(error,'Не удалось переместить файл.')));cloudButtons(box,[{text:'Назад',run:start}]);}
+  }
   function trash(){
     box.innerHTML='';
-    box.appendChild(cloudEl('div','cloud-line','Переместить «'+file.name+'» в общую корзину Google Диска? Файл можно будет восстановить из «Управление диском → Корзина».'));
+    box.appendChild(cloudEl('div','cloud-line','Переместить «'+file.name+'» в общую корзину Google Диска?'));
     box.appendChild(cloudEl('div','cloud-line cloud-say'));
     cloudButtons(box,[
-      {text:'В корзину',primary:true,run:function(){run('trashFile',[file.id],'Перемещаю в корзину…',function(r){return 'В корзине: '+r.name;});}},
+      {text:'В корзину',primary:true,run:function(){moveToTrash(false);}},
       {text:'Назад',run:function(){if(!busy)start();}}
     ]);
   }
