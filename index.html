@@ -58,7 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
-  v142.78 | GPT-6 | 29.11.2026 | Статус пакетной загрузки перенесён под фотографии: прогресс и счётчик N/N, скрытие свайпом вверх; после завершения «Готово ✔️» показывается 2 секунды.
+  v142.79 | GPT-6 | 29.11.2026 | Убраны свайп и ручное скрытие строки прогресса; статус остаётся видимым во время загрузки, итог «Готово ✔️» исчезает через 2 секунды.
   v142.76 | GPT-6 | 29.11.2026 | Статус пакетной загрузки фото обновлён: компактная строка вверху окна, счётчик обработанных файлов, тонкая полоса прогресса и отдельный этап синхронизации ссылок.
   v142.74 | GPT-6 | 29.11.2026 | Имена фотографий: «Деталь_уст.Номер_(порядковый номер).ext»; номер увеличивается по уже прикреплённым фото этой установки.
   v142.73 | GPT-6 | 29.11.2026 | Фото и чертежи установок показаны компактными карточками в горизонтальном ряду; нажатие открывает просмотрщик, крестик убирает только ссылку из установки.
@@ -4440,7 +4440,6 @@ function partUploadUiMount(box,setupId){
   var el=box.querySelector('.parts-upload-status');
   if(!el){el=document.createElement('div');el.className='parts-upload-status';el.setAttribute('role','status');el.setAttribute('aria-live','polite');}
   el.innerHTML='';
-  if(state.hidden&&!state.done){el.hidden=true;return el;}
   el.hidden=false;
   var head=document.createElement('div');head.className='parts-upload-status-head';
   var message=document.createElement('span');message.textContent=state.message||'Загружаю фотографии…';
@@ -4449,19 +4448,6 @@ function partUploadUiMount(box,setupId){
   if(!state.done){
     var bar=document.createElement('div');bar.className='parts-upload-status-bar';
     var fill=document.createElement('i');fill.style.width=Math.max(0,Math.min(100,state.percent||0))+'%';bar.appendChild(fill);el.appendChild(bar);
-  }
-  if(!el.dataset.swipeBound){
-    el.dataset.swipeBound='1';
-    var touchY=0;
-    el.addEventListener('touchstart',function(e){if(e.touches&&e.touches.length===1)touchY=e.touches[0].clientY;},{passive:true});
-    el.addEventListener('touchend',function(e){
-      if(!e.changedTouches||!e.changedTouches.length)return;
-      var delta=e.changedTouches[0].clientY-touchY;
-      if(delta<-28){
-        var current=cncPartUploadUi[String(setupId)];
-        if(current&&!current.done){current.hidden=true;el.hidden=true;}
-      }
-    },{passive:true});
   }
   var strip=box.querySelector('.parts-photo-strip');
   if(strip&&strip.parentNode===box)strip.insertAdjacentElement('afterend',el);
@@ -11207,7 +11193,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.78',APP_DATE='29.11.2026';
+var APP_VERSION='v142.79',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
