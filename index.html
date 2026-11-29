@@ -58,7 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
-  v142.86 | GPT-6 | 29.11.2026 | Ссылка «Открыть Google Диск» ведёт прямо в корневую папку CNC Helper, а не в общий список диска.
+  v142.87 | GPT-6 | 29.11.2026 | Инструменты управления диском открываются отдельными полноэкранными страницами с общей шапкой и прокруткой; разбор файлов показывает отдельный отчёт, ход и итог наведения порядка остаются на странице.
   v142.85 | GPT-6 | 29.11.2026 | Обычные операции с файлами перенаправлены в Google Диск; в CNC Helper оставлены ЧПУ-инструменты. Добавлен кеш облачного каталога с мгновенным показом сохранённого списка и фоновой синхронизацией.
   v142.83 | GPT-6 | 29.11.2026 | Добавлено «Управление диском»: общая корзина, состояние хранилища, перенос «Разобрать файлы» внутрь управления и массовое переименование программ по первому содержательному комментарию с ручным вводом для проблемных файлов.
  v142.82 | GPT-6 | 29.11.2026 | Статус загрузки размещается непосредственно под блоком соответствующего типа: под программами, под моделями или под фотографиями.
@@ -1705,6 +1705,12 @@ body.gc-fs-on .bug-fab{display:none}
 .cloud-extra button{flex:1;min-height:40px;border:1px solid var(--line);border-radius:14px;background:none;color:var(--accent);font:inherit;font-size:.82rem}
 .cloud-extra button[hidden]{display:none}
 .cloud-sheet .gc-zero-card{max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px - env(safe-area-inset-top));overflow-y:auto}
+/* v142.87: полноэкранные страницы инструментов управления диском */
+.cloud-sheet.cloud-full-page{align-items:stretch;justify-content:stretch;padding:0;background:#050506}
+.cloud-full-page .gc-zero-card{width:100%;max-width:none;height:100%;min-height:100%;max-height:none;display:flex;flex-direction:column;overflow:hidden;padding:calc(10px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom));border:0;border-radius:0;box-shadow:none}
+.cloud-full-page .cloud-full-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 0 8px}
+.cloud-full-page .cloud-pick-list{max-height:none;overflow:visible}
+.cloud-full-page .cloud-modal-body{min-height:0}
 /* v142.84: «Управление диском» — отдельная полноэкранная страница */
 .cloud-sheet.cloud-management-page{align-items:stretch;justify-content:stretch;padding:0;background:#050506}
 .cloud-management-page .gc-zero-card{width:100%;max-width:none;height:100%;min-height:100%;max-height:none;display:flex;flex-direction:column;overflow:hidden;padding:calc(10px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom));border:0;border-radius:0;box-shadow:none}
@@ -5207,8 +5213,8 @@ var CNC_CLOUD_REPORT_KEY='cncCloudReport';
 var cloudUploading=false;
 function cloudEl(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
 // окно, которое не закрывается тапом мимо: пока идёт загрузка или показан отчёт/вопрос
-function cloudModal(title){
-  var sh=cloudSheet(title,'<div class="cloud-modal-body"></div>');
+function cloudModal(title,fullscreen){
+  var sh=cloudSheet(title,'<div class="cloud-modal-body"></div>',!!fullscreen);
   sh.onclick=null;sh.querySelector('.gc-zero-close').remove();
   return {sheet:sh,body:sh.querySelector('.cloud-modal-body'),title:sh.querySelector('.gc-zero-title')};
 }
@@ -5333,7 +5339,7 @@ function cloudUploadSelected(){
 
 function cloudArchiveOpen(){
   if(!cloudReady())return;
-  var sh=cloudSheet('Архив копий','<p class="subtle-note cloud-pick-status">Загружаю список…</p><div class="cloud-pick-list"></div>');
+  var sh=cloudSheet('Архив копий','<p class="subtle-note cloud-pick-status">Загружаю список…</p><div class="cloud-pick-list"></div>',true);
   var st=sh.querySelector('.cloud-pick-status'),box=sh.querySelector('.cloud-pick-list'),files=[],state={open:{},limit:{}},busy=false;
   function say(t,err){st.textContent=t;st.classList.toggle('cloud-status-error',!!err);}
   function draw(parent,f){
@@ -5496,10 +5502,30 @@ function cloudManagementOpen(){
   box.appendChild(cloudEl('div','cloud-management-section','Инструменты CNC Helper'));
   item('Разобрать файлы','Переместить файлы из папки «На разбор» по категориям',cloudOrganizeFromManagement);
   item('Массовое переименование программ','По первому содержательному комментарию в начале программы',cloudCommentRenameOpen);
-  item('Навести порядок','Проверка имён программ и одинаковых копий',function(){cloudSheetClose();cloudTidyOpen();});
-  item('Архив копий','Просмотр и восстановление резервных копий',function(){cloudSheetClose();cloudArchiveOpen();});
+  item('Навести порядок','Проверка имён программ и одинаковых копий',cloudTidyOpen);
+  item('Архив копий','Просмотр и восстановление резервных копий',cloudArchiveOpen);
 }
-async function cloudOrganizeFromManagement(){cloudSheetClose();await cloudOrganizeFiles();}
+async function cloudOrganizeFromManagement(){
+  if(!cloudReady()||cloudTidying||cloudUploading)return;
+  var sh=cloudSheet('Разобрать файлы','<p class="subtle-note cloud-pick-status">Разбираю файлы…</p><div class="cloud-modal-body"></div>',true);
+  var st=sh.querySelector('.cloud-pick-status'),box=sh.querySelector('.cloud-modal-body');
+  try{
+    var result=await cloudApiRun('organizeFiles');
+    if(!result||typeof result.moved!=='number')throw new Error('Облако не вернуло отчёт о разборе.');
+    await cloudRefresh();
+    if(!sh.isConnected)return;
+    st.textContent='Разбор завершён';
+    [['Найдено файлов',result.found],['Перемещено',result.moved],['Пропущено',result.skipped]].forEach(function(x){
+      box.appendChild(cloudEl('div','cloud-line',x[0]+': '+(Number(x[1])||0)));
+    });
+    if(result.truncated)box.appendChild(cloudEl('div','cloud-line','Обработана первая партия до 2000 файлов. Запусти разбор повторно для оставшихся файлов.'));
+    if(result.skipped)box.appendChild(cloudEl('div','cloud-line cloud-status-error','Часть файлов пропущена — проверь их в папке «На разбор».'));
+    try{gcToast('Разбор завершён · перемещено: '+result.moved,4000);}catch(e){}
+  }catch(error){
+    if(sh.isConnected){st.textContent='Не удалось разобрать файлы';st.classList.add('cloud-status-error');box.appendChild(cloudEl('div','cloud-line cloud-status-error',cloudErrorText(error,'Не удалось разобрать файлы.')));}
+    try{var inbox=await cloudApiRun('getInboxStatus');cloudUpdateInboxButton(inbox&&inbox.count||0);}catch(statusError){cloudUpdateInboxButton(0);}
+  }
+}
 async function cloudTrashOpen(){
   if(!cloudReady())return;
   var sh=cloudSheet('Корзина','<p class="subtle-note cloud-pick-status">Загружаю корзину…</p><div class="cloud-pick-list"></div>');
@@ -5539,7 +5565,7 @@ async function cloudStorageOpen(){
 }
 async function cloudCommentRenameOpen(){
   if(!cloudReady()||cloudTidying||cloudUploading)return;
-  var sh=cloudSheet('Массовое переименование программ','<p class="subtle-note cloud-pick-status">Проверяю начало программ…</p><div class="cloud-pick-list"></div>');
+  var sh=cloudSheet('Массовое переименование программ','<p class="subtle-note cloud-pick-status">Проверяю начало программ…</p><div class="cloud-pick-list"></div>',true);
   var st=sh.querySelector('.cloud-pick-status'),box=sh.querySelector('.cloud-pick-list'),items=[],visible=30,busy=false,runBtn=null;
   function say(t,err){st.textContent=t;st.classList.toggle('cloud-status-error',!!err);}
   function selected(){return items.filter(function(x){return x.checked&&x.input&&x.input.value.trim();});}
@@ -5623,7 +5649,7 @@ function cloudTidyReportBody(box,rep){
 // «Навести порядок»: сначала список, изменения — только по кнопке
 async function cloudTidyOpen(){
   if(!cloudReady()||cloudTidying||cloudUploading)return;
-  var sh=cloudSheet('Навести порядок','<div class="cloud-modal-body"></div>'),box=sh.querySelector('.cloud-modal-body');
+  var sh=cloudSheet('Навести порядок','<div class="cloud-modal-body"></div>',true),box=sh.querySelector('.cloud-modal-body');
   box.appendChild(cloudEl('div','cloud-line','Проверяю программы… Это может занять до пары минут. В облаке пока ничего не меняется.'));
   var plan;
   try{
@@ -5680,7 +5706,7 @@ async function cloudTidyRun(ops){
   if(cloudTidying)return;
   cloudTidying=true;
   var rep={time:Date.now(),items:[]},stop=false,failed='',done=0;
-  var m=cloudModal('Навожу порядок');
+  var m=cloudModal('Навожу порядок',true);
   function progress(){
     m.body.innerHTML='';
     m.body.appendChild(cloudEl('div','cloud-line','Выполнено '+done+' из '+ops.length+'. Не закрывай приложение.'));
@@ -5700,7 +5726,7 @@ async function cloudTidyRun(ops){
   }
   cloudTidying=false;
   if(rep.items.length)cloudTidySave(rep);
-  var out=cloudModal(done<ops.length?'Выполнено не всё':'Порядок наведён'),box=out.body;
+  var out=cloudModal(done<ops.length?'Выполнено не всё':'Порядок наведён',true),box=out.body;
   if(failed)box.appendChild(cloudEl('div','cloud-line cloud-status-error',failed+' Часть последней порции могла выполниться: нажми «Навести порядок» ещё раз, список составится заново.'));
   else if(done<ops.length)box.appendChild(cloudEl('div','cloud-line','Остановлено. Осталось: '+(ops.length-done)+'.'));
   cloudTidyReportBody(box,rep);
@@ -5709,12 +5735,18 @@ async function cloudTidyRun(ops){
 }
 
 // ===== v142.37: выбор файла из облака и отправка программы =====
-function cloudSheet(title,html){
+function cloudSheet(title,html,fullscreen){
   cloudSheetClose();
-  var sh=document.createElement('div');sh.className='gc-zero-sheet cloud-sheet';sh.id='cloudSheet';
-  sh.innerHTML='<div class="gc-zero-card"><div class="gc-zero-title">'+title+'</div>'+html+'<button type="button" class="gc-zero-close">Закрыть</button></div>';
-  sh.onclick=function(e){if(e.target===sh)cloudSheetClose();};
-  sh.querySelector('.gc-zero-close').onclick=cloudSheetClose;
+  var sh=document.createElement('div');sh.className='gc-zero-sheet cloud-sheet'+(fullscreen?' cloud-full-page':'');sh.id='cloudSheet';
+  if(fullscreen){
+    sh.innerHTML='<div class="gc-zero-card"><div class="cloud-management-header"><button type="button" class="cloud-management-back">‹ Назад</button><div class="gc-zero-title">'+title+'</div></div><div class="cloud-full-body">'+html+'</div></div>';
+    sh.querySelector('.cloud-management-back').onclick=cloudSheetClose;
+    sh.onclick=null;
+  }else{
+    sh.innerHTML='<div class="gc-zero-card"><div class="gc-zero-title">'+title+'</div>'+html+'<button type="button" class="gc-zero-close">Закрыть</button></div>';
+    sh.onclick=function(e){if(e.target===sh)cloudSheetClose();};
+    sh.querySelector('.gc-zero-close').onclick=cloudSheetClose;
+  }
   document.body.appendChild(sh);
   return sh;
 }
@@ -11463,7 +11495,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.86',APP_DATE='29.11.2026';
+var APP_VERSION='v142.87',APP_DATE='29.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
