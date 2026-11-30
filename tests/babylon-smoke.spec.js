@@ -40,6 +40,8 @@ test('Babylon renders a model and enables self-shadowing without a floor or grid
 
   const state = await page.evaluate(() => ({
     vertices: gcBabylonState.mesh.getTotalVertices(),
+    perspective: gcBabylonState.camera.mode===BABYLON.Camera.PERSPECTIVE_CAMERA,
+    fov: gcBabylonState.camera.fov,
     receivesShadows: gcBabylonState.mesh.receiveShadows,
     casterCount: gcBabylonState.shadow.getShadowMap().renderList.length,
     meshNames: gcBabylonState.scene.meshes.map(mesh => mesh.name),
@@ -50,6 +52,8 @@ test('Babylon renders a model and enables self-shadowing without a floor or grid
   }));
 
   expect(state.vertices).toBeGreaterThan(0);
+  expect(state.perspective).toBe(true);
+  expect(state.fov).toBeCloseTo(0.78, 2);
   expect(state.receivesShadows).toBe(true);
   expect(state.casterCount).toBeGreaterThan(0);
   expect(state.meshNames.some(name => /ground|grid/i.test(name))).toBe(false);
