@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v142.101 | GPT-6 | 30.11.2026 | Исправлено включение/отключение самозатенения Babylon: синхронизируются receiveShadows и список теневых источников.
   v142.100 | GPT-6 | 30.11.2026 | Переключатель «Самозатенение» подключён к Babylon mesh.receiveShadows; сохранены отдельные настройки яркости, прозрачности и рёбер.
   v142.99 | GPT-6 | 30.11.2026 | Добавлены отдельные настройки прозрачности модели и рёбер Babylon; яркость 0–150% сохранена, самозатенение остаётся отдельной настройкой.
   v142.98 | GPT-6 | 30.11.2026 | Перенесено орбитальное управление камеры на Babylon-сцену: инерция, доводка к 0°/90°, двухпальцевые сдвиг/масштаб/крен; вертикальный жест инвертирован. Проверено Chromium.
@@ -8490,7 +8491,7 @@ function gcShadowRender(g,K,m){
   }catch(e){try{gl.bindFramebuffer(gl.FRAMEBUFFER,null);}catch(_){}return null;}
 }
 // ── Babylon.js: отдельный рендер модели под существующим Canvas траекторий ──
-var gcBabylonState={status:'idle',engine:null,scene:null,camera:null,root:null,mesh:null,edgeMesh:null,material:null,shadow:null,hemi:null,key:null,fill:null,env:null,w:0,h:0,model:null};
+var gcBabylonState={status:'idle',engine:null,scene:null,camera:null,root:null,mesh:null,edgeMesh:null,material:null,shadow:null,shadowCasterOn:false,hemi:null,key:null,fill:null,env:null,w:0,h:0,model:null};
 function gcBabylonLoad(){
   if(window.BABYLON){gcBabylonState.status='ready';return;}
   if(gcBabylonState.status==='loading'||gcBabylonState.status==='failed')return;
@@ -8539,7 +8540,7 @@ function gcBabylonBuildModel(m){
   mesh.setVerticesData(B.VertexBuffer.NormalKind,normals,false,3);
   mesh.setIndices(indices);
   mesh.parent=G.root;mesh.material=G.material;mesh.receiveShadows=true;mesh.isPickable=false;
-  G.shadow.addShadowCaster(mesh);G.mesh=mesh;G.model=m;
+  G.mesh=mesh;G.model=m;G.shadowCasterOn=false;gcBabylonSetShadows(gcLook().shadows);
   if(m.seg&&m.seg.length){var lines=[];for(var si=0;si+5<m.seg.length;si+=6)lines.push([new B.Vector3(m.seg[si],m.seg[si+1],m.seg[si+2]),new B.Vector3(m.seg[si+3],m.seg[si+4],m.seg[si+5])]);if(lines.length){G.edgeMesh=B.MeshBuilder.CreateLineSystem('gcBabylonFeatureEdges',{lines:lines},G.scene);G.edgeMesh.parent=G.root;G.edgeMesh.isPickable=false;}}
   gcBabylonApplyAppearance();
 }
@@ -8569,7 +8570,7 @@ function gcBabylonDraw(P){
     G.camera.orthoTop=P.H/(2*P.scale);G.camera.orthoBottom=-P.H/(2*P.scale);
     var br=gcModelBr(),lm=gcLightModeValue();
     var cfg=[{h:1.05,k:1.35,f:.38,d:[-.45,.55,.70]},{h:.72,k:1.65,f:.20,d:[-.72,.30,.62]},{h:.40,k:2.30,f:.72,d:[.82,-.42,.24]}][lm]||{h:1.05,k:1.35,f:.38,d:[-.45,.55,.70]};
-    G.mesh.receiveShadows=!!gcLook().shadows;
+    gcBabylonSetShadows(gcLook().shadows);
     G.hemi.intensity=cfg.h*br;G.key.intensity=cfg.k*br;G.key.direction.set(cfg.d[0],cfg.d[1],cfg.d[2]);
     G.fill.intensity=cfg.f*br;G.fill.position.set(-100,35,80);G.scene.environmentIntensity=gcLook().env?1.05:0;
     var cv=G.engine.getRenderingCanvas(),cw=cv.clientWidth,ch=cv.clientHeight;
@@ -8614,6 +8615,7 @@ function gcLook(){
 function gcLookToggle(k){
   var L=gcLook();L[k]=!L[k];
   try{localStorage.setItem('cncGcLook',JSON.stringify(L));}catch(e){}
+  if(k==='shadows'){gcBabylonSetShadows(L.shadows);if(gcBabylonState.scene)gcBabylonState.scene.render();}
   gcLookUi();gcDraw();
 }
 function gcLookUi(){
@@ -8676,6 +8678,13 @@ function gcBabylonApplyAppearance(){
     G.edgeMesh.setEnabled(gcModelEdges());
     G.edgeMesh.color=new B.Color3(.86,.93,1);G.edgeMesh.alpha=1;
   }
+}
+
+function gcBabylonSetShadows(on){
+  var G=gcBabylonState;if(!G.mesh||!G.shadow)return;
+  on=!!on;G.mesh.receiveShadows=on;
+  if(on&&!G.shadowCasterOn){G.shadow.addShadowCaster(G.mesh);G.shadowCasterOn=true;}
+  else if(!on&&G.shadowCasterOn){G.shadow.removeShadowCaster(G.mesh);G.shadowCasterOn=false;}
 }
 
 function gcModelDraw(ctx,SP,P){
@@ -11678,7 +11687,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.100',APP_DATE='30.11.2026';
+var APP_VERSION='v142.101',APP_DATE='30.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
