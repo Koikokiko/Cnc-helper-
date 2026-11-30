@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v142.99 | GPT-6 | 30.11.2026 | Добавлены отдельные настройки прозрачности модели и рёбер Babylon; яркость 0–150% сохранена, самозатенение остаётся отдельной настройкой.
   v142.98 | GPT-6 | 30.11.2026 | Перенесено орбитальное управление камеры на Babylon-сцену: инерция, доводка к 0°/90°, двухпальцевые сдвиг/масштаб/крен; вертикальный жест инвертирован. Проверено Chromium.
   v142.97 | GPT-6 | 30.11.2026 | Начат перенос 3D-рендерера на Babylon.js: добавлена отдельная сцена модели с сохранением Canvas-траекторий и резервного WebGL-рендерера. Проверка браузера и iPhone ещё не выполнена.
   v142.96 | GPT-6 | 30.11.2026 | Добавлено самозатенение модели через отдельный depth-pass и PCF; настройка включения/отключения. Сетка и тень на пол не возвращались.
@@ -2861,10 +2862,12 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
         <div class="gc-axis-title">Модель детали</div>
         <div class="gc-stock" style="grid-template-columns:1fr;margin-bottom:8px">
           <div><label for="gcMdBr">Яркость модели: <span id="gcMdBrVal">50%</span></label><input id="gcMdBr" type="range" min="0" max="150" step="5" value="50" oninput="gcModelBrSet(this.value/100)"></div>
+          <div><label for="gcMdOpacity">Прозрачность детали: <span id="gcMdOpacityVal">0%</span></label><input id="gcMdOpacity" type="range" min="0" max="90" step="5" value="0" oninput="gcModelOpacitySet(this.value)"></div>
         </div>
         <input type="file" id="gcModelFile" hidden onchange="gcModelPick(this)">
         <div class="cnc3d-views" style="margin-top:0">
           <button type="button" id="gcModelOn" class="active" onclick="gcModelToggle()" style="display:none">Модель: тело</button>
+          <button type="button" id="gcMdEdges" onclick="gcModelEdgesToggle()" style="display:none">Рёбра: выкл.</button>
           <button type="button" id="gcModelDel" onclick="gcModelDelete()" style="display:none">Удалить</button>
         </div>
         <div class="cnc3d-note" id="gcModelInfo">Модель рисуется каркасом под траекторией. Форматы: STL, OBJ, STEP (нужен интернет), DXF (контур). Нуль модели должен совпадать с нулём программы. Хранится вместе с программой.</div>
@@ -8486,7 +8489,7 @@ function gcShadowRender(g,K,m){
   }catch(e){try{gl.bindFramebuffer(gl.FRAMEBUFFER,null);}catch(_){}return null;}
 }
 // ── Babylon.js: отдельный рендер модели под существующим Canvas траекторий ──
-var gcBabylonState={status:'idle',engine:null,scene:null,camera:null,root:null,mesh:null,material:null,shadow:null,hemi:null,key:null,fill:null,env:null,w:0,h:0,model:null};
+var gcBabylonState={status:'idle',engine:null,scene:null,camera:null,root:null,mesh:null,edgeMesh:null,material:null,shadow:null,hemi:null,key:null,fill:null,env:null,w:0,h:0,model:null};
 function gcBabylonLoad(){
   if(window.BABYLON){gcBabylonState.status='ready';return;}
   if(gcBabylonState.status==='loading'||gcBabylonState.status==='failed')return;
@@ -8536,6 +8539,8 @@ function gcBabylonBuildModel(m){
   mesh.setIndices(indices);
   mesh.parent=G.root;mesh.material=G.material;mesh.receiveShadows=true;mesh.isPickable=false;
   G.shadow.addShadowCaster(mesh);G.mesh=mesh;G.model=m;
+  if(m.seg&&m.seg.length){var lines=[];for(var si=0;si+5<m.seg.length;si+=6)lines.push([new B.Vector3(m.seg[si],m.seg[si+1],m.seg[si+2]),new B.Vector3(m.seg[si+3],m.seg[si+4],m.seg[si+5])]);if(lines.length){G.edgeMesh=B.MeshBuilder.CreateLineSystem('gcBabylonFeatureEdges',{lines:lines},G.scene);G.edgeMesh.parent=G.root;G.edgeMesh.isPickable=false;}}
+  gcBabylonApplyAppearance();
 }
 function gcBabylonHide(){
   var G=gcBabylonState;
@@ -8636,6 +8641,41 @@ function gcModelBrUi(){
   var t=document.getElementById('gcMdBrVal');if(t)t.textContent=pc+'%';
   var f=document.getElementById('gcVBrFs');if(f)f.textContent='☀ '+pc+'%';
 }
+function gcModelOpacity(){
+  if(gc.modelOpacity==null){var v=0;try{var s=parseInt(localStorage.getItem('cncGcMdlOpacity'),10);if(Number.isFinite(s))v=Math.max(0,Math.min(90,s));}catch(e){}gc.modelOpacity=v;}
+  return gc.modelOpacity;
+}
+function gcModelOpacityUi(){
+  var v=gcModelOpacity(),r=document.getElementById('gcMdOpacity'),t=document.getElementById('gcMdOpacityVal');
+  if(r)r.value=String(v);if(t)t.textContent=v+'%';
+}
+function gcModelOpacitySet(v){
+  v=Number(v);if(!Number.isFinite(v))v=0;gc.modelOpacity=Math.max(0,Math.min(90,v));
+  try{localStorage.setItem('cncGcMdlOpacity',String(gc.modelOpacity));}catch(e){}
+  gcModelOpacityUi();gcBabylonApplyAppearance();gcDraw();
+}
+function gcModelEdges(){
+  if(gc.modelEdges==null){var v=false;try{v=localStorage.getItem('cncGcMdlEdges')==='1';}catch(e){}gc.modelEdges=v;}
+  return gc.modelEdges;
+}
+function gcModelEdgesUi(){
+  var b=document.getElementById('gcMdEdges'),on=gcModelEdges();
+  if(b){b.style.display=gc.model?'':'none';b.classList.toggle('active',on);b.textContent='Рёбра: '+(on?'вкл.':'выкл.');}
+}
+function gcModelEdgesToggle(){
+  gc.modelEdges=!gcModelEdges();try{localStorage.setItem('cncGcMdlEdges',gc.modelEdges?'1':'0');}catch(e){}
+  gcModelEdgesUi();gcBabylonApplyAppearance();gcDraw();
+}
+function gcBabylonApplyAppearance(){
+  var G=gcBabylonState,B=window.BABYLON;if(!B||!G.material)return;
+  var alpha=1-gcModelOpacity()/100;G.material.alpha=alpha;
+  G.material.transparencyMode=alpha<.999?B.PBRMaterial.PBRMATERIAL_ALPHABLEND:B.PBRMaterial.PBRMATERIAL_OPAQUE;
+  if(G.edgeMesh){
+    G.edgeMesh.setEnabled(gcModelEdges());
+    G.edgeMesh.color=new B.Color3(.86,.93,1);G.edgeMesh.alpha=1;
+  }
+}
+
 function gcModelDraw(ctx,SP,P){
   var m=gc.model;if(!m||m.mode==='off'||!m.tx){gcBabylonHide();return;}
   if((!gc.wcsSel||gc.wcsSel==='all')&&m.al&&m.al.ws&&Object.keys(m.al.ws).length>1){
@@ -8883,6 +8923,7 @@ function gcModelUi(){
   var lbl={edges:'каркас',solid:'тело',off:'выкл'};
   if(q('gcModelOn')){q('gcModelOn').style.display=m?'':'none';q('gcModelOn').classList.toggle('active',!!(m&&m.mode!=='off'));q('gcModelOn').textContent='Модель: '+(m?lbl[m.mode]:'');}
   if(q('gcModelDel'))q('gcModelDel').style.display=m?'':'none';
+  gcModelOpacityUi();gcModelEdgesUi();
   if(q('gcModelMore'))q('gcModelMore').style.display=m?'':'none';
   if(q('gcModelLoad'))q('gcModelLoad').textContent=m?'Заменить модель':'Загрузить модель';
   if(q('gcMdZref'))q('gcMdZref').textContent='Нуль Z модели: '+(m&&m.zref==='top'?'верх детали':'низ детали');
@@ -11614,7 +11655,7 @@ function sendNC(id) {
   sendNCCode(el.tagName === 'TEXTAREA' ? el.value : el.innerText);
 }
 </script>
-<script>try{gcModelBrUi();gcLookUi();}catch(e){}</script>
+<script>try{gcModelBrUi();gcLookUi();gcModelOpacityUi();gcModelEdgesUi();}catch(e){}</script>
 
 <button class="bug-fab" id="bugFab" type="button" onclick="bugOpen()" aria-label="Записать баг"><svg viewBox="0 0 24 24"><path d="M8.5 8.5h7v5.5a3.5 3.5 0 01-7 0z"/><path d="M12 8.5V6M9.5 5.5L11 7M14.5 5.5L13 7M4.5 12h4M15.5 12h4M5.5 18l3-2M18.5 18l-3-2M5.5 7l3 2M18.5 7l-3 2"/></svg><span class="bug-badge" id="bugBadge" style="display:none"></span></button>
 <div class="bug-sheet" id="bugSheet" style="display:none" onclick="if(event.target===this)bugClose()">
@@ -11635,7 +11676,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.98',APP_DATE='30.11.2026';
+var APP_VERSION='v142.99',APP_DATE='30.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
