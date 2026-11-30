@@ -58,7 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
-  v142.97 | GPT-6 | 30.11.2026 | Первый этап интеграции Babylon.js: модель переведена на отдельный WebGL-сценарий с общей проекцией CNC-оверлеев, самозатенением и сохранением старого Canvas-слоя траекторий/инструмента/осей.
+  v142.98 | GPT-6 | 30.11.2026 | Согласован материал Babylon с тестовым просмотрщиком: PBR, одинаковые metallic/roughness и локальное окружение; добавлен заполняющий свет, скорректирована шкала яркости без усиления бликов.
   v142.96 | GPT-6 | 30.11.2026 | Добавлено самозатенение модели через отдельный depth-pass и PCF; настройка включения/отключения. Сетка и тень на пол не возвращались.
   v142.95 | GPT-6 | 30.11.2026 | Полностью убрана сетка пола и тень-проекция под моделью; удалены их переключатели и код отрисовки. Оставлены фон, окружение, режимы света, яркость 0–150%, модель и траектории. Самозатенение модели будет отдельным этапом.
   v142.92 | Claude | 29.11.2026 | Возвращены «В корзину» в меню файла (с предупреждением о карточках деталей) и «Корзина» в «Управлении диском». Нужен api-update.
@@ -11527,7 +11527,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.97',APP_DATE='30.11.2026';
+var APP_VERSION='v142.98',APP_DATE='30.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
@@ -11657,7 +11657,7 @@ var canvas=document.getElementById('gcCanvas'),stage=canvas&&canvas.parentElemen
 if(!canvas||!stage||!window.BABYLON)return;
 var B=window.BABYLON,bc=document.createElement('canvas');
 bc.id='gcBabylonCanvas';bc.setAttribute('aria-hidden','true');stage.insertBefore(bc,canvas);
-var engine,scene,camera,hemi,key,shadow,mat,modelRef=null,meshCache=[],lastSize='';
+var engine,scene,camera,hemi,key,fill,shadow,mat,env=null,modelRef=null,meshCache=[],lastSize='';
 try{
  engine=new B.Engine(bc,true,{alpha:true,antialias:true,stencil:true,preserveDrawingBuffer:false,powerPreference:'high-performance'},true);
  engine.setHardwareScalingLevel(1/Math.min(window.devicePixelRatio||1,1.5));
@@ -11665,15 +11665,16 @@ try{
  camera=new B.FreeCamera('gcBabylonCamera',new B.Vector3(0,0,300),scene);
  camera.upVector=new B.Vector3(0,0,1);camera.mode=B.Camera.ORTHOGRAPHIC_CAMERA;camera.minZ=.01;camera.maxZ=100000;
  hemi=new B.HemisphericLight('gcBabylonAmbient',new B.Vector3(0,0,1),scene);
- key=new B.DirectionalLight('gcBabylonKey',new B.Vector3(-.45,.55,.7),scene);key.autoCalcShadowZBounds=true;
+ key=new B.DirectionalLight('gcBabylonKey',new B.Vector3(0,0,-1),scene);key.autoCalcShadowZBounds=true;
+ fill=new B.PointLight('gcBabylonFill',new B.Vector3(-100,35,80),scene);fill.intensity=.38;fill.range=1200;
  shadow=new B.ShadowGenerator(1024,key);shadow.usePercentageCloserFiltering=true;shadow.setDarkness(.25);shadow.bias=.0005;shadow.normalBias=.02;
- mat=new B.StandardMaterial('gcBabylonModelMaterial',scene);mat.diffuseColor=new B.Color3(.58,.67,.8);mat.specularColor=new B.Color3(.45,.5,.58);mat.specularPower=64;mat.backFaceCulling=false;
+ mat=new B.PBRMaterial('gcBabylonModelMaterial',scene);mat.metallic=.72;mat.roughness=.3;mat.albedoColor=new B.Color3(.48,.55,.63);mat.backFaceCulling=false;
  // Локальное процедурное окружение — без внешних HDR-файлов и без пола/сетки.
  try{
   var faces=[['#18222d','#a9c5df'],['#18222d','#8da9c5'],['#263442','#dce8f4'],['#0c1118','#7893ae'],['#202b37','#c6d6e6'],['#121a23','#91a9c2']],urls=[];
   faces.forEach(function(c,i){var cv=document.createElement('canvas');cv.width=cv.height=256;var cx=cv.getContext('2d'),g=cx.createLinearGradient(0,0,256,256);g.addColorStop(0,c[0]);g.addColorStop(.58,'#303e4d');g.addColorStop(1,c[1]);cx.fillStyle=g;cx.fillRect(0,0,256,256);cx.save();cx.globalAlpha=.5;cx.shadowBlur=34;cx.shadowColor='#eef6ff';cx.fillStyle='#d9e8f7';cx.fillRect(i%2?34:154,52,68,118);cx.restore();urls.push(cv.toDataURL('image/png'));});
-  var env=B.CubeTexture.CreateFromImages(urls,scene,false,function(){try{scene.render();}catch(e){}});
-  env.gammaSpace=false;scene.environmentTexture=env;mat.reflectionTexture=env;mat.reflectionColor=new B.Color3(.34,.38,.44);
+  env=B.CubeTexture.CreateFromImages(urls,scene,false,function(){try{scene.render();}catch(e){}});
+  env.gammaSpace=false;scene.environmentTexture=env;scene.environmentIntensity=1.05;mat.environmentTexture=env;
  }catch(envError){};
 }catch(e){try{if(engine)engine.dispose();}catch(_){}bc.remove();return;}
 function clearMeshes(){meshCache.forEach(function(c){try{shadow.removeShadowCaster(c.mesh);c.mesh.dispose(false,true);c.pivot.dispose();}catch(e){}});meshCache=[];}
@@ -11735,11 +11736,12 @@ function render(P){
  try{
   var m=gc.model;if(m&&m.mode!=='off'&&m.tx&&(!m.tri||!m.xf||m.tri.length/9>400000))return false;syncMeshes(m);
   updateCamera(P);updateLiveA(P);
-  var mode=gcLightModeValue(),br=gcModelBr();
-  hemi.intensity=(mode===0?1.05:(mode===1?.72:.4))*Math.max(0,br);
-  key.intensity=(mode===0?1.35:(mode===1?1.65:2.3))*Math.max(0,br);
-  key.direction.copyFrom(mode===0?new B.Vector3(-.45,.55,.7):(mode===1?new B.Vector3(-.72,.3,.62):new B.Vector3(.82,-.42,.24)));
-  mat.diffuseColor.set(.58,.67,.8);mat.emissiveColor.set(.03*br,.04*br,.06*br);mat.wireframe=!!(gc.model&&gc.model.mode!=='solid');
+  var mode=gcLightModeValue(),br=gcModelBr(),bright=br<=1?br:1+(br-1)*.2;
+  hemi.intensity=(mode===0?1:(mode===1?.72:.4))*Math.max(0,bright);
+  key.intensity=(mode===0?1.35:(mode===1?1.65:2.3))*Math.max(0,bright);
+  fill.intensity=(mode===0?.38:(mode===1?.28:.18))*Math.max(0,bright);
+  key.direction.copyFrom(mode===0?new B.Vector3(0,0,-1):(mode===1?new B.Vector3(-.72,.3,.62):new B.Vector3(.82,-.42,.24)));
+  mat.environmentTexture=gcLook().env?env:null;mat.albedoColor.set(.48,.55,.63);mat.wireframe=!!(gc.model&&gc.model.mode!=='solid');
   scene.shadowsEnabled=!!gcLook().shadows;
   if(gc.model&&gc.model.mode!=='off'&&gc.modelBr===0){meshCache.forEach(function(c){c.mesh.setEnabled(false);});}
   else meshCache.forEach(function(c){c.mesh.setEnabled(true);});
