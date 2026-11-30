@@ -30,7 +30,7 @@ input[type=range]{width:100%;accent-color:#b6cde6}
 <body>
 <canvas id="renderCanvas" aria-label="3D прототип Babylon.js"></canvas>
 <div class="top">
- <div class="brand">CNC HELPER <small>Babylon.js · тест освещения и жестов</small></div>
+ <div class="brand">CNC HELPER <small>Тест · версия 30.11-9</small></div>
  <div class="status" id="status">Инициализация…</div>
 </div>
 <div class="hint" id="hint">1 палец — вращение · 2 пальца — поворот, сдвиг, масштаб</div>
@@ -129,7 +129,7 @@ document.getElementById('shadowBtn').addEventListener('click',function(){var ena
 document.getElementById('edgesBtn').addEventListener('click',function(){setEdges(!edgesOn);requestRender();});
 // исходная дистанция: деталь радиусом r помещается по узкой стороне экрана с запасом
 function fitRadius(r){var halfV=camera.fov/2,halfH=Math.atan(Math.tan(halfV)*engine.getRenderWidth()/engine.getRenderHeight());return r*1.25/Math.sin(Math.min(halfV,halfH));}
-var homeRadius=fitRadius(75);camera.radius=homeRadius;
+var homeRadius=fitRadius(81),userMoved=false;
 // виды: объём (свободное вращение), сверху и сбоку (плоские, без перспективы, палец двигает деталь)
 var view='iso',HINTS={iso:'1 палец — вращение · 2 пальца — поворот, сдвиг, масштаб',top:'Вид сверху · палец — сдвиг, два пальца — масштаб',side:'Вид сбоку · палец — сдвиг, два пальца — масштаб'};
 function quatFromAxes(x,y,z){var m00=x.x,m10=x.y,m20=x.z,m01=y.x,m11=y.y,m21=y.z,m02=z.x,m12=z.y,m22=z.z,t=m00+m11+m22,s;
@@ -144,7 +144,7 @@ function applyProjection(){if(view==='iso'){camera.mode=B.Camera.PERSPECTIVE_CAM
 var sideAngle=0;
 function setView(v){var turnSide=v==='side'&&view==='side';sideAngle=turnSide?(sideAngle+90)%360:0;view=v;document.querySelectorAll('[data-view]').forEach(function(b){b.classList.toggle('active',b.dataset.view===v);});document.getElementById('hint').textContent=v==='side'?'Сбоку '+sideAngle+'° · ещё нажатие — поворот на 90°':HINTS[v];if(turnSide){stopInertia();animateTo(viewRotation());requestRender();}else reset();}
 document.querySelectorAll('[data-view]').forEach(function(b){b.addEventListener('click',function(){setView(b.dataset.view);});});
-function reset(){stopInertia();spin.rotationQuaternion=B.Quaternion.Identity();camera.alpha=-Math.PI/3;camera.beta=1.08;camera.radius=homeRadius;camera.target.set(0,0,14);spin.rotationQuaternion=viewRotation();applyProjection();requestRender();}
+function reset(){if(!uploadedRoot)homeRadius=fitRadius(81);stopInertia();spin.rotationQuaternion=B.Quaternion.Identity();camera.alpha=-Math.PI/3;camera.beta=1.08;camera.radius=homeRadius;camera.target.set(0,0,14);spin.rotationQuaternion=viewRotation();applyProjection();requestRender();}
 document.getElementById('resetBtn').addEventListener('click',reset);
 try{sky=makeSky();}catch(e){sky=null;}
 setLight(lightMode);
@@ -181,13 +181,15 @@ function snapView(){var to=snapTarget();if(to)animateTo(to);}
 function animateTo(to){var from=spin.rotationQuaternion.clone(),start=performance.now();function step(){var t=Math.min(1,(performance.now()-start)/180);spin.rotationQuaternion=B.Quaternion.Slerp(from,to,t*(2-t));requestRender();snapFrame=t<1?requestAnimationFrame(step):0;}snapFrame=requestAnimationFrame(step);}
 function stopInertia(){if(snapFrame)cancelAnimationFrame(snapFrame);snapFrame=0;if(inertiaFrame)cancelAnimationFrame(inertiaFrame);inertiaFrame=0;vel={a:0,b:0,panX:0,panY:0,zoom:0,roll:0};}
 function startInertia(){if(inertiaFrame)return;function step(){var decay=.88;rotateView(vel.a,vel.b,vel.roll);if(vel.panX||vel.panY)pan(vel.panX,vel.panY);if(vel.zoom)camera.radius=Math.max(camera.lowerRadiusLimit,Math.min(camera.upperRadiusLimit,camera.radius*Math.exp(vel.zoom)));vel.a*=decay;vel.b*=decay;vel.panX*=decay;vel.panY*=decay;vel.zoom*=decay;vel.roll*=decay;requestRender();if(Math.abs(vel.a)+Math.abs(vel.b)+Math.abs(vel.panX)+Math.abs(vel.panY)+Math.abs(vel.zoom)+Math.abs(vel.roll)>.0005)inertiaFrame=requestAnimationFrame(step);else{inertiaFrame=0;snapView();}}inertiaFrame=requestAnimationFrame(step);}
-canvas.addEventListener('pointerdown',function(e){e.preventDefault();stopInertia();if(view!=='iso'){spin.rotationQuaternion=viewRotation();requestRender();}canvas.setPointerCapture(e.pointerId);var was=pointers.size;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(was>=1)multiTouchLock=true;gesture={count:pointers.size,center:centroid(),dist:distance(),angle:angle(),mid:centroid(),focus:screenPointOnViewPlane(centroid().x,centroid().y)};});
+canvas.addEventListener('pointerdown',function(e){e.preventDefault();userMoved=true;stopInertia();if(view!=='iso'){spin.rotationQuaternion=viewRotation();requestRender();}canvas.setPointerCapture(e.pointerId);var was=pointers.size;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(was>=1)multiTouchLock=true;gesture={count:pointers.size,center:centroid(),dist:distance(),angle:angle(),mid:centroid(),focus:screenPointOnViewPlane(centroid().x,centroid().y)};});
 canvas.addEventListener('pointermove',function(e){if(!pointers.has(e.pointerId))return;e.preventDefault();var old=pointers.get(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(multiTouchLock&&pointers.size===1)return;if(pointers.size===1&&view!=='iso'){var from=screenPointOnViewPlane(old.x,old.y),to=screenPointOnViewPlane(e.clientX,e.clientY);camera.target.addInPlace(from.subtract(to));requestRender();}else if(pointers.size===1){var dx=e.clientX-old.x,dy=e.clientY-old.y;rotateView(dx*.008,dy*.008,0);vel.a=dx*.0018;vel.b=dy*.0018;vel.roll=0;requestRender();}else if(pointers.size>=2){var c=centroid(),d=distance(),ang=angle(),before=gesture?gesture.focus:screenPointOnViewPlane(c.x,c.y);pan(c.x-gesture.center.x,c.y-gesture.center.y);if(gesture.dist>0&&d>0){var ratio=gesture.dist/d;camera.radius=Math.max(camera.lowerRadiusLimit,Math.min(camera.upperRadiusLimit,camera.radius*ratio));var after=screenPointOnViewPlane(c.x,c.y);camera.target.addInPlace(before.subtract(after));vel.zoom=Math.log(ratio)*.12;}var da=ang-gesture.angle;if(da>Math.PI)da-=Math.PI*2;if(da< -Math.PI)da+=Math.PI*2;if(view==='iso')rotateView(0,0,da);vel.a=0;vel.b=0;vel.roll=da*.12;vel.panX=(c.x-gesture.center.x)*.12;vel.panY=(c.y-gesture.center.y)*.12;gesture={count:pointers.size,center:c,dist:d,angle:ang,focus:screenPointOnViewPlane(c.x,c.y)};requestRender();}});
 function endPointer(e){if(!pointers.has(e.pointerId))return;var wasMulti=multiTouchLock;pointers.delete(e.pointerId);if(!pointers.size){multiTouchLock=false;gesture=null;if(view!=='iso')stopInertia();else if(Math.abs(vel.a)+Math.abs(vel.b)+Math.abs(vel.panX)+Math.abs(vel.panY)+Math.abs(vel.zoom)+Math.abs(vel.roll)>.002)startInertia();else snapView();}else if(wasMulti){gesture={count:pointers.size,center:centroid(),dist:distance(),angle:angle(),focus:screenPointOnViewPlane(centroid().x,centroid().y)};}else gesture=null;}
 canvas.addEventListener('pointerup',endPointer);canvas.addEventListener('pointercancel',endPointer);canvas.addEventListener('lostpointercapture',endPointer);
-canvas.addEventListener('wheel',function(e){e.preventDefault();camera.radius=Math.max(camera.lowerRadiusLimit,Math.min(camera.upperRadiusLimit,camera.radius*Math.exp(e.deltaY*.001)));requestRender();},{passive:false});
+canvas.addEventListener('wheel',function(e){e.preventDefault();userMoved=true;camera.radius=Math.max(camera.lowerRadiusLimit,Math.min(camera.upperRadiusLimit,camera.radius*Math.exp(e.deltaY*.001)));requestRender();},{passive:false});
 canvas.addEventListener('click',function(e){var now=Date.now();if(now-lastTap<320){reset();lastTap=0;}else lastTap=now;});
-window.addEventListener('resize',function(){engine.resize();requestRender();});
+function startView(){engine.resize();if(!userMoved)reset();else requestRender();}
+window.addEventListener('resize',startView);window.addEventListener('load',startView);window.addEventListener('pageshow',startView);
+startView();setTimeout(startView,400);
 requestRender();status.textContent='Готово · тестовая деталь';
 })(); 
 </script>
