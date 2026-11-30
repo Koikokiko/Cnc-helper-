@@ -33,7 +33,7 @@ input[type=range]{width:100%;accent-color:#b6cde6}
  <div class="brand">CNC HELPER <small>Babylon.js · тест освещения и жестов</small></div>
  <div class="status" id="status">Инициализация…</div>
 </div>
-<div class="hint">1 палец — облет камеры · 2 пальца — перемещение и масштаб</div>
+<div class="hint">1 палец — вращение · 2 пальца — поворот, сдвиг, масштаб</div>
 <div class="bottom">
  <div class="row"><div class="section">Освещение</div><div class="presets">
   <button class="active" data-light="soft">Мягкое</button><button data-light="shop">Цех</button><button data-light="contrast">Контраст</button>
@@ -69,7 +69,8 @@ function makeLocalEnvironment(){
  env=B.CubeTexture.CreateFromImages(urls,scene,false,function(){requestRender();});env.gammaSpace=false;scene.environmentTexture=env;scene.environmentIntensity=1.05;
 }
 try{makeLocalEnvironment();}catch(e){status.textContent='Локальное окружение недоступно';}
-var detailPivot=new B.TransformNode('detailPivot',scene);detailPivot.position.set(0,0,14);
+var spin=new B.TransformNode('spin',scene);spin.position.set(0,0,14);spin.rotationQuaternion=B.Quaternion.Identity();
+var detailPivot=new B.TransformNode('detailPivot',scene);detailPivot.parent=spin;
 function pbr(name,metallic,roughness,color){var m=new B.PBRMaterial(name,scene);m.metallic=metallic;m.roughness=roughness;m.albedoColor=color;if(env)m.environmentTexture=env;return m;}
 var metal=pbr('partMetal',.72,.3,new B.Color3(.48,.55,.63)),modelMat=pbr('modelMetal',.72,.3,new B.Color3(.48,.55,.63)),dark=pbr('darkMetal',.82,.38,new B.Color3(.19,.23,.28)),accent=pbr('accent',.55,.28,new B.Color3(.66,.72,.78));
 modelMat.backFaceCulling=false;
@@ -77,8 +78,8 @@ var part=B.MeshBuilder.CreateBox('workpiece',{width:100,height:70,depth:28},scen
 var base=B.MeshBuilder.CreateBox('base',{width:116,height:86,depth:5},scene);base.position.set(0,0,-16.5);base.parent=detailPivot;base.material=dark;
 var pocket=B.MeshBuilder.CreateCylinder('pocketVisual',{diameter:34,height:1.2,tessellation:64},scene);pocket.rotation.x=Math.PI/2;pocket.position.set(-20,5,14.3);pocket.parent=detailPivot;pocket.material=dark;
 var boss=B.MeshBuilder.CreateCylinder('boss',{diameter:22,height:12,tessellation:64},scene);boss.rotation.x=Math.PI/2;boss.position.set(25,-12,20);boss.parent=detailPivot;boss.material=accent;
-var tool=B.MeshBuilder.CreateCylinder('tool',{diameter:8,height:65,tessellation:32},scene);tool.position.set(-20,5,76);tool.material=dark;
-var holder=B.MeshBuilder.CreateCylinder('holder',{diameter:16,height:20,tessellation:32},scene);holder.position.set(-20,5,118);holder.material=accent;
+var tool=B.MeshBuilder.CreateCylinder('tool',{diameter:8,height:65,tessellation:32},scene);tool.parent=spin;tool.position.set(-20,5,62);tool.material=dark;
+var holder=B.MeshBuilder.CreateCylinder('holder',{diameter:16,height:20,tessellation:32},scene);holder.parent=spin;holder.position.set(-20,5,104);holder.material=accent;
 var pathPts=[new B.Vector3(-75,-35,28),new B.Vector3(-50,-35,28),new B.Vector3(-50,30,28),new B.Vector3(15,30,28),new B.Vector3(15,-25,28),new B.Vector3(50,-25,28)];
 var path=B.MeshBuilder.CreateLines('toolpath',{points:pathPts},scene);path.parent=detailPivot;path.color=new B.Color3(.28,.72,.96);path.alpha=.9;
 var shadowCasters=[part,base,pocket,boss,tool,holder];
@@ -96,11 +97,11 @@ document.getElementById('brightness').addEventListener('input',function(){bright
 document.getElementById('shadowBtn').addEventListener('click',function(){var enable=!this.classList.contains('active');scene.shadowsEnabled=enable;this.classList.toggle('active',enable);this.textContent='Тени: '+(enable?'вкл.':'выкл.');requestRender();});
 document.getElementById('edgesBtn').addEventListener('click',function(){setEdges(!edgesOn);requestRender();});
 var homeRadius=155;
-function reset(){stopInertia();camera.alpha=-Math.PI/3;camera.beta=1.08;camera.radius=homeRadius;camera.target.set(0,0,14);requestRender();}
+function reset(){stopInertia();spin.rotationQuaternion=B.Quaternion.Identity();camera.alpha=-Math.PI/3;camera.beta=1.08;camera.radius=homeRadius;camera.target.set(0,0,14);requestRender();}
 document.getElementById('resetBtn').addEventListener('click',reset);
 setLight(lightMode);
 function fitModel(root){var meshes=root.getChildMeshes();if(!meshes.length)return;var min=new B.Vector3(Infinity,Infinity,Infinity),max=new B.Vector3(-Infinity,-Infinity,-Infinity);meshes.forEach(function(m){m.computeWorldMatrix(true);var bb=m.getBoundingInfo().boundingBox;min=B.Vector3.Minimize(min,bb.minimumWorld);max=B.Vector3.Maximize(max,bb.maximumWorld);});var center=min.add(max).scale(.5),size=max.subtract(min),scale=120/(Math.max(size.x,size.y,size.z)||1);
- root.scaling.setAll(scale);root.position.copyFrom(new B.Vector3(0,0,14).subtract(center.scale(scale)));
+ root.scaling.setAll(scale);root.position.copyFrom(center.scale(-scale));root.parent=spin;
  var halfV=camera.fov/2,halfH=Math.atan(Math.tan(halfV)*engine.getRenderWidth()/engine.getRenderHeight());homeRadius=size.length()*scale/2/Math.sin(Math.min(halfV,halfH));reset();}
 // B1: после успешной загрузки тестовая деталь скрывается, прежняя модель удаляется
 function useModel(root){if(uploadedRoot){uploadedRoot.getChildMeshes().forEach(function(m){shadow.removeShadowCaster(m);});uploadedRoot.dispose();}uploadedRoot=root;shadowCasters.concat(path).forEach(function(m){m.setEnabled(false);});root.getChildMeshes().forEach(function(m){m.material=modelMat;m.receiveShadows=true;shadow.addShadowCaster(m);});fitModel(root);if(edgesOn)setEdges(true);}
@@ -118,10 +119,13 @@ function centroid(){var p=Array.from(pointers.values());return{x:p.reduce(functi
 function distance(){var p=Array.from(pointers.values());return p.length<2?0:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);}
 function angle(){var p=Array.from(pointers.values());return p.length<2?0:Math.atan2(p[1].y-p[0].y,p[1].x-p[0].x);}
 function pan(dx,dy){var scale=camera.radius/Math.max(300,canvas.clientHeight)*1.5,right=camera.getDirection(B.Axis.X).normalize(),up=camera.getDirection(B.Axis.Y).normalize();camera.target.addInPlace(right.scale(-dx*scale)).addInPlace(up.scale(dy*scale));}
+// поворот вокруг осей экрана: yaw — вслед за пальцем по горизонтали, pitch — по вертикали, roll — по часовой стрелке
+function rotateView(yaw,pitch,roll){camera.getViewMatrix();var right=camera.getDirection(B.Axis.X).normalize(),up=camera.getDirection(B.Axis.Y).normalize(),forward=camera.target.subtract(camera.position).normalize();
+ var q=B.Quaternion.RotationAxis(up,yaw).multiply(B.Quaternion.RotationAxis(right,pitch)).multiply(B.Quaternion.RotationAxis(forward,roll));spin.rotationQuaternion=q.multiply(spin.rotationQuaternion).normalize();}
 function stopInertia(){if(inertiaFrame)cancelAnimationFrame(inertiaFrame);inertiaFrame=0;vel={a:0,b:0,panX:0,panY:0,zoom:0,roll:0};}
-function startInertia(){if(inertiaFrame)return;function step(){var decay=.88;camera.alpha+=vel.a;camera.beta=Math.max(.12,Math.min(Math.PI-.12,camera.beta+vel.b));if(vel.panX||vel.panY)pan(vel.panX,vel.panY);if(vel.zoom)camera.radius=Math.max(camera.lowerRadiusLimit,Math.min(camera.upperRadiusLimit,camera.radius*Math.exp(vel.zoom)));if(vel.roll)camera.alpha+=vel.roll;vel.a*=decay;vel.b*=decay;vel.panX*=decay;vel.panY*=decay;vel.zoom*=decay;vel.roll*=decay;requestRender();if(Math.abs(vel.a)+Math.abs(vel.b)+Math.abs(vel.panX)+Math.abs(vel.panY)+Math.abs(vel.zoom)+Math.abs(vel.roll)>.0005)inertiaFrame=requestAnimationFrame(step);else inertiaFrame=0;}inertiaFrame=requestAnimationFrame(step);}
+function startInertia(){if(inertiaFrame)return;function step(){var decay=.88;rotateView(vel.a,vel.b,vel.roll);if(vel.panX||vel.panY)pan(vel.panX,vel.panY);if(vel.zoom)camera.radius=Math.max(camera.lowerRadiusLimit,Math.min(camera.upperRadiusLimit,camera.radius*Math.exp(vel.zoom)));vel.a*=decay;vel.b*=decay;vel.panX*=decay;vel.panY*=decay;vel.zoom*=decay;vel.roll*=decay;requestRender();if(Math.abs(vel.a)+Math.abs(vel.b)+Math.abs(vel.panX)+Math.abs(vel.panY)+Math.abs(vel.zoom)+Math.abs(vel.roll)>.0005)inertiaFrame=requestAnimationFrame(step);else inertiaFrame=0;}inertiaFrame=requestAnimationFrame(step);}
 canvas.addEventListener('pointerdown',function(e){e.preventDefault();stopInertia();canvas.setPointerCapture(e.pointerId);var was=pointers.size;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(was>=1)multiTouchLock=true;gesture={count:pointers.size,center:centroid(),dist:distance(),angle:angle(),mid:centroid(),focus:screenPointOnViewPlane(centroid().x,centroid().y)};});
-canvas.addEventListener('pointermove',function(e){if(!pointers.has(e.pointerId))return;e.preventDefault();var old=pointers.get(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(multiTouchLock&&pointers.size===1)return;if(pointers.size===1){var dx=e.clientX-old.x,dy=e.clientY-old.y;camera.alpha+=dx*.008;camera.beta=Math.max(.12,Math.min(Math.PI-.12,camera.beta-dy*.008));vel.a=dx*.0018;vel.b=-dy*.0018;requestRender();}else if(pointers.size>=2){var c=centroid(),d=distance(),ang=angle(),before=gesture?gesture.focus:screenPointOnViewPlane(c.x,c.y);pan(c.x-gesture.center.x,c.y-gesture.center.y);if(gesture.dist>0&&d>0){var ratio=gesture.dist/d;camera.radius=Math.max(camera.lowerRadiusLimit,Math.min(camera.upperRadiusLimit,camera.radius*ratio));var after=screenPointOnViewPlane(c.x,c.y);camera.target.addInPlace(before.subtract(after));vel.zoom=Math.log(ratio)*.12;}var da=ang-gesture.angle;if(da>Math.PI)da-=Math.PI*2;if(da< -Math.PI)da+=Math.PI*2;camera.alpha-=da;vel.roll=-da*.12;vel.panX=(c.x-gesture.center.x)*.12;vel.panY=(c.y-gesture.center.y)*.12;gesture={count:pointers.size,center:c,dist:d,angle:ang,focus:screenPointOnViewPlane(c.x,c.y)};requestRender();}});
+canvas.addEventListener('pointermove',function(e){if(!pointers.has(e.pointerId))return;e.preventDefault();var old=pointers.get(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(multiTouchLock&&pointers.size===1)return;if(pointers.size===1){var dx=e.clientX-old.x,dy=e.clientY-old.y;rotateView(dx*.008,dy*.008,0);vel.a=dx*.0018;vel.b=dy*.0018;vel.roll=0;requestRender();}else if(pointers.size>=2){var c=centroid(),d=distance(),ang=angle(),before=gesture?gesture.focus:screenPointOnViewPlane(c.x,c.y);pan(c.x-gesture.center.x,c.y-gesture.center.y);if(gesture.dist>0&&d>0){var ratio=gesture.dist/d;camera.radius=Math.max(camera.lowerRadiusLimit,Math.min(camera.upperRadiusLimit,camera.radius*ratio));var after=screenPointOnViewPlane(c.x,c.y);camera.target.addInPlace(before.subtract(after));vel.zoom=Math.log(ratio)*.12;}var da=ang-gesture.angle;if(da>Math.PI)da-=Math.PI*2;if(da< -Math.PI)da+=Math.PI*2;rotateView(0,0,da);vel.a=0;vel.b=0;vel.roll=da*.12;vel.panX=(c.x-gesture.center.x)*.12;vel.panY=(c.y-gesture.center.y)*.12;gesture={count:pointers.size,center:c,dist:d,angle:ang,focus:screenPointOnViewPlane(c.x,c.y)};requestRender();}});
 function endPointer(e){if(!pointers.has(e.pointerId))return;var wasMulti=multiTouchLock;pointers.delete(e.pointerId);if(!pointers.size){multiTouchLock=false;gesture=null;if(Math.abs(vel.a)+Math.abs(vel.b)+Math.abs(vel.panX)+Math.abs(vel.panY)+Math.abs(vel.zoom)+Math.abs(vel.roll)>.002)startInertia();}else if(wasMulti){gesture={count:pointers.size,center:centroid(),dist:distance(),angle:angle(),focus:screenPointOnViewPlane(centroid().x,centroid().y)};}else gesture=null;}
 canvas.addEventListener('pointerup',endPointer);canvas.addEventListener('pointercancel',endPointer);canvas.addEventListener('lostpointercapture',endPointer);
 canvas.addEventListener('wheel',function(e){e.preventDefault();camera.radius=Math.max(camera.lowerRadiusLimit,Math.min(camera.upperRadiusLimit,camera.radius*Math.exp(e.deltaY*.001)));requestRender();},{passive:false});
