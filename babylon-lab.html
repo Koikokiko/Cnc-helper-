@@ -127,7 +127,9 @@ function applyOpacity(){[part,base,pocket,boss].concat(uploadedRoot?uploadedRoot
 document.getElementById('transparency').addEventListener('input',function(){opacity=1-Number(this.value)/100;document.getElementById('transparencyVal').textContent=this.value+'%';applyOpacity();});
 document.getElementById('shadowBtn').addEventListener('click',function(){var enable=!this.classList.contains('active');scene.shadowsEnabled=enable;this.classList.toggle('active',enable);this.textContent='Тени: '+(enable?'вкл.':'выкл.');requestRender();});
 document.getElementById('edgesBtn').addEventListener('click',function(){setEdges(!edgesOn);requestRender();});
-var homeRadius=155;
+// исходная дистанция: деталь радиусом r помещается по узкой стороне экрана с запасом
+function fitRadius(r){var halfV=camera.fov/2,halfH=Math.atan(Math.tan(halfV)*engine.getRenderWidth()/engine.getRenderHeight());return r*1.25/Math.sin(Math.min(halfV,halfH));}
+var homeRadius=fitRadius(75);camera.radius=homeRadius;
 // виды: объём (свободное вращение), сверху и сбоку (плоские, без перспективы, палец двигает деталь)
 var view='iso',HINTS={iso:'1 палец — вращение · 2 пальца — поворот, сдвиг, масштаб',top:'Вид сверху · палец — сдвиг, два пальца — масштаб',side:'Вид сбоку · палец — сдвиг, два пальца — масштаб'};
 function quatFromAxes(x,y,z){var m00=x.x,m10=x.y,m20=x.z,m01=y.x,m11=y.y,m21=y.z,m02=z.x,m12=z.y,m22=z.z,t=m00+m11+m22,s;
@@ -148,7 +150,7 @@ try{sky=makeSky();}catch(e){sky=null;}
 setLight(lightMode);
 function fitModel(root){var meshes=root.getChildMeshes();if(!meshes.length)return;var min=new B.Vector3(Infinity,Infinity,Infinity),max=new B.Vector3(-Infinity,-Infinity,-Infinity);meshes.forEach(function(m){m.computeWorldMatrix(true);var bb=m.getBoundingInfo().boundingBox;min=B.Vector3.Minimize(min,bb.minimumWorld);max=B.Vector3.Maximize(max,bb.maximumWorld);});var center=min.add(max).scale(.5),size=max.subtract(min),scale=120/(Math.max(size.x,size.y,size.z)||1);
  root.scaling.setAll(scale);root.position.copyFrom(center.scale(-scale));root.parent=spin;grid.position.z=-size.z*scale/2-.2;
- var halfV=camera.fov/2,halfH=Math.atan(Math.tan(halfV)*engine.getRenderWidth()/engine.getRenderHeight());homeRadius=size.length()*scale/2/Math.sin(Math.min(halfV,halfH));reset();}
+ homeRadius=fitRadius(size.length()*scale/2);reset();}
 // B1: после успешной загрузки тестовая деталь скрывается, прежняя модель удаляется
 function useModel(root){if(uploadedRoot){uploadedRoot.getChildMeshes().forEach(function(m){shadow.removeShadowCaster(m);});uploadedRoot.dispose();}uploadedRoot=root;shadowCasters.concat(path).forEach(function(m){m.setEnabled(false);});root.getChildMeshes().forEach(function(m){m.material=modelMat;m.receiveShadows=true;shadow.addShadowCaster(m);});fitModel(root);applyOpacity();if(edgesOn)setEdges(true);}
 // нормали по порядку вершин (против часовой стрелки = наружу)
