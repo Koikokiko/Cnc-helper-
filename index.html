@@ -8529,7 +8529,7 @@ function gcBabylonInit(){
 function gcBabylonBuildModel(m){
   var G=gcBabylonState,B=window.BABYLON;
   if(G.model===m&&G.mesh)return;
-  if(G.root){try{G.shadow.removeShadowCaster(G.mesh);G.root.dispose(false,false);}catch(e){}}
+  if(G.root){try{G.shadow.removeShadowCaster(G.mesh);G.root.dispose(false,false);}catch(e){}G.edgeMesh=null;G.mesh=null;}
   G.root=new B.TransformNode('gcBabylonModelRoot',G.scene);
   var mesh=new B.Mesh('gcBabylonUploadedModel',G.scene),positions=m.tri,count=positions.length/3,indices=new Uint32Array(count),normals=new Float32Array(positions.length);
   for(var i=0;i<count;i++)indices[i]=i;
