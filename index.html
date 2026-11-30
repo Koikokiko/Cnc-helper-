@@ -9795,16 +9795,15 @@ function gcDraw(){
   if(!P.length){gcBabylonHide();ctx.fillStyle='#9fb2c8';ctx.font='13px -apple-system, sans-serif';ctx.textAlign='center';ctx.fillText('В этом коде нет движений для показа',W/2,H/2);ctx.textAlign='left';gcReadouts(null,0);return;}
   var yaw=gc.view==='iso'?gc.yaw:0,pitch=gc.view==='iso'?gc.pitch:(gc.view==='top'?Math.PI/2:0);
   var cyw=Math.cos(yaw),syw=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
-  var roll=gc.roll||0,cr=Math.cos(roll),sr=Math.sin(roll),usePerspective=!!(gcBabylonState&&gcBabylonState.engine&&gcBabylonState.status==='ready'),fov=.78,safeScale=Math.max(1e-6,Math.abs(scale)||1),focal=(H/2)/Math.tan(fov/2),distance=focal/safeScale,targetR=(W/2-ox)/safeScale,targetU=(oy-H/2)/safeScale;
-  var pr=function(x,y,z){var xr=x*cyw-y*syw,yr=x*syw+y*cyw,up=z*cp+yr*sp,rx=xr*cr+up*sr,uy=-xr*sr+up*cr;if(usePerspective){var depth=distance-(-cp*syw*x-cp*cyw*y+sp*z);if(depth<.01)depth=.01;return [W/2+focal*(rx-targetR)/depth,H/2-focal*(uy-targetU)/depth];}return [ox+scale*rx,oy-scale*uy];};
-  gc.project3D=pr;gc.projectInfo={W:W,H:H,ox:ox,oy:oy,scale:scale,focal:focal,distance:distance,targetR:targetR,targetU:targetU,usePerspective:usePerspective};
+  var roll=gc.roll||0,cr=Math.cos(roll),sr=Math.sin(roll);
+  var prFit=function(x,y,z){var xr=x*cyw-y*syw,yr=x*syw+y*cyw,up=z*cp+yr*sp;return [xr*cr+up*sr,xr*sr-up*cr];};
   var xs=[],ys=[],bf=gcModelFitBox(b);
-  [bf.x0,bf.x1].forEach(function(x){[bf.y0,bf.y1].forEach(function(y){[bf.z0,bf.z1].forEach(function(z){var q=pr(x,y,z);xs.push(q[0]);ys.push(q[1]);});});});
+  [bf.x0,bf.x1].forEach(function(x){[bf.y0,bf.y1].forEach(function(y){[bf.z0,bf.z1].forEach(function(z){var q=prFit(x,y,z);xs.push(q[0]);ys.push(q[1]);});});});
   if(gcAxis.on&&gcAxis.frame==='live'){
     [90,180,270].forEach(function(ang){
       var c=Math.cos(ang*Math.PI/180),sn=Math.sin(ang*Math.PI/180);
       [bf.x0,bf.x1].forEach(function(x){[bf.y0,bf.y1].forEach(function(y){[bf.z0,bf.z1].forEach(function(z){
-        var r3=gcRotPt(gcAxis.ax,c,sn,x,y,z,gcAxis.y,gcAxis.z),q=pr(r3[0],r3[1],r3[2]);xs.push(q[0]);ys.push(q[1]);
+        var r3=gcRotPt(gcAxis.ax,c,sn,x,y,z,gcAxis.y,gcAxis.z),q=prFit(r3[0],r3[1],r3[2]);xs.push(q[0]);ys.push(q[1]);
       });});});
     });
   }
@@ -9812,7 +9811,10 @@ function gcDraw(){
   var padT=46,padB=18,padL=gc.view==='iso'?16:38,padR=16;
   var scale=Math.min((W-padL-padR)/Math.max(1,maxx-minx),(H-padT-padB)/Math.max(1,maxy-miny))*gc.zoom;
   var ox=padL+(W-padL-padR)/2-(minx+maxx)/2*scale+(gc.panX||0),oy=padT+(H-padT-padB)/2-(miny+maxy)/2*scale+(gc.panY||0);
-  var S=function(x,y,z){var q=pr(x,y,z);return [ox+q[0]*scale,oy+q[1]*scale];};
+  var fov=.78,focal=(H/2)/Math.tan(fov/2),distance=focal/Math.max(1e-6,scale),targetR=(W/2-ox)/Math.max(1e-6,scale),targetU=(oy-H/2)/Math.max(1e-6,scale);
+  var pr=function(x,y,z){var xr=x*cyw-y*syw,yr=x*syw+y*cyw,up=z*cp+yr*sp,rx=xr*cr+up*sr,uy=-xr*sr+up*cr,depth=distance-(-cp*syw*x-cp*cyw*y+sp*z);if(depth<.01)depth=.01;return [W/2+focal*(rx-targetR)/depth,H/2-focal*(uy-targetU)/depth];};
+  gc.project3D=pr;gc.projectInfo={W:W,H:H,ox:ox,oy:oy,scale:scale,focal:focal,distance:distance,targetR:targetR,targetU:targetU};
+  var S=function(x,y,z){return pr(x,y,z);};
   var spanX=b.x1-b.x0,spanY=b.y1-b.y0,spanZ=b.z1-b.z0;
   // Положение инструмента (между двумя точками — по времени, чтобы длинные ходы шли плавно).
   var tNow=(gc.toolFilter==null)?(gc.progress*gc.total):(gc.progress*gc.filterTotal),upto=gcCursor(),p0=P[upto],p1=P[Math.min(P.length-1,upto+1)],fr=0;
