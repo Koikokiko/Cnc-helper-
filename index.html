@@ -9395,6 +9395,7 @@ function gcInit(){
     if(pts.length<2){gc.pinchDist=0;gc.pinchMid=null;gc.pinchAngle=0;}
     if(pts.length===0){gc.drag=false;gc.mode='none';gcOrbitInertia();}
     else if(pts.length===1){
+      gc.orbitVel={yaw:0,pitch:0,roll:0,panX:0,panY:0,zoom:0};
       gc.drag=true;gc.mode='none';
       gc.px=pts[0].x;gc.py=pts[0].y;gc.sx=pts[0].x;gc.sy=pts[0].y;
     }
@@ -9417,7 +9418,7 @@ function gcInit(){
     while(ids.length>n){delete gc.pointers[ids.shift()];}
     gc.pinchDist=0;gc.pinchMid=null;
     var left=gcPointers();
-    if(left.length===1){gc.drag=true;gc.mode='none';gc.px=left[0].x;gc.py=left[0].y;gc.sx=left[0].x;gc.sy=left[0].y;}
+    if(left.length===1){gc.orbitVel={yaw:0,pitch:0,roll:0,panX:0,panY:0,zoom:0};gc.drag=true;gc.mode='none';gc.px=left[0].x;gc.py=left[0].y;gc.sx=left[0].x;gc.sy=left[0].y;}
   }
   function onTouch(e){liveT=e.touches?e.touches.length:-1;if(liveT>=0)gcPtrPrune(liveT);}
   document.addEventListener('touchstart',onTouch,{capture:true,passive:true});
