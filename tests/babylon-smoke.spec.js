@@ -41,30 +41,27 @@ test('Babylon renders a model and enables self-shadowing without a floor or grid
   const state = await page.evaluate(() => {
     const p=BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(10,10,10),gcBabylonState.mesh.getWorldMatrix());
     const v=BABYLON.Vector3.Project(p,BABYLON.Matrix.Identity(),gcBabylonState.camera.getTransformationMatrix(),new BABYLON.Viewport(0,0,1,1));
-    const c=document.getElementById('gcBabylonCanvas'),r=c.getBoundingClientRect();
-    const sx=gcBabylonState.engine.getRenderWidth()/r.width,sy=gcBabylonState.engine.getRenderHeight()/r.height;
-    const overlay=gc.project3D(p.x,p.y,p.z);
-    const projectionDebug={info:gc.projectInfo,p:{x:p.x,y:p.y,z:p.z},babylon:{x:v.x,y:v.y,z:v.z},overlay:overlay,
-      rect:{w:r.width,h:r.height},render:{w:gcBabylonState.engine.getRenderWidth(),h:gcBabylonState.engine.getRenderHeight()},
-      scale:{x:sx,y:sy},camera:{x:gcBabylonState.camera.position.x,y:gcBabylonState.camera.position.y,z:gcBabylonState.camera.position.z}};
+    const c=document.getElementById('gcBabylonCanvas'),r=c.getBoundingClientRect(),overlay=gc.project3D(p.x,p.y,p.z);
     return {
       vertices: gcBabylonState.mesh.getTotalVertices(),
       perspective: gcBabylonState.camera.mode===BABYLON.Camera.PERSPECTIVE_CAMERA,
       fov: gcBabylonState.camera.fov,
-      projectionError: Math.max(Math.abs(v.x/sx-overlay[0]),Math.abs(v.y/sy-overlay[1])),
-      projectionDebug,
+      projectionError: Math.max(Math.abs(v.x*r.width-overlay[0]),Math.abs(v.y*r.height-overlay[1])),
+      rootQuaternion: !!gcBabylonState.root.rotationQuaternion,
+      frameId: gcBabylonState.scene.getFrameId(),
       receivesShadows: gcBabylonState.mesh.receiveShadows,
       casterCount: gcBabylonState.shadow.getShadowMap().renderList.length,
       meshNames: gcBabylonState.scene.meshes.map(mesh => mesh.name),
       canvas: {width:c.width,height:c.height}
     };
   });
-  console.log('projection debug',JSON.stringify(state.projectionDebug));
 
   expect(state.vertices).toBeGreaterThan(0);
   expect(state.perspective).toBe(true);
   expect(state.fov).toBeCloseTo(0.78, 2);
   expect(state.projectionError).toBeLessThan(1.5);
+  expect(state.rootQuaternion).toBe(true);
+  expect(state.frameId).toBeGreaterThan(0);
   expect(state.receivesShadows).toBe(true);
   expect(state.casterCount).toBeGreaterThan(0);
   expect(state.meshNames.some(name => /ground|grid/i.test(name))).toBe(false);
