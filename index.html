@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v142.93 | GPT-6 | 30.11.2026 | Перенос Babylon Lab, этап 1: режимы освещения «Мягкое / Цех / Контраст» и яркость модели 0–150%; существующие сетка, окружение и тени сохранены. Перспектива и управление — следующие этапы.
   v142.92 | Claude | 29.11.2026 | Возвращены «В корзину» в меню файла (с предупреждением о карточках деталей) и «Корзина» в «Управлении диском». Нужен api-update.
   v142.91 | Claude | 29.11.2026 | Исправления B1–B7: комментарий в «Деталях» не теряет курсор; массовое переименование берёт все отмеченные программы и даёт имя «O0136 (НАЗВАНИЕ).nc»; отправка в облако программы без расширения; устаревший ответ не затирает карточку; загрузка в карточку файла без расширения; номера новых фото не повторяют имеющиеся в облаке. B8: свет в babylon-lab.html. Нужен api-update.
   v142.90 | GPT-6 | 29.11.2026 | Исправлен селектор кнопки «Назад» в полноэкранных страницах управления диском; устранена ошибка JavaScript при их открытии.
@@ -2841,6 +2842,11 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
         <button type="button" id="gcVAll" onclick="gcToggleAll()" title="Показывать все операции, а не только текущую">Все операции</button>
         <button type="button" id="gcVFocus" onclick="gcToggleFocus()" title="Остальные проходы серым">Серым: выкл</button>
       </div>
+      <div class="cnc3d-views gc-light-modes" style="margin-top:0">
+        <button type="button" id="gcLk_light_soft" class="active" onclick="gcLightSet('soft')">Мягкое</button>
+        <button type="button" id="gcLk_light_shop" onclick="gcLightSet('shop')">Цех</button>
+        <button type="button" id="gcLk_light_contrast" onclick="gcLightSet('contrast')">Контраст</button>
+      </div>
       <div class="cnc3d-views">
         <button type="button" id="gcLk_grid" class="active" onclick="gcLookToggle('grid')">✓ Сетка (пол)</button>
         <button type="button" id="gcLk_env" class="active" onclick="gcLookToggle('env')">✓ Окружение</button>
@@ -2849,7 +2855,7 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
       <div class="gc-model" id="gcModelBox">
         <div class="gc-axis-title">Модель детали</div>
         <div class="gc-stock" style="grid-template-columns:1fr;margin-bottom:8px">
-          <div><label for="gcMdBr">Яркость модели: <span id="gcMdBrVal">50%</span></label><input id="gcMdBr" type="range" min="10" max="100" step="5" value="50" oninput="gcModelBrSet(this.value/100)"></div>
+          <div><label for="gcMdBr">Яркость модели: <span id="gcMdBrVal">50%</span></label><input id="gcMdBr" type="range" min="0" max="150" step="5" value="50" oninput="gcModelBrSet(this.value/100)"></div>
         </div>
         <input type="file" id="gcModelFile" hidden onchange="gcModelPick(this)">
         <div class="cnc3d-views" style="margin-top:0">
@@ -8383,19 +8389,22 @@ function gcGlInit(){
     if(!gl)return gcGl;
     var vs='attribute vec3 a_pos;attribute vec3 a_nrm;uniform mat3 uM;uniform vec3 uT;uniform vec2 uOff;uniform vec2 uSize;uniform float uScale;uniform float uK;uniform vec2 uZ;varying vec3 vN;varying float vH;void main(){vec3 v=uM*a_pos+uT;float sx=uOff.x+v.x*uScale;float sy=uOff.y-v.y*uScale;gl_Position=vec4(sx/uSize.x*2.0-1.0,1.0-sy/uSize.y*2.0,-v.z*uK,1.0);vN=uM*a_nrm;vH=(a_pos.z-uZ.x)*uZ.y;}';
     // v142.30: свет «небо/земля» по мировой оси Z (верх светлый, низ тёмный) + боковой ключевой свет + отражение процедурной карты окружения
-    var fs='precision mediump float;varying vec3 vN;varying float vH;uniform vec3 uUp;uniform float uEnv;void main(){'
+    var fs='precision mediump float;varying vec3 vN;varying float vH;uniform vec3 uUp;uniform float uEnv;uniform float uLightMode;uniform float uBr;void main(){'
       +'vec3 n=normalize(vN);if(n.z<0.0)n=-n;'
       +'float u=dot(n,uUp);'
-      +'vec3 hemi=mix(vec3(0.10,0.11,0.15),vec3(0.74,0.79,0.88),smoothstep(-0.85,0.9,u));'
-      +'float key=max(dot(n,normalize(vec3(-0.45,0.55,0.70))),0.0);'
-      +'vec3 c=vec3(0.66,0.74,0.88)*(hemi*0.95+vec3(key*0.26));'
+      +'vec3 low=vec3(0.10,0.11,0.15),high=vec3(0.74,0.79,0.88),ld=normalize(vec3(-0.45,0.55,0.70));float keyPower=0.26,hemiPower=0.95;'
+      +'if(uLightMode>0.5&&uLightMode<1.5){low=vec3(0.055,0.065,0.08);high=vec3(0.66,0.72,0.80);ld=normalize(vec3(-0.72,0.30,0.62));keyPower=0.43;hemiPower=0.82;}'
+      +'else if(uLightMode>1.5){low=vec3(0.025,0.03,0.045);high=vec3(0.43,0.49,0.60);ld=normalize(vec3(0.82,-0.42,0.24));keyPower=0.78;hemiPower=0.62;}'
+      +'vec3 hemi=mix(low,high,smoothstep(-0.85,0.9,u));'
+      +'float key=max(dot(n,ld),0.0);'
+      +'vec3 c=vec3(0.66,0.74,0.88)*(hemi*hemiPower+vec3(key*keyPower));'
       +'vec3 r=reflect(vec3(0.0,0.0,-1.0),n);float ru=dot(r,uUp);'
       +'vec3 sky=mix(vec3(0.62,0.68,0.78),vec3(1.0),smoothstep(0.0,0.9,ru));'
       +'vec3 gnd=mix(vec3(0.30,0.32,0.37),vec3(0.04,0.05,0.07),smoothstep(0.0,0.9,-ru));'
       +'vec3 env=ru>0.0?sky:gnd;'
       +'float fr=pow(1.0-clamp(n.z,0.0,1.0),2.0);'
       +'c+=uEnv*env*(0.10+0.35*fr)*0.9;'
-      +'c*=0.86+0.26*clamp(vH,0.0,1.0);'
+      +'c*=0.86+0.26*clamp(vH,0.0,1.0);c*=uBr;'
       +'gl_FragColor=vec4(c,1.0);}';
     // Тень: вершины проецируются вдоль светового луча на плоскость пола z=uZf (в мировых координатах), затем в экран
     var vs2='attribute vec3 a_pos;attribute vec3 a_nrm;uniform mat3 uMw;uniform vec3 uTw;uniform mat3 uRp;uniform vec3 uL;uniform float uZf;uniform vec2 uOff;uniform vec2 uSize;uniform float uScale;void main(){vec3 w=uMw*a_pos+uTw;float t=max((uZf-w.z)/uL.z,0.0);vec3 q=uRp*vec3(w.xy+uL.xy*t,uZf);float sx=uOff.x+q.x*uScale;float sy=uOff.y-q.y*uScale;gl_Position=vec4(sx/uSize.x*2.0-1.0,1.0-sy/uSize.y*2.0,0.0,1.0)+vec4(a_nrm*0.0,0.0);}';
@@ -8403,7 +8412,7 @@ function gcGlInit(){
     var mk=function(type,src){var sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error('shader');return sh;};
     var mp=function(v,f){var q=gl.createProgram();gl.attachShader(q,mk(gl.VERTEX_SHADER,v));gl.attachShader(q,mk(gl.FRAGMENT_SHADER,f));gl.bindAttribLocation(q,0,'a_pos');gl.bindAttribLocation(q,1,'a_nrm');gl.linkProgram(q);if(!gl.getProgramParameter(q,gl.LINK_STATUS))throw new Error('link');return q;};
     var pr=mp(vs,fs),L={};
-    ['uM','uT','uOff','uSize','uScale','uK','uZ','uUp','uEnv'].forEach(function(n){L[n]=gl.getUniformLocation(pr,n);});
+    ['uM','uT','uOff','uSize','uScale','uK','uZ','uUp','uEnv','uLightMode','uBr'].forEach(function(n){L[n]=gl.getUniformLocation(pr,n);});
     var sh=null,L2={};
     try{sh=mp(vs2,fs2);['uMw','uTw','uRp','uL','uZf','uOff','uSize','uScale'].forEach(function(n){L2[n]=gl.getUniformLocation(sh,n);});}catch(e2){sh=null;}
     gcGl={cv:cv,gl:gl,pr:pr,L:L,sh:sh,L2:L2,pos:0,nrm:1,buf:gl.createBuffer(),model:null,n:0};
@@ -8450,16 +8459,16 @@ function gcModelSolid(ctx,P){
   gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12);
   gl.uniformMatrix3fv(g.L.uM,false,[M[0],M[3],M[6],M[1],M[4],M[7],M[2],M[5],M[8]]);
   gl.uniform3f(g.L.uT,T[0],T[1],T[2]);gl.uniform2f(g.L.uOff,P.ox,P.oy);gl.uniform2f(g.L.uSize,P.W,P.H);gl.uniform1f(g.L.uScale,P.scale);gl.uniform1f(g.L.uK,0.95/R);gl.uniform2f(g.L.uZ,g.z0,1/Math.max(1e-6,g.z1-g.z0));
-  gl.uniform3f(g.L.uUp,0,P.cp,P.sp);gl.uniform1f(g.L.uEnv,gcLook().env?1:0);
+  gl.uniform3f(g.L.uUp,0,P.cp,P.sp);gl.uniform1f(g.L.uEnv,gcLook().env?1:0);gl.uniform1f(g.L.uLightMode,gcLightModeValue());gl.uniform1f(g.L.uBr,gcModelBr());
   gl.drawArrays(gl.TRIANGLES,0,g.n);
-  ctx.save();ctx.globalAlpha=Math.min(1,gcModelBr()*1.6);ctx.drawImage(g.cv,0,0,P.W,P.H);ctx.restore();
+  ctx.save();ctx.globalAlpha=1;ctx.drawImage(g.cv,0,0,P.W,P.H);ctx.restore();
   return true;
 }
 // ---------- v142.30: пол (сетка), тень детали, карта окружения; переключатели «Вид» в ⚙ ----------
 function gcLook(){
   if(!gc.look){
-    var o={grid:true,env:true,shadow:true};
-    try{var j=JSON.parse(localStorage.getItem('cncGcLook')||'null');if(j&&typeof j==='object'){['grid','env','shadow'].forEach(function(k){if(typeof j[k]==='boolean')o[k]=j[k];});}}catch(e){}
+    var o={grid:true,env:true,shadow:true,light:'soft'};
+    try{var j=JSON.parse(localStorage.getItem('cncGcLook')||'null');if(j&&typeof j==='object'){['grid','env','shadow'].forEach(function(k){if(typeof j[k]==='boolean')o[k]=j[k];});if(['soft','shop','contrast'].indexOf(j.light)>=0)o.light=j.light;}}catch(e){}
     gc.look=o;
   }
   return gc.look;
@@ -8475,7 +8484,10 @@ function gcLookUi(){
     var el=document.getElementById('gcLk_'+k);if(!el)return;
     el.classList.toggle('active',!!L[k]);el.textContent=(L[k]?'✓ ':'')+nm[k];
   });
+  ['soft','shop','contrast'].forEach(function(k){var el=document.getElementById('gcLk_light_'+k);if(el)el.classList.toggle('active',L.light===k);});
 }
+function gcLightModeValue(){var k=gcLook().light;return k==='shop'?1:(k==='contrast'?2:0);}
+function gcLightSet(mode){if(['soft','shop','contrast'].indexOf(mode)<0)return;var L=gcLook();L.light=mode;try{localStorage.setItem('cncGcLook',JSON.stringify(L));}catch(e){}gcLookUi();gcDraw();}
 var gcLookCv={};
 function gcLookCanvas(id,w,h){
   var c=gcLookCv[id];if(!c){c=gcLookCv[id]=document.createElement('canvas');}
@@ -8547,15 +8559,15 @@ function gcShadowDraw(ctx,P,zf){
 }
 // Яркость модели 0.15…1 (по умолчанию 0.5), хранится в localStorage
 function gcModelBr(){
-  if(gc.modelBr==null){var v=0.5;try{var x=parseFloat(localStorage.getItem('cncGcMdlBr'));if(x>=0.1&&x<=1)v=x;}catch(e){}gc.modelBr=v;}
+  if(gc.modelBr==null){var v=0.5;try{var x=parseFloat(localStorage.getItem('cncGcMdlBr'));if(Number.isFinite(x)&&x>=0&&x<=1.5)v=x;}catch(e){}gc.modelBr=v;}
   return gc.modelBr;
 }
 function gcModelBrSet(v){
-  v=Math.max(0.1,Math.min(1,+v||0.5));gc.modelBr=v;
+  v=Number(v);if(!Number.isFinite(v))v=0.5;v=Math.max(0,Math.min(1.5,v));gc.modelBr=v;
   try{localStorage.setItem('cncGcMdlBr',String(v));}catch(e){}
   gcModelBrUi();gcDraw();
 }
-function gcModelBrCycle(){var l=[0.2,0.5,0.8,1],b=gcModelBr(),i=0,k;for(k=0;k<l.length;k++){if(Math.abs(l[k]-b)<0.06)i=k;}gcModelBrSet(l[(i+1)%l.length]);}
+function gcModelBrCycle(){var l=[0,0.5,1,1.5],b=gcModelBr(),i=0,k;for(k=0;k<l.length;k++){if(Math.abs(l[k]-b)<0.04)i=k;}gcModelBrSet(l[(i+1)%l.length]);}
 function gcModelBrUi(){
   var b=gcModelBr(),pc=Math.round(b*100);
   var r=document.getElementById('gcMdBr');if(r)r.value=String(pc);
@@ -8577,8 +8589,8 @@ function gcModelDraw(ctx,SP,P){
 function gcModelDrawOne(ctx,SP,P,marks){
   var m=gc.model;if(!m||m.mode==='off'||!m.tx)return;
   if(m.mode==='solid'&&gcModelSolid(ctx,P)){if(marks)gcModelMarks(ctx,SP,P);return;}
-  var t=m.tx,n=t.length,i,a,b;
-  ctx.save();ctx.strokeStyle='rgba(150,170,196,'+(0.9*gcModelBr()).toFixed(2)+')';ctx.lineWidth=.7;ctx.beginPath();
+  var t=m.tx,n=t.length,i,a,b,br=gcModelBr(),cr=Math.min(255,Math.round(150*br)),cg=Math.min(255,Math.round(170*br)),cb=Math.min(255,Math.round(196*br));
+  ctx.save();ctx.strokeStyle='rgba('+cr+','+cg+','+cb+','+Math.min(1,0.9*br).toFixed(2)+')';ctx.lineWidth=.7;ctx.beginPath();
   for(i=0;i<n;i+=6){a=SP(t[i],t[i+1],t[i+2]);b=SP(t[i+3],t[i+4],t[i+5]);ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);}
   ctx.stroke();ctx.restore();
   if(marks)gcModelMarks(ctx,SP,P);
@@ -11545,7 +11557,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.92',APP_DATE='29.11.2026';
+var APP_VERSION='v142.93',APP_DATE='30.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
