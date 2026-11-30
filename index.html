@@ -58,7 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
-  v142.93 | GPT-6 | 30.11.2026 | Перенос Babylon Lab, этап 1: режимы освещения «Мягкое / Цех / Контраст» и яркость модели 0–150%; существующие сетка, окружение и тени сохранены. Перспектива и управление — следующие этапы.
+  v142.94 | GPT-6 | 30.11.2026 | Перенос Babylon Lab, этап 1: старый пол и мелкая сетка заменены крупной сеткой 12×12 по образцу теста; фон заменён на чёрно-серый вертикальный градиент; повышено разрешение мягкой тени. Привязка, траектории и яркость 0–150% сохранены.
   v142.92 | Claude | 29.11.2026 | Возвращены «В корзину» в меню файла (с предупреждением о карточках деталей) и «Корзина» в «Управлении диском». Нужен api-update.
   v142.91 | Claude | 29.11.2026 | Исправления B1–B7: комментарий в «Деталях» не теряет курсор; массовое переименование берёт все отмеченные программы и даёт имя «O0136 (НАЗВАНИЕ).nc»; отправка в облако программы без расширения; устаревший ответ не затирает карточку; загрузка в карточку файла без расширения; номера новых фото не повторяют имеющиеся в облаке. B8: свет в babylon-lab.html. Нужен api-update.
   v142.90 | GPT-6 | 29.11.2026 | Исправлен селектор кнопки «Назад» в полноэкранных страницах управления диском; устранена ошибка JavaScript при их открытии.
@@ -1031,7 +1031,7 @@ button:disabled { opacity: .42; cursor: not-allowed; transform: none; }
 
   /* iOS увеличивает страницу при фокусе на поле со шрифтом меньше 16px */
   .point-card select.mill-point-input,.cnc3d-head select,.cnc3d-step-controls select,.editor-ta{font-size:16px!important}
-  #gcCanvas{display:block;width:100%;height:320px;border-radius:12px;background:radial-gradient(ellipse at 50% 38%,#343434 0%,#181818 76%);touch-action:none;-webkit-user-select:none;user-select:none}
+  #gcCanvas{display:block;width:100%;height:320px;border-radius:12px;background:linear-gradient(180deg,#000 0%,#3a3f45 50%,#000 100%);touch-action:none;-webkit-user-select:none;user-select:none}
   body.gc-fs-on{overflow:hidden!important;touch-action:none}
   
   #gcodeView.gc-fs{
@@ -8502,34 +8502,24 @@ function gcFloorZ(b){
 }
 function gcFloorDraw(ctx,S,P,b){
   var L=gcLook();if(!L.grid&&!L.shadow)return;
-  var m=gc.model,bf=gcModelFitBox(b),zf=gcFloorZ(b),W=P.W,H=P.H,dpr=P.dpr;
-  var sx=bf.x1-bf.x0,sy=bf.y1-bf.y0,sp=Math.max(sx,sy,10),mg=sp*0.35;
-  var major=mill3dNiceStep(sp+2*mg),minor=major/5;
-  var x0=Math.floor((bf.x0-mg)/major)*major,x1=Math.ceil((bf.x1+mg)/major)*major,y0=Math.floor((bf.y0-mg)/major)*major,y1=Math.ceil((bf.y1+mg)/major)*major;
-  var cx=(x0+x1)/2,cy=(y0+y1)/2,pc=S(cx,cy,zf),k,q,ex=1,ey=1;
-  [[x0,y0],[x1,y0],[x1,y1],[x0,y1]].forEach(function(c){q=S(c[0],c[1],zf);ex=Math.max(ex,Math.abs(q[0]-pc[0]));ey=Math.max(ey,Math.abs(q[1]-pc[1]));});
+  var bf=gcModelFitBox(b),zf=gcFloorZ(b),W=P.W,H=P.H,dpr=P.dpr;
+  var sp=Math.max(bf.x1-bf.x0,bf.y1-bf.y0,10),step=mill3dNiceStep(sp/6);
+  var cx=(bf.x0+bf.x1)/2,cy=(bf.y0+bf.y1)/2,half=step*6;
+  var x0=cx-half,x1=cx+half,y0=cy-half,y1=cy+half;
   var fc=gcLookCanvas('floor',Math.round(W*dpr),Math.round(H*dpr)),fx=fc.getContext('2d');
-  fx.setTransform(dpr,0,0,dpr,0,0);fx.clearRect(0,0,W,H);fx.globalCompositeOperation='source-over';
-  // плоскость пола
-  var c4=[S(x0,y0,zf),S(x1,y0,zf),S(x1,y1,zf),S(x0,y1,zf)];
-  fx.beginPath();c4.forEach(function(c,i){if(i)fx.lineTo(c[0],c[1]);else fx.moveTo(c[0],c[1]);});fx.closePath();
-  fx.fillStyle='rgba(150,170,200,0.10)';fx.fill();
+  fx.setTransform(dpr,0,0,dpr,0,0);fx.clearRect(0,0,W,H);
+  // Сетка по образцу Babylon Lab: одна крупная сетка примерно 12 × 12,
+  // без старой заливки пола, мелкой вторичной сетки и радиального затухания.
   if(L.grid){
-    var nx=Math.round((x1-x0)/minor),ny=Math.round((y1-y0)/minor);
-    if(nx<=120&&ny<=120){
-      var drawSet=function(major_,alpha,lw){
-        fx.beginPath();
-        for(k=0;k<=nx;k++){if((k%5===0)!==major_)continue;var X=x0+k*minor,a1=S(X,y0,zf),a2=S(X,y1,zf);fx.moveTo(a1[0],a1[1]);fx.lineTo(a2[0],a2[1]);}
-        for(k=0;k<=ny;k++){if((k%5===0)!==major_)continue;var Y=y0+k*minor,c1=S(x0,Y,zf),c2=S(x1,Y,zf);fx.moveTo(c1[0],c1[1]);fx.lineTo(c2[0],c2[1]);}
-        fx.strokeStyle='rgba(170,190,220,'+alpha+')';fx.lineWidth=lw;fx.stroke();
-      };
-      drawSet(false,0.16,0.6);drawSet(true,0.34,0.9);
+    fx.beginPath();
+    for(var k=0;k<=12;k++){
+      var X=x0+k*step,a1=S(X,y0,zf),a2=S(X,y1,zf);
+      fx.moveTo(a1[0],a1[1]);fx.lineTo(a2[0],a2[1]);
+      var Y=y0+k*step,c1=S(x0,Y,zf),c2=S(x1,Y,zf);
+      fx.moveTo(c1[0],c1[1]);fx.lineTo(c2[0],c2[1]);
     }
+    fx.strokeStyle='rgba(170,190,220,0.55)';fx.lineWidth=0.9;fx.stroke();
   }
-  // мягкое затухание к краям (эллипс по проекции пола)
-  fx.save();fx.globalCompositeOperation='destination-in';fx.translate(pc[0],pc[1]);fx.scale(1,ey/ex);
-  var gr=fx.createRadialGradient(0,0,0,0,0,ex);gr.addColorStop(0,'rgba(0,0,0,1)');gr.addColorStop(0.55,'rgba(0,0,0,0.9)');gr.addColorStop(1,'rgba(0,0,0,0)');
-  fx.fillStyle=gr;fx.fillRect(-ex*2,-ex*2,ex*4,ex*4);fx.restore();
   ctx.drawImage(fc,0,0,W,H);
   if(L.shadow)gcShadowDraw(ctx,P,zf);
 }
@@ -8550,7 +8540,7 @@ function gcShadowDraw(ctx,P,zf){
   gl.uniform3f(L2.uL,0.35/Ln,-0.30/Ln,-0.89/Ln);gl.uniform1f(L2.uZf,zf);
   gl.uniform2f(L2.uOff,P.ox,P.oy);gl.uniform2f(L2.uSize,P.W,P.H);gl.uniform1f(L2.uScale,P.scale);
   gl.drawArrays(gl.TRIANGLES,0,g.n);
-  var w1=Math.max(8,Math.round(P.W/4)),h1=Math.max(8,Math.round(P.H/4)),w2=Math.max(4,Math.round(w1/2)),h2=Math.max(4,Math.round(h1/2));
+  var w1=Math.max(8,Math.round(P.W/2)),h1=Math.max(8,Math.round(P.H/2)),w2=Math.max(4,Math.round(w1/2)),h2=Math.max(4,Math.round(h1/2));
   var c1=gcLookCanvas('sh1',w1,h1),x1=c1.getContext('2d'),c2=gcLookCanvas('sh2',w2,h2),x2=c2.getContext('2d');
   x1.clearRect(0,0,w1,h1);x1.imageSmoothingEnabled=true;x1.drawImage(g.cv,0,0,w1,h1);
   x2.clearRect(0,0,w2,h2);x2.imageSmoothingEnabled=true;x2.drawImage(c1,0,0,w2,h2);
@@ -11557,7 +11547,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.93',APP_DATE='30.11.2026';
+var APP_VERSION='v142.94',APP_DATE='30.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
