@@ -8538,15 +8538,15 @@ function gcBabylonBuildModel(m){
 }
 function gcBabylonHide(){
   var G=gcBabylonState;
-  if(!G.engine||!G.scene)return;
-  if(G.root&&G.root.isEnabled()){G.root.setEnabled(false);G.scene.render();}
+  if(!G.engine||!G.scene||!G.root||!G.root.isEnabled())return;
+  G.root.setEnabled(false);G.scene.render();
 }
 function gcBabylonDraw(P){
   var G=gcBabylonState,m=gc.model;
   if(!window.BABYLON){gcBabylonLoad();return false;}
   try{
     if(!G.engine)gcBabylonInit();
-    if(!m||m.mode!=='solid'||!m.tri||!m.tri.length){gcBabylonHide();return false;}
+    if(!m||m.mode!=='solid'||!m.tri||!m.tri.length||m.tri.length/9>400000){gcBabylonHide();return false;}
     gcBabylonBuildModel(m);G.root.setEnabled(true);
     var B=window.BABYLON,K=gcModelMats(P),M=K.Mw,T=K.Tw;
     var mat=B.Matrix.FromValues(M[0],M[1],M[2],0,M[3],M[4],M[5],0,M[6],M[7],M[8],0,T[0],T[1],T[2],1);
@@ -8564,8 +8564,9 @@ function gcBabylonDraw(P){
     var cfg=[{h:1.05,k:1.35,f:.38,d:[-.45,.55,.70]},{h:.72,k:1.65,f:.20,d:[-.72,.30,.62]},{h:.40,k:2.30,f:.72,d:[.82,-.42,.24]}][lm]||{h:1.05,k:1.35,f:.38,d:[-.45,.55,.70]};
     G.hemi.intensity=cfg.h*br;G.key.intensity=cfg.k*br;G.key.direction.set(cfg.d[0],cfg.d[1],cfg.d[2]);
     G.fill.intensity=cfg.f*br;G.fill.position.set(-100,35,80);G.scene.environmentIntensity=gcLook().env?1.05:0;
-    G.shadow.getShadowMap().refreshRate=B.RenderTargetTexture.REFRESHRATE_RENDER_ONEVERYFRAME;
-    G.engine.resize();G.scene.render();return true;
+    var cv=G.engine.getRenderingCanvas(),cw=cv.clientWidth,ch=cv.clientHeight;
+    if(cw!==G.w||ch!==G.h){G.engine.resize();G.w=cw;G.h=ch;}
+    G.scene.render();return true;
   }catch(e){return false;}
 }
 
