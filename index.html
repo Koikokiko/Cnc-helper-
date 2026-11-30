@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v142.104 | GPT-6 | 30.11.2026 | Исправлена инициализация Quaternion корневого TransformNode; Babylon действительно отрисовывает модель, а не только резервный WebGL. Проверяется совпадение перспективных проекций.
   v142.103 | GPT-6 | 30.11.2026 | Добавлен регрессионный контроль совпадения перспективной проекции Canvas с Babylon camera; проверяется экранное положение точки модели.
   v142.102 | GPT-6 | 30.11.2026 | Переведена Babylon-камера на перспективную проекцию; Canvas-траектории используют ту же перспективную математику, чтобы модель и путь совпадали.
   v142.101 | GPT-6 | 30.11.2026 | Исправлено включение/отключение самозатенения Babylon: синхронизируются receiveShadows и список теневых источников.
@@ -8534,7 +8535,7 @@ function gcBabylonBuildModel(m){
   var G=gcBabylonState,B=window.BABYLON;
   if(G.model===m&&G.mesh)return;
   if(G.root){try{G.shadow.removeShadowCaster(G.mesh);G.root.dispose(false,false);}catch(e){}G.edgeMesh=null;G.mesh=null;}
-  G.root=new B.TransformNode('gcBabylonModelRoot',G.scene);
+  G.root=new B.TransformNode('gcBabylonModelRoot',G.scene);G.root.rotationQuaternion=new B.Quaternion();
   var mesh=new B.Mesh('gcBabylonUploadedModel',G.scene),positions=m.tri,count=positions.length/3,indices=new Uint32Array(count),normals=new Float32Array(positions.length);
   for(var i=0;i<count;i++)indices[i]=i;
   B.VertexData.ComputeNormals(positions,indices,normals);
@@ -11691,7 +11692,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.103',APP_DATE='30.11.2026';
+var APP_VERSION='v142.104',APP_DATE='30.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
