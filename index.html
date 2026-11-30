@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v142.96 | GPT-6 | 30.11.2026 | Добавлено самозатенение модели через отдельный depth-pass и PCF; настройка включения/отключения. Сетка и тень на пол не возвращались.
   v142.95 | GPT-6 | 30.11.2026 | Полностью убрана сетка пола и тень-проекция под моделью; удалены их переключатели и код отрисовки. Оставлены фон, окружение, режимы света, яркость 0–150%, модель и траектории. Самозатенение модели будет отдельным этапом.
   v142.92 | Claude | 29.11.2026 | Возвращены «В корзину» в меню файла (с предупреждением о карточках деталей) и «Корзина» в «Управлении диском». Нужен api-update.
   v142.91 | Claude | 29.11.2026 | Исправления B1–B7: комментарий в «Деталях» не теряет курсор; массовое переименование берёт все отмеченные программы и даёт имя «O0136 (НАЗВАНИЕ).nc»; отправка в облако программы без расширения; устаревший ответ не затирает карточку; загрузка в карточку файла без расширения; номера новых фото не повторяют имеющиеся в облаке. B8: свет в babylon-lab.html. Нужен api-update.
@@ -2849,6 +2850,7 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
       </div>
       <div class="cnc3d-views">
         <button type="button" id="gcLk_env" class="active" onclick="gcLookToggle('env')">✓ Окружение</button>
+        <button type="button" id="gcLk_shadows" class="active" onclick="gcLookToggle('shadows')">✓ Самозатенение</button>
       </div>
       <div class="gc-model" id="gcModelBox">
         <div class="gc-axis-title">Модель детали</div>
@@ -8385,17 +8387,17 @@ function gcGlInit(){
   try{
     var cv=document.createElement('canvas'),gl=cv.getContext('webgl',{antialias:true,alpha:true,premultipliedAlpha:true});
     if(!gl)return gcGl;
-    var vs='attribute vec3 a_pos;attribute vec3 a_nrm;uniform mat3 uM;uniform vec3 uT;uniform vec2 uOff;uniform vec2 uSize;uniform float uScale;uniform float uK;uniform vec2 uZ;varying vec3 vN;varying float vH;void main(){vec3 v=uM*a_pos+uT;float sx=uOff.x+v.x*uScale;float sy=uOff.y-v.y*uScale;gl_Position=vec4(sx/uSize.x*2.0-1.0,1.0-sy/uSize.y*2.0,-v.z*uK,1.0);vN=uM*a_nrm;vH=(a_pos.z-uZ.x)*uZ.y;}';
+    var vs='attribute vec3 a_pos;attribute vec3 a_nrm;uniform mat3 uM;uniform vec3 uT;uniform vec2 uOff;uniform vec2 uSize;uniform float uScale;uniform float uK;uniform vec2 uZ;uniform mat3 uMw;uniform vec3 uTw;varying vec3 vN;varying float vH;varying vec3 vWorld;void main(){vec3 world=uMw*a_pos+uTw;vWorld=world;vec3 v=uM*a_pos+uT;float sx=uOff.x+v.x*uScale;float sy=uOff.y-v.y*uScale;gl_Position=vec4(sx/uSize.x*2.0-1.0,1.0-sy/uSize.y*2.0,-v.z*uK,1.0);vN=uM*a_nrm;vH=(a_pos.z-uZ.x)*uZ.y;}';
     // v142.30: свет «небо/земля» по мировой оси Z (верх светлый, низ тёмный) + боковой ключевой свет + отражение процедурной карты окружения
-    var fs='precision mediump float;varying vec3 vN;varying float vH;uniform vec3 uUp;uniform float uEnv;uniform float uLightMode;uniform float uBr;void main(){'
+    var fs='precision mediump float;varying vec3 vN;varying float vH;varying vec3 vWorld;uniform vec3 uUp;uniform float uEnv;uniform float uLightMode;uniform float uBr;uniform float uShadowOn;uniform sampler2D uShadowMap;uniform vec3 uShadowRight;uniform vec3 uShadowUp;uniform vec3 uShadowDir;uniform vec3 uShadowCenter;uniform float uShadowRadius;float unpackDepth(vec4 c){return c.r+c.g/256.0;}void main(){'
       +'vec3 n=normalize(vN);if(n.z<0.0)n=-n;'
       +'float u=dot(n,uUp);'
       +'vec3 low=vec3(0.10,0.11,0.15),high=vec3(0.74,0.79,0.88),ld=normalize(vec3(-0.45,0.55,0.70));float keyPower=0.26,hemiPower=0.95;'
       +'if(uLightMode>0.5&&uLightMode<1.5){low=vec3(0.055,0.065,0.08);high=vec3(0.66,0.72,0.80);ld=normalize(vec3(-0.72,0.30,0.62));keyPower=0.43;hemiPower=0.82;}'
       +'else if(uLightMode>1.5){low=vec3(0.025,0.03,0.045);high=vec3(0.43,0.49,0.60);ld=normalize(vec3(0.82,-0.42,0.24));keyPower=0.78;hemiPower=0.62;}'
       +'vec3 hemi=mix(low,high,smoothstep(-0.85,0.9,u));'
-      +'float key=max(dot(n,ld),0.0);'
-      +'vec3 c=vec3(0.66,0.74,0.88)*(hemi*hemiPower+vec3(key*keyPower));'
+      +'float shadow=1.0;if(uShadowOn>0.5){vec3 sd=vWorld-uShadowCenter;vec2 suv=vec2(dot(sd,uShadowRight),dot(sd,uShadowUp))/uShadowRadius*0.5+0.5;float sz=-dot(sd,uShadowDir)/uShadowRadius*0.5+0.5;if(suv.x>0.0&&suv.x<1.0&&suv.y>0.0&&suv.y<1.0&&sz>0.0&&sz<1.0){float acc=0.0;for(int x=-1;x<=1;x++){for(int y=-1;y<=1;y++){float d=unpackDepth(texture2D(uShadowMap,suv+vec2(float(x),float(y))/512.0));acc+=sz-0.0035<=d?1.0:0.0;}}shadow=mix(0.42,1.0,acc/9.0);}}float key=max(dot(n,ld),0.0);'
+      +'vec3 c=vec3(0.66,0.74,0.88)*(hemi*hemiPower+vec3(key*keyPower*shadow));'
       +'vec3 r=reflect(vec3(0.0,0.0,-1.0),n);float ru=dot(r,uUp);'
       +'vec3 sky=mix(vec3(0.62,0.68,0.78),vec3(1.0),smoothstep(0.0,0.9,ru));'
       +'vec3 gnd=mix(vec3(0.30,0.32,0.37),vec3(0.04,0.05,0.07),smoothstep(0.0,0.9,-ru));'
@@ -8410,10 +8412,13 @@ function gcGlInit(){
     var mk=function(type,src){var sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error('shader');return sh;};
     var mp=function(v,f){var q=gl.createProgram();gl.attachShader(q,mk(gl.VERTEX_SHADER,v));gl.attachShader(q,mk(gl.FRAGMENT_SHADER,f));gl.bindAttribLocation(q,0,'a_pos');gl.bindAttribLocation(q,1,'a_nrm');gl.linkProgram(q);if(!gl.getProgramParameter(q,gl.LINK_STATUS))throw new Error('link');return q;};
     var pr=mp(vs,fs),L={};
-    ['uM','uT','uOff','uSize','uScale','uK','uZ','uUp','uEnv','uLightMode','uBr'].forEach(function(n){L[n]=gl.getUniformLocation(pr,n);});
+    ['uM','uT','uOff','uSize','uScale','uK','uZ','uUp','uEnv','uLightMode','uBr','uMw','uTw','uShadowOn','uShadowMap','uShadowRight','uShadowUp','uShadowDir','uShadowCenter','uShadowRadius'].forEach(function(n){L[n]=gl.getUniformLocation(pr,n);});
+    var svs='attribute vec3 a_pos;uniform vec3 uRight;uniform vec3 uUp;uniform vec3 uDir;uniform vec3 uCenter;uniform float uRadius;varying float vDepth;void main(){vec3 d=a_pos-uCenter;vec3 q=vec3(dot(d,uRight),dot(d,uUp),dot(d,uDir));vDepth=-q.z/uRadius*0.5+0.5;gl_Position=vec4(q.x/uRadius,q.y/uRadius,-q.z/uRadius,1.0);}';
+    var sfs='precision mediump float;varying float vDepth;vec2 packDepth(float v){vec2 r=fract(v*vec2(1.0,256.0));r.x-=r.y/256.0;return r;}void main(){vec2 d=packDepth(clamp(vDepth,0.0,1.0));gl_FragColor=vec4(d,0.0,1.0);}';
+    var spr=null,SL={};try{spr=mp(svs,sfs);['uRight','uUp','uDir','uCenter','uRadius'].forEach(function(n){SL[n]=gl.getUniformLocation(spr,n);});}catch(e3){spr=null;SL={};}
     var sh=null,L2={};
     try{sh=mp(vs2,fs2);['uMw','uTw','uRp','uL','uZf','uOff','uSize','uScale'].forEach(function(n){L2[n]=gl.getUniformLocation(sh,n);});}catch(e2){sh=null;}
-    gcGl={cv:cv,gl:gl,pr:pr,L:L,sh:sh,L2:L2,pos:0,nrm:1,buf:gl.createBuffer(),model:null,n:0};
+    gcGl={cv:cv,gl:gl,pr:pr,L:L,sh:sh,L2:L2,spr:spr,SL:SL,shadowFbo:null,shadowTex:null,shadowDepth:null,shadowReady:false,pos:0,nrm:1,buf:gl.createBuffer(),model:null,n:0};
   }catch(e){gcGl=false;}
   return gcGl;
 }
@@ -8442,13 +8447,46 @@ function gcModelMats(P){
   return {Rp:Rp,Rl:Rl,ca:ca,M:M,T:T,Mw:gcMm3(Rl,Rm),Tw:[q[0]+ca[0],q[1]+ca[1],q[2]+ca[2]]};
 }
 function gcM3t(A){return [A[0],A[3],A[6],A[1],A[4],A[7],A[2],A[5],A[8]];}
+function gcShadowBasis(K,m,g){
+  var dir=gcLightModeValue()===1?[-0.72,0.30,0.62]:(gcLightModeValue()===2?[0.82,-0.42,0.24]:[-0.45,0.55,0.70]);
+  var dl=Math.hypot(dir[0],dir[1],dir[2])||1;dir=dir.map(function(v){return v/dl;});
+  var right=[dir[1],-dir[0],0],rl=Math.hypot(right[0],right[1])||1;right=right.map(function(v){return v/rl;});
+  var up=[right[1]*dir[2]-right[2]*dir[1],right[2]*dir[0]-right[0]*dir[2],right[0]*dir[1]-right[1]*dir[0]];
+  var b=m.bb,local=[(b.x0+b.x1)/2,(b.y0+b.y1)/2,(b.z0+b.z1)/2],center=gcMv3(K.Mw,local);
+  center=[center[0]+K.Tw[0],center[1]+K.Tw[1],center[2]+K.Tw[2]];
+  var radius=Math.max(1,Math.hypot(b.x1-b.x0,b.y1-b.y0,b.z1-b.z0)*0.58+1);
+  return {right:right,up:up,dir:dir,center:center,radius:radius};
+}
+function gcShadowRender(g,K,m){
+  if(!gcLook().shadows||!g.spr)return null;
+  var gl=g.gl;
+  try{
+    if(!g.shadowReady){
+      var tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,512,512,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      var fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+      var dep=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,dep);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,512,512);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,dep);
+      if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw new Error('shadow framebuffer');
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);g.shadowTex=tex;g.shadowFbo=fbo;g.shadowDepth=dep;g.shadowReady=true;
+    }
+    var B=gcShadowBasis(K,m,g),L=g.SL;
+    gl.bindFramebuffer(gl.FRAMEBUFFER,g.shadowFbo);gl.viewport(0,0,512,512);gl.clearColor(1,1,1,1);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.depthMask(true);gl.disable(gl.BLEND);gl.useProgram(g.spr);
+    gl.bindBuffer(gl.ARRAY_BUFFER,g.buf);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);
+    gl.uniform3fv(L.uRight,B.right);gl.uniform3fv(L.uUp,B.up);gl.uniform3fv(L.uDir,B.dir);gl.uniform3fv(L.uCenter,B.center);gl.uniform1f(L.uRadius,B.radius);
+    gl.drawArrays(gl.TRIANGLES,0,g.n);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    return B;
+  }catch(e){try{gl.bindFramebuffer(gl.FRAMEBUFFER,null);}catch(_){}return null;}
+}
 function gcModelSolid(ctx,P){
   var m=gc.model,g=gcGlInit();
   if(!g||!m||!m.tri||!m.tri.length||m.tri.length/9>400000||!m.bb)return false;
   var gl=g.gl,pw=Math.round(P.W*P.dpr),ph=Math.round(P.H*P.dpr),i;
   if(g.cv.width!==pw||g.cv.height!==ph){g.cv.width=pw;g.cv.height=ph;}
   gcGlBuf(g,m);
-  var K=gcModelMats(P),M=K.M,T=K.T;
+  var K=gcModelMats(P),M=K.M,T=K.T,SB=gcShadowRender(g,K,m);
   var bb=m.bb,R=Math.hypot(Math.max(Math.abs(bb.x0),Math.abs(bb.x1)),Math.max(Math.abs(bb.y0),Math.abs(bb.y1)),Math.max(Math.abs(bb.z0),Math.abs(bb.z1)))+2*Math.hypot(gcAxis.y,gcAxis.z)+1;
   gl.viewport(0,0,pw,ph);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.disable(gl.CULL_FACE);gl.useProgram(g.pr);
@@ -8458,6 +8496,9 @@ function gcModelSolid(ctx,P){
   gl.uniformMatrix3fv(g.L.uM,false,[M[0],M[3],M[6],M[1],M[4],M[7],M[2],M[5],M[8]]);
   gl.uniform3f(g.L.uT,T[0],T[1],T[2]);gl.uniform2f(g.L.uOff,P.ox,P.oy);gl.uniform2f(g.L.uSize,P.W,P.H);gl.uniform1f(g.L.uScale,P.scale);gl.uniform1f(g.L.uK,0.95/R);gl.uniform2f(g.L.uZ,g.z0,1/Math.max(1e-6,g.z1-g.z0));
   gl.uniform3f(g.L.uUp,0,P.cp,P.sp);gl.uniform1f(g.L.uEnv,gcLook().env?1:0);gl.uniform1f(g.L.uLightMode,gcLightModeValue());gl.uniform1f(g.L.uBr,gcModelBr());
+  gl.uniformMatrix3fv(g.L.uMw,false,[K.Mw[0],K.Mw[3],K.Mw[6],K.Mw[1],K.Mw[4],K.Mw[7],K.Mw[2],K.Mw[5],K.Mw[8]]);gl.uniform3f(g.L.uTw,K.Tw[0],K.Tw[1],K.Tw[2]);
+  gl.uniform1f(g.L.uShadowOn,SB?1:0);
+  if(SB){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,g.shadowTex);gl.uniform1i(g.L.uShadowMap,0);gl.uniform3fv(g.L.uShadowRight,SB.right);gl.uniform3fv(g.L.uShadowUp,SB.up);gl.uniform3fv(g.L.uShadowDir,SB.dir);gl.uniform3fv(g.L.uShadowCenter,SB.center);gl.uniform1f(g.L.uShadowRadius,SB.radius);}
   gl.drawArrays(gl.TRIANGLES,0,g.n);
   ctx.save();ctx.globalAlpha=1;ctx.drawImage(g.cv,0,0,P.W,P.H);ctx.restore();
   return true;
@@ -8465,8 +8506,8 @@ function gcModelSolid(ctx,P){
 // ---------- Настройки окружения и света 3D Viewer ----------
 function gcLook(){
   if(!gc.look){
-    var o={env:true,light:'soft'};
-    try{var j=JSON.parse(localStorage.getItem('cncGcLook')||'null');if(j&&typeof j==='object'){if(typeof j.env==='boolean')o.env=j.env;if(['soft','shop','contrast'].indexOf(j.light)>=0)o.light=j.light;}}catch(e){}
+    var o={env:true,light:'soft',shadows:true};
+    try{var j=JSON.parse(localStorage.getItem('cncGcLook')||'null');if(j&&typeof j==='object'){if(typeof j.env==='boolean')o.env=j.env;if(typeof j.shadows==='boolean')o.shadows=j.shadows;if(['soft','shop','contrast'].indexOf(j.light)>=0)o.light=j.light;}}catch(e){}
     gc.look=o;
   }
   return gc.look;
@@ -8477,7 +8518,7 @@ function gcLookToggle(k){
   gcLookUi();gcDraw();
 }
 function gcLookUi(){
-  var L=gcLook(),nm={env:'Окружение'};
+  var L=gcLook(),nm={env:'Окружение',shadows:'Самозатенение'};
   Object.keys(nm).forEach(function(k){
     var el=document.getElementById('gcLk_'+k);if(!el)return;
     el.classList.toggle('active',!!L[k]);el.textContent=(L[k]?'✓ ':'')+nm[k];
@@ -11485,7 +11526,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.95',APP_DATE='30.11.2026';
+var APP_VERSION='v142.96',APP_DATE='30.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
