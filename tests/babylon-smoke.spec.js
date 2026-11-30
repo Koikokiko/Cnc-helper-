@@ -38,24 +38,28 @@ test('Babylon renders a model and enables self-shadowing without a floor or grid
   await expect.poll(async () => { const s=await page.evaluate(() => ({status:gcBabylonState.status,error:gcBabylonState.error}));if(s.status==='failed')throw new Error(s.error||'Babylon failed without details');return s.status; }).toBe('ready');
   await expect.poll(() => page.evaluate(() => !!(gcBabylonState.engine && gcBabylonState.mesh))).toBe(true);
 
-  const state = await page.evaluate(() => ({
-    vertices: gcBabylonState.mesh.getTotalVertices(),
-    perspective: gcBabylonState.camera.mode===BABYLON.Camera.PERSPECTIVE_CAMERA,
-    fov: gcBabylonState.camera.fov,
-    projectionError: (() => {
-      const p=BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(10,10,10),gcBabylonState.mesh.getWorldMatrix());
-      const v=BABYLON.Vector3.Project(p,BABYLON.Matrix.Identity(),gcBabylonState.camera.getTransformationMatrix(),new BABYLON.Viewport(0,0,1,1));
-      const c=document.getElementById('gcBabylonCanvas'),r=c.getBoundingClientRect(),sx=gcBabylonState.engine.getRenderWidth()/r.width,sy=gcBabylonState.engine.getRenderHeight()/r.height,overlay=gc.project3D(p.x,p.y,p.z);
-      return Math.max(Math.abs(v.x/sx-overlay[0]),Math.abs(v.y/sy-overlay[1]));
-    })(),
-    receivesShadows: gcBabylonState.mesh.receiveShadows,
-    casterCount: gcBabylonState.shadow.getShadowMap().renderList.length,
-    meshNames: gcBabylonState.scene.meshes.map(mesh => mesh.name),
-    canvas: {
-      width: document.getElementById('gcBabylonCanvas').width,
-      height: document.getElementById('gcBabylonCanvas').height
-    }
-  }));
+  const state = await page.evaluate(() => {
+    const p=BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(10,10,10),gcBabylonState.mesh.getWorldMatrix());
+    const v=BABYLON.Vector3.Project(p,BABYLON.Matrix.Identity(),gcBabylonState.camera.getTransformationMatrix(),new BABYLON.Viewport(0,0,1,1));
+    const c=document.getElementById('gcBabylonCanvas'),r=c.getBoundingClientRect();
+    const sx=gcBabylonState.engine.getRenderWidth()/r.width,sy=gcBabylonState.engine.getRenderHeight()/r.height;
+    const overlay=gc.project3D(p.x,p.y,p.z);
+    const projectionDebug={info:gc.projectInfo,p:{x:p.x,y:p.y,z:p.z},babylon:{x:v.x,y:v.y,z:v.z},overlay:overlay,
+      rect:{w:r.width,h:r.height},render:{w:gcBabylonState.engine.getRenderWidth(),h:gcBabylonState.engine.getRenderHeight()},
+      scale:{x:sx,y:sy},camera:{x:gcBabylonState.camera.position.x,y:gcBabylonState.camera.position.y,z:gcBabylonState.camera.position.z}};
+    return {
+      vertices: gcBabylonState.mesh.getTotalVertices(),
+      perspective: gcBabylonState.camera.mode===BABYLON.Camera.PERSPECTIVE_CAMERA,
+      fov: gcBabylonState.camera.fov,
+      projectionError: Math.max(Math.abs(v.x/sx-overlay[0]),Math.abs(v.y/sy-overlay[1])),
+      projectionDebug,
+      receivesShadows: gcBabylonState.mesh.receiveShadows,
+      casterCount: gcBabylonState.shadow.getShadowMap().renderList.length,
+      meshNames: gcBabylonState.scene.meshes.map(mesh => mesh.name),
+      canvas: {width:c.width,height:c.height}
+    };
+  });
+  console.log('projection debug',JSON.stringify(state.projectionDebug));
 
   expect(state.vertices).toBeGreaterThan(0);
   expect(state.perspective).toBe(true);
