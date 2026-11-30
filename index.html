@@ -11733,7 +11733,7 @@ function updateLiveA(P){
 }
 function render(P){
  try{
-  var m=gc.model;syncMeshes(m);
+  var m=gc.model;if(m&&m.mode!=='off'&&m.tx&&(!m.tri||!m.xf||m.tri.length/9>400000))return false;syncMeshes(m);
   updateCamera(P);updateLiveA(P);
   var mode=gcLightModeValue(),br=gcModelBr();
   hemi.intensity=(mode===0?1.05:(mode===1?.72:.4))*Math.max(0,br);
