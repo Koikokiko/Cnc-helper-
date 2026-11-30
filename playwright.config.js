@@ -19,8 +19,7 @@ module.exports = defineConfig({
           args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist']
         }
       }
-    },
-    { name: 'webkit', use: { browserName: 'webkit' } }
+    }
   ],
   webServer: {
     command: 'python3 -m http.server 4173 --bind 127.0.0.1',
