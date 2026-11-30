@@ -1,5 +1,9 @@
 name: CNC Helper browser tests
 
+concurrency:
+  group: cnc-helper-browser-tests-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
