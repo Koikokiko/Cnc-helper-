@@ -105,7 +105,7 @@ test('orbit drag, inverted vertical motion, two-finger roll and reset work', asy
     ]), [0,0,0], 0, 'bottom', 'solid');
     gcInit();gcDraw();
   });
-  const drag = await page.evaluate(() => {
+  const drag = await page.evaluate(async () => {
     const c=document.getElementById('gcCanvas'),before={yaw:gc.yaw,pitch:gc.pitch};
     const send=(type,id,x,y)=>c.dispatchEvent(new PointerEvent(type,{
       bubbles:true,cancelable:true,pointerId:id,pointerType:'touch',
@@ -114,11 +114,22 @@ test('orbit drag, inverted vertical motion, two-finger roll and reset work', asy
     send('pointerdown',77,100,100);
     send('pointermove',77,150,130);
     const after={yaw:gc.yaw,pitch:gc.pitch};
-    send('pointerup',77,150,130);gcOrbitStop();
-    return {before:before,after:after};
+    send('pointerup',77,150,130);
+    const afterRelease=gc.yaw;
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const afterInertia=gc.yaw;gcOrbitStop();
+    return {before:before,after:after,afterRelease:afterRelease,afterInertia:afterInertia};
   });
   expect(drag.after.yaw).not.toBe(drag.before.yaw);
   expect(drag.after.pitch).toBeLessThan(drag.before.pitch);
+  expect(drag.afterInertia).not.toBe(drag.afterRelease);
+
+  const snapped = await page.evaluate(async () => {
+    gc.view='iso';gcOrbitStop();gc.yaw=Math.PI/2-.05;gc.pitch=0;gc.roll=0;gcOrbitSnap();
+    await new Promise(resolve=>setTimeout(resolve,220));
+    const yaw=gc.yaw;gcOrbitStop();return yaw;
+  });
+  expect(snapped).toBeCloseTo(Math.PI/2,2);
 
   const roll = await page.evaluate(() => {
     const c = document.getElementById('gcCanvas');
