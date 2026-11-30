@@ -11668,7 +11668,7 @@ try{
  key=new B.DirectionalLight('gcBabylonKey',new B.Vector3(0,0,-1),scene);key.autoCalcShadowZBounds=true;
  fill=new B.PointLight('gcBabylonFill',new B.Vector3(-100,35,80),scene);fill.intensity=.38;fill.range=1200;
  shadow=new B.ShadowGenerator(1024,key);shadow.usePercentageCloserFiltering=true;shadow.setDarkness(.25);shadow.bias=.0005;shadow.normalBias=.02;
- mat=new B.PBRMaterial('gcBabylonModelMaterial',scene);mat.metallic=.72;mat.roughness=.3;mat.albedoColor=new B.Color3(.48,.55,.63);mat.backFaceCulling=false;
+ mat=new B.PBRMaterial('gcBabylonModelMaterial',scene);mat.metallic=.72;mat.roughness=.3;mat.albedoColor=new B.Color3(.48,.55,.63);mat.backFaceCulling=false;mat.separateCullingPass=true;
  // Локальное процедурное окружение — без внешних HDR-файлов и без пола/сетки.
  try{
   var faces=[['#18222d','#a9c5df'],['#18222d','#8da9c5'],['#263442','#dce8f4'],['#0c1118','#7893ae'],['#202b37','#c6d6e6'],['#121a23','#91a9c2']],urls=[];
@@ -11741,7 +11741,7 @@ function render(P){
   key.intensity=(mode===0?1.35:(mode===1?1.65:2.3))*Math.max(0,bright);
   fill.intensity=(mode===0?.38:(mode===1?.28:.18))*Math.max(0,bright);
   key.direction.copyFrom(mode===0?new B.Vector3(0,0,-1):(mode===1?new B.Vector3(-.72,.3,.62):new B.Vector3(.82,-.42,.24)));
-  mat.environmentTexture=gcLook().env?env:null;mat.albedoColor.set(.48,.55,.63);mat.wireframe=!!(gc.model&&gc.model.mode!=='solid');
+  scene.environmentTexture=gcLook().env?env:null;mat.environmentTexture=gcLook().env?env:null;mat.albedoColor.set(.48,.55,.63);mat.wireframe=!!(gc.model&&gc.model.mode!=='solid');
   scene.shadowsEnabled=!!gcLook().shadows;
   if(gc.model&&gc.model.mode!=='off'&&gc.modelBr===0){meshCache.forEach(function(c){c.mesh.setEnabled(false);});}
   else meshCache.forEach(function(c){c.mesh.setEnabled(true);});
