@@ -1,0 +1,28 @@
+name: CNC Helper browser tests
+
+on:
+  push:
+    branches:
+      - main
+      - feature/babylon-main-viewer
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  chromium-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install test dependencies
+        run: npm install
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser tests
+        run: npm run test:e2e
