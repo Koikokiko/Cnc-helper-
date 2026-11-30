@@ -8552,34 +8552,34 @@ function gcBabylonHide(){
   G.root.setEnabled(false);G.scene.render();
 }
 function gcBabylonDraw(P){
-  var G=gcBabylonState,m=gc.model;
+  var G=gcBabylonState,m=gc.model,phase='start';
   if(!window.BABYLON){gcBabylonLoad();return false;}
   if(G.status==='failed')return false;
   try{
-    if(!G.engine)gcBabylonInit();
-    if(!m||m.mode!=='solid'||!m.tri||!m.tri.length||m.tri.length/9>400000){gcBabylonHide();return false;}
-    gcBabylonBuildModel(m);G.root.setEnabled(true);
-    var B=window.BABYLON,K=gcModelMats(P),M=K.Mw,T=K.Tw;
+    phase='init';if(!G.engine)gcBabylonInit();
+    phase='model-check';if(!m||m.mode!=='solid'||!m.tri||!m.tri.length||m.tri.length/9>400000){gcBabylonHide();return false;}
+    phase='build-model';gcBabylonBuildModel(m);G.root.setEnabled(true);
+    phase='model-transform';var B=window.BABYLON,K=gcModelMats(P),M=K.Mw,T=K.Tw;
     var mat=B.Matrix.FromValues(M[0],M[1],M[2],0,M[3],M[4],M[5],0,M[6],M[7],M[8],0,T[0],T[1],T[2],1);
     var sc=new B.Vector3(1,1,1),rot=new B.Quaternion(),pos=new B.Vector3();
     mat.decompose(sc,rot,pos);G.root.scaling.copyFrom(sc);G.root.rotationQuaternion.copyFrom(rot);G.root.position.copyFrom(pos);
     var yaw=gc.view==='iso'?gc.yaw:0,pitch=gc.view==='iso'?gc.pitch:(gc.view==='top'?Math.PI/2:0);
     var cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
     var right0=new B.Vector3(cy,-sy,0),up0=new B.Vector3(sp*sy,sp*cy,cp),roll=P.roll||0,cr=Math.cos(roll),sr=Math.sin(roll),right=right0.scale(cr).add(up0.scale(sr)),up=right0.scale(-sr).add(up0.scale(cr)),forward=B.Vector3.Cross(right,up).normalize();
-    var targetR=(P.W/2-P.ox)/P.scale,targetU=(P.oy-P.H/2)/P.scale;
+    phase='camera';var safeScale=Math.max(1e-6,Math.abs(P.scale)||1),targetR=(P.W/2-P.ox)/safeScale,targetU=(P.oy-P.H/2)/safeScale;
     var target=right.scale(targetR).add(up.scale(targetU));
     G.camera.mode=B.Camera.PERSPECTIVE_CAMERA;G.camera.fov=.78;G.camera.minZ=.1;G.camera.maxZ=50000;
-    var focal=(P.H/2)/Math.tan(G.camera.fov/2),distance=focal/P.scale;
+    var focal=(P.H/2)/Math.tan(G.camera.fov/2),distance=focal/safeScale;if(!Number.isFinite(distance)||distance<=0)distance=1000;
     G.camera.upVector.copyFrom(up);G.camera.position.copyFrom(target.add(forward.scale(distance)));G.camera.setTarget(target);
-    var br=gcModelBr(),lm=gcLightModeValue();
+    phase='lighting';var br=gcModelBr(),lm=gcLightModeValue();
     var cfg=[{h:1.05,k:1.35,f:.38,d:[-.45,.55,.70]},{h:.72,k:1.65,f:.20,d:[-.72,.30,.62]},{h:.40,k:2.30,f:.72,d:[.82,-.42,.24]}][lm]||{h:1.05,k:1.35,f:.38,d:[-.45,.55,.70]};
     gcBabylonSetShadows(gcLook().shadows);
     G.hemi.intensity=cfg.h*br;G.key.intensity=cfg.k*br;G.key.direction.set(cfg.d[0],cfg.d[1],cfg.d[2]);
     G.fill.intensity=cfg.f*br;G.fill.position.set(-100,35,80);G.scene.environmentIntensity=gcLook().env?1.05:0;
-    var cv=G.engine.getRenderingCanvas(),cw=cv.clientWidth,ch=cv.clientHeight;
+    phase='resize';var cv=G.engine.getRenderingCanvas(),cw=cv.clientWidth,ch=cv.clientHeight;
     if(cw!==G.w||ch!==G.h){G.engine.resize();G.w=cw;G.h=ch;}
-    G.scene.render();gcBabylonSetShadows(gcLook().shadows);return true;
-  }catch(e){G.status='failed';G.error=(e&&e.name?e.name:'Error')+': '+(e&&e.message?e.message:String(e))+'\n'+(e&&e.stack?e.stack:'');try{console.error('Babylon draw failed',G.error);}catch(x){}return false;}
+    phase='scene-render';G.scene.render();phase='shadow-sync';gcBabylonSetShadows(gcLook().shadows);return true;
+  }catch(e){G.status='failed';G.error=phase+' | '+(e&&e.name?e.name:'Error')+': '+(e&&e.message?e.message:String(e))+'\n'+(e&&e.stack?e.stack:'')+'\nP='+JSON.stringify({W:P.W,H:P.H,scale:P.scale,ox:P.ox,oy:P.oy});try{console.error('Babylon draw failed',G.error);}catch(x){}return false;}
 }
 
 function gcModelSolid(ctx,P){
@@ -9794,7 +9794,7 @@ function gcDraw(){
   if(!P.length){gcBabylonHide();ctx.fillStyle='#9fb2c8';ctx.font='13px -apple-system, sans-serif';ctx.textAlign='center';ctx.fillText('В этом коде нет движений для показа',W/2,H/2);ctx.textAlign='left';gcReadouts(null,0);return;}
   var yaw=gc.view==='iso'?gc.yaw:0,pitch=gc.view==='iso'?gc.pitch:(gc.view==='top'?Math.PI/2:0);
   var cyw=Math.cos(yaw),syw=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
-  var roll=gc.roll||0,cr=Math.cos(roll),sr=Math.sin(roll),usePerspective=!!(gcBabylonState&&gcBabylonState.engine&&gcBabylonState.status==='ready'),fov=.78,focal=(H/2)/Math.tan(fov/2),distance=focal/scale,targetR=(W/2-ox)/scale,targetU=(oy-H/2)/scale;
+  var roll=gc.roll||0,cr=Math.cos(roll),sr=Math.sin(roll),usePerspective=!!(gcBabylonState&&gcBabylonState.engine&&gcBabylonState.status==='ready'),fov=.78,safeScale=Math.max(1e-6,Math.abs(scale)||1),focal=(H/2)/Math.tan(fov/2),distance=focal/safeScale,targetR=(W/2-ox)/safeScale,targetU=(oy-H/2)/safeScale;
   var pr=function(x,y,z){var xr=x*cyw-y*syw,yr=x*syw+y*cyw,up=z*cp+yr*sp,rx=xr*cr+up*sr,uy=-xr*sr+up*cr;if(usePerspective){var depth=distance-(-cp*syw*x-cp*cyw*y+sp*z);if(depth<.01)depth=.01;return [W/2+focal*(rx-targetR)/depth,H/2-focal*(uy-targetU)/depth];}return [ox+scale*rx,oy-scale*uy];};
   gc.project3D=pr;
   var xs=[],ys=[],bf=gcModelFitBox(b);
