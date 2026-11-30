@@ -35,7 +35,7 @@ test('Babylon renders a model and enables self-shadowing without a floor or grid
     gcDraw();
   });
 
-  await expect.poll(() => page.evaluate(() => gcBabylonState.status)).toBe('ready');
+  await expect.poll(async () => { const s=await page.evaluate(() => ({status:gcBabylonState.status,error:gcBabylonState.error}));if(s.status==='failed')throw new Error(s.error||'Babylon failed without details');return s.status; }).toBe('ready');
   await expect.poll(() => page.evaluate(() => !!(gcBabylonState.engine && gcBabylonState.mesh))).toBe(true);
 
   const state = await page.evaluate(() => ({
