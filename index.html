@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v142.100 | GPT-6 | 30.11.2026 | Переключатель «Самозатенение» подключён к Babylon mesh.receiveShadows; сохранены отдельные настройки яркости, прозрачности и рёбер.
   v142.99 | GPT-6 | 30.11.2026 | Добавлены отдельные настройки прозрачности модели и рёбер Babylon; яркость 0–150% сохранена, самозатенение остаётся отдельной настройкой.
   v142.98 | GPT-6 | 30.11.2026 | Перенесено орбитальное управление камеры на Babylon-сцену: инерция, доводка к 0°/90°, двухпальцевые сдвиг/масштаб/крен; вертикальный жест инвертирован. Проверено Chromium.
   v142.97 | GPT-6 | 30.11.2026 | Начат перенос 3D-рендерера на Babylon.js: добавлена отдельная сцена модели с сохранением Canvas-траекторий и резервного WebGL-рендерера. Проверка браузера и iPhone ещё не выполнена.
@@ -8568,6 +8569,7 @@ function gcBabylonDraw(P){
     G.camera.orthoTop=P.H/(2*P.scale);G.camera.orthoBottom=-P.H/(2*P.scale);
     var br=gcModelBr(),lm=gcLightModeValue();
     var cfg=[{h:1.05,k:1.35,f:.38,d:[-.45,.55,.70]},{h:.72,k:1.65,f:.20,d:[-.72,.30,.62]},{h:.40,k:2.30,f:.72,d:[.82,-.42,.24]}][lm]||{h:1.05,k:1.35,f:.38,d:[-.45,.55,.70]};
+    G.mesh.receiveShadows=!!gcLook().shadows;
     G.hemi.intensity=cfg.h*br;G.key.intensity=cfg.k*br;G.key.direction.set(cfg.d[0],cfg.d[1],cfg.d[2]);
     G.fill.intensity=cfg.f*br;G.fill.position.set(-100,35,80);G.scene.environmentIntensity=gcLook().env?1.05:0;
     var cv=G.engine.getRenderingCanvas(),cw=cv.clientWidth,ch=cv.clientHeight;
@@ -11676,7 +11678,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.99',APP_DATE='30.11.2026';
+var APP_VERSION='v142.100',APP_DATE='30.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
