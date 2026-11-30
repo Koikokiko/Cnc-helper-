@@ -58,7 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
-  v142.94 | GPT-6 | 30.11.2026 | Перенос Babylon Lab, этап 1: старый пол и мелкая сетка заменены крупной сеткой 12×12 по образцу теста; фон заменён на чёрно-серый вертикальный градиент; повышено разрешение мягкой тени. Привязка, траектории и яркость 0–150% сохранены.
+  v142.95 | GPT-6 | 30.11.2026 | Полностью убрана сетка пола и тень-проекция под моделью; удалены их переключатели и код отрисовки. Оставлены фон, окружение, режимы света, яркость 0–150%, модель и траектории. Самозатенение модели будет отдельным этапом.
   v142.92 | Claude | 29.11.2026 | Возвращены «В корзину» в меню файла (с предупреждением о карточках деталей) и «Корзина» в «Управлении диском». Нужен api-update.
   v142.91 | Claude | 29.11.2026 | Исправления B1–B7: комментарий в «Деталях» не теряет курсор; массовое переименование берёт все отмеченные программы и даёт имя «O0136 (НАЗВАНИЕ).nc»; отправка в облако программы без расширения; устаревший ответ не затирает карточку; загрузка в карточку файла без расширения; номера новых фото не повторяют имеющиеся в облаке. B8: свет в babylon-lab.html. Нужен api-update.
   v142.90 | GPT-6 | 29.11.2026 | Исправлен селектор кнопки «Назад» в полноэкранных страницах управления диском; устранена ошибка JavaScript при их открытии.
@@ -2848,9 +2848,7 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
         <button type="button" id="gcLk_light_contrast" onclick="gcLightSet('contrast')">Контраст</button>
       </div>
       <div class="cnc3d-views">
-        <button type="button" id="gcLk_grid" class="active" onclick="gcLookToggle('grid')">✓ Сетка (пол)</button>
         <button type="button" id="gcLk_env" class="active" onclick="gcLookToggle('env')">✓ Окружение</button>
-        <button type="button" id="gcLk_shadow" class="active" onclick="gcLookToggle('shadow')">✓ Тени</button>
       </div>
       <div class="gc-model" id="gcModelBox">
         <div class="gc-axis-title">Модель детали</div>
@@ -8464,11 +8462,11 @@ function gcModelSolid(ctx,P){
   ctx.save();ctx.globalAlpha=1;ctx.drawImage(g.cv,0,0,P.W,P.H);ctx.restore();
   return true;
 }
-// ---------- v142.30: пол (сетка), тень детали, карта окружения; переключатели «Вид» в ⚙ ----------
+// ---------- Настройки окружения и света 3D Viewer ----------
 function gcLook(){
   if(!gc.look){
-    var o={grid:true,env:true,shadow:true,light:'soft'};
-    try{var j=JSON.parse(localStorage.getItem('cncGcLook')||'null');if(j&&typeof j==='object'){['grid','env','shadow'].forEach(function(k){if(typeof j[k]==='boolean')o[k]=j[k];});if(['soft','shop','contrast'].indexOf(j.light)>=0)o.light=j.light;}}catch(e){}
+    var o={env:true,light:'soft'};
+    try{var j=JSON.parse(localStorage.getItem('cncGcLook')||'null');if(j&&typeof j==='object'){if(typeof j.env==='boolean')o.env=j.env;if(['soft','shop','contrast'].indexOf(j.light)>=0)o.light=j.light;}}catch(e){}
     gc.look=o;
   }
   return gc.look;
@@ -8479,7 +8477,7 @@ function gcLookToggle(k){
   gcLookUi();gcDraw();
 }
 function gcLookUi(){
-  var L=gcLook(),nm={grid:'Сетка (пол)',env:'Окружение',shadow:'Тени'};
+  var L=gcLook(),nm={env:'Окружение'};
   Object.keys(nm).forEach(function(k){
     var el=document.getElementById('gcLk_'+k);if(!el)return;
     el.classList.toggle('active',!!L[k]);el.textContent=(L[k]?'✓ ':'')+nm[k];
@@ -8488,65 +8486,6 @@ function gcLookUi(){
 }
 function gcLightModeValue(){var k=gcLook().light;return k==='shop'?1:(k==='contrast'?2:0);}
 function gcLightSet(mode){if(['soft','shop','contrast'].indexOf(mode)<0)return;var L=gcLook();L.light=mode;try{localStorage.setItem('cncGcLook',JSON.stringify(L));}catch(e){}gcLookUi();gcDraw();}
-var gcLookCv={};
-function gcLookCanvas(id,w,h){
-  var c=gcLookCv[id];if(!c){c=gcLookCv[id]=document.createElement('canvas');}
-  if(c.width!==w||c.height!==h){c.width=w;c.height=h;}
-  return c;
-}
-// Высота пола: низ модели, а без модели — низ рабочей зоны программы
-function gcFloorZ(b){
-  var m=gc.model;
-  if(m&&m.bb&&m.mode!=='off')return m.bb.z0;
-  return b.z0;
-}
-function gcFloorDraw(ctx,S,P,b){
-  var L=gcLook();if(!L.grid&&!L.shadow)return;
-  var bf=gcModelFitBox(b),zf=gcFloorZ(b),W=P.W,H=P.H,dpr=P.dpr;
-  var sp=Math.max(bf.x1-bf.x0,bf.y1-bf.y0,10),step=mill3dNiceStep(sp/6);
-  var cx=(bf.x0+bf.x1)/2,cy=(bf.y0+bf.y1)/2,half=step*6;
-  var x0=cx-half,x1=cx+half,y0=cy-half,y1=cy+half;
-  var fc=gcLookCanvas('floor',Math.round(W*dpr),Math.round(H*dpr)),fx=fc.getContext('2d');
-  fx.setTransform(dpr,0,0,dpr,0,0);fx.clearRect(0,0,W,H);
-  // Сетка по образцу Babylon Lab: одна крупная сетка примерно 12 × 12,
-  // без старой заливки пола, мелкой вторичной сетки и радиального затухания.
-  if(L.grid){
-    fx.beginPath();
-    for(var k=0;k<=12;k++){
-      var X=x0+k*step,a1=S(X,y0,zf),a2=S(X,y1,zf);
-      fx.moveTo(a1[0],a1[1]);fx.lineTo(a2[0],a2[1]);
-      var Y=y0+k*step,c1=S(x0,Y,zf),c2=S(x1,Y,zf);
-      fx.moveTo(c1[0],c1[1]);fx.lineTo(c2[0],c2[1]);
-    }
-    fx.strokeStyle='rgba(170,190,220,0.55)';fx.lineWidth=0.9;fx.stroke();
-  }
-  ctx.drawImage(fc,0,0,W,H);
-  if(L.shadow)gcShadowDraw(ctx,P,zf);
-}
-// Тень: проекция тела на пол по лучу света (мировой свет сверху-слева-спереди), мягкий край — через ступенчатое уменьшение
-function gcShadowDraw(ctx,P,zf){
-  var m=gc.model,g=gcGlInit();
-  if(!g||!g.sh||!m||m.mode!=='solid'||!m.tri||!m.tri.length||m.tri.length/9>150000||!m.bb)return;
-  var gl=g.gl,pw=Math.round(P.W*P.dpr),ph=Math.round(P.H*P.dpr);
-  if(g.cv.width!==pw||g.cv.height!==ph){g.cv.width=pw;g.cv.height=ph;}
-  gcGlBuf(g,m);
-  var K=gcModelMats(P),Ln=Math.hypot(0.35,0.30,0.89),L2=g.L2;
-  gl.viewport(0,0,pw,ph);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
-  gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(g.sh);
-  gl.bindBuffer(gl.ARRAY_BUFFER,g.buf);
-  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);
-  gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12);
-  gl.uniformMatrix3fv(L2.uMw,false,gcM3t(K.Mw));gl.uniform3f(L2.uTw,K.Tw[0],K.Tw[1],K.Tw[2]);gl.uniformMatrix3fv(L2.uRp,false,gcM3t(K.Rp));
-  gl.uniform3f(L2.uL,0.35/Ln,-0.30/Ln,-0.89/Ln);gl.uniform1f(L2.uZf,zf);
-  gl.uniform2f(L2.uOff,P.ox,P.oy);gl.uniform2f(L2.uSize,P.W,P.H);gl.uniform1f(L2.uScale,P.scale);
-  gl.drawArrays(gl.TRIANGLES,0,g.n);
-  var w1=Math.max(8,Math.round(P.W/2)),h1=Math.max(8,Math.round(P.H/2)),w2=Math.max(4,Math.round(w1/2)),h2=Math.max(4,Math.round(h1/2));
-  var c1=gcLookCanvas('sh1',w1,h1),x1=c1.getContext('2d'),c2=gcLookCanvas('sh2',w2,h2),x2=c2.getContext('2d');
-  x1.clearRect(0,0,w1,h1);x1.imageSmoothingEnabled=true;x1.drawImage(g.cv,0,0,w1,h1);
-  x2.clearRect(0,0,w2,h2);x2.imageSmoothingEnabled=true;x2.drawImage(c1,0,0,w2,h2);
-  ctx.save();ctx.imageSmoothingEnabled=true;try{ctx.imageSmoothingQuality='high';}catch(e){}
-  ctx.globalAlpha=0.55;ctx.drawImage(c2,0,0,P.W,P.H);ctx.restore();
-}
 // Яркость модели 0…1.5 (0–150%, по умолчанию 0.5), хранится в localStorage
 function gcModelBr(){
   if(gc.modelBr==null){var v=0.5;try{var x=parseFloat(localStorage.getItem('cncGcMdlBr'));if(Number.isFinite(x)&&x>=0&&x<=1.5)v=x;}catch(e){}gc.modelBr=v;}
@@ -9686,7 +9625,6 @@ function gcDraw(){
   };
   ctx.save();ctx.beginPath();ctx.rect(0,padT-6,W,H-padT+6);ctx.clip();
   var VP={W:W,H:H,dpr:dpr,ox:ox,oy:oy,scale:scale,cyw:cyw,syw:syw,cp:cp,sp:sp,liveA:liveA};
-  if(gc.view==='iso'&&sp>0.03){try{gcFloorDraw(ctx,S,VP,b);}catch(e){}}   // v142.30: пол и тень под всем остальным
   // Сетка / каркас как в v60
   ctx.font='10px -apple-system, sans-serif';
   var plan=(gc.view==='top');
@@ -11547,7 +11485,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.94',APP_DATE='30.11.2026';
+var APP_VERSION='v142.95',APP_DATE='30.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
