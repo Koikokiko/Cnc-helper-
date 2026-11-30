@@ -55,3 +55,48 @@ test('Babylon renders a model and enables self-shadowing without a floor or grid
   expect(state.canvas.height).toBeGreaterThan(0);
   expect(pageErrors).toEqual([]);
 });
+
+test('orbit drag, inverted vertical motion, two-finger roll and reset work', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    document.getElementById('gcodeView').classList.add('active');
+    gcModelBuild('gesture smoke model', new Float32Array([
+      0,0,0, 40,0,0, 0,40,0,
+      0,0,0, 0,40,0, 0,0,40,
+      0,0,0, 0,0,40, 40,0,0,
+      40,0,0, 0,0,40, 0,40,0
+    ]), [0,0,0], 0, 'bottom', 'solid');
+    gcInit();gcDraw();
+  });
+  const box = await page.locator('#gcCanvas').boundingBox();
+  const before = await page.evaluate(() => ({ yaw: gc.yaw, pitch: gc.pitch }));
+  await page.mouse.move(box.x + 90, box.y + 110);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 140, box.y + 140, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => gc.yaw)).not.toBe(before.yaw);
+  const afterDrag = await page.evaluate(() => gc.pitch);
+  expect(afterDrag).toBeLessThan(before.pitch);
+
+  const roll = await page.evaluate(() => {
+    const c = document.getElementById('gcCanvas');
+    const send = (type,id,x,y) => c.dispatchEvent(new PointerEvent(type,{
+      bubbles:true,cancelable:true,pointerId:id,pointerType:'touch',
+      clientX:x,clientY:y,buttons:type==='pointerup'?0:1
+    }));
+    send('pointerdown',101,120,120);
+    send('pointerdown',102,220,120);
+    send('pointermove',102,190,170);
+    const value=gc.roll;
+    send('pointerup',102,190,170);
+    send('pointerup',101,120,120);
+    gcOrbitStop();
+    return value;
+  });
+  expect(Math.abs(roll)).toBeGreaterThan(0.1);
+  await page.evaluate(() => gcResetView());
+  const reset = await page.evaluate(() => ({ yaw: gc.yaw, pitch: gc.pitch, roll: gc.roll }));
+  expect(reset.yaw).toBeCloseTo(-0.6, 2);
+  expect(reset.pitch).toBeCloseTo(0.6, 2);
+  expect(reset.roll).toBe(0);
+});
