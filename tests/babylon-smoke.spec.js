@@ -18,6 +18,8 @@ test('Babylon renders a model and enables self-shadowing without a floor or grid
   page.on('pageerror', error => pageErrors.push(error.message));
 
   await page.goto('/');
+  const hasWebGL = await page.evaluate(() => { const c=document.createElement('canvas');return !!(c.getContext('webgl2')||c.getContext('webgl')); });
+  test.skip(!hasWebGL, 'WebGL недоступен в текущем браузерном окружении');
   await page.evaluate(() => {
     document.getElementById('gcodeView').classList.add('active');
     if (typeof gcModelBuild !== 'function' || typeof gcDraw !== 'function') {
