@@ -2856,7 +2856,7 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
       <div class="gc-model" id="gcModelBox">
         <div class="gc-axis-title">Модель детали</div>
         <div class="gc-stock" style="grid-template-columns:1fr;margin-bottom:8px">
-          <div><label for="gcMdBr">Яркость модели: <span id="gcMdBrVal">50%</span></label><input id="gcMdBr" type="range" min="0" max="150" step="5" value="50" oninput="gcModelBrSet(this.value/100)"></div>
+          <div><label for="gcMdBr">Яркость модели: <span id="gcMdBrVal">100%</span></label><input id="gcMdBr" type="range" min="0" max="150" step="5" value="100" oninput="gcModelBrSet(this.value/100)"></div>
         </div>
         <input type="file" id="gcModelFile" hidden onchange="gcModelPick(this)">
         <div class="cnc3d-views" style="margin-top:0">
@@ -8528,13 +8528,13 @@ function gcLookUi(){
 }
 function gcLightModeValue(){var k=gcLook().light;return k==='shop'?1:(k==='contrast'?2:0);}
 function gcLightSet(mode){if(['soft','shop','contrast'].indexOf(mode)<0)return;var L=gcLook();L.light=mode;try{localStorage.setItem('cncGcLook',JSON.stringify(L));}catch(e){}gcLookUi();gcDraw();}
-// Яркость модели 0…1.5 (0–150%, по умолчанию 0.5), хранится в localStorage
+// Яркость модели 0…1.5 (0–150%, по умолчанию 1.0), хранится в localStorage
 function gcModelBr(){
-  if(gc.modelBr==null){var v=0.5;try{var x=parseFloat(localStorage.getItem('cncGcMdlBr'));if(Number.isFinite(x)&&x>=0&&x<=1.5)v=x;}catch(e){}gc.modelBr=v;}
+  if(gc.modelBr==null){var v=1;try{var x=parseFloat(localStorage.getItem('cncGcMdlBr'));if(Number.isFinite(x)&&x>=0&&x<=1.5)v=x;}catch(e){}gc.modelBr=v;}
   return gc.modelBr;
 }
 function gcModelBrSet(v){
-  v=Number(v);if(!Number.isFinite(v))v=0.5;v=Math.max(0,Math.min(1.5,v));gc.modelBr=v;
+  v=Number(v);if(!Number.isFinite(v))v=1;v=Math.max(0,Math.min(1.5,v));gc.modelBr=v;
   try{localStorage.setItem('cncGcMdlBr',String(v));}catch(e){}
   gcModelBrUi();gcDraw();
 }
