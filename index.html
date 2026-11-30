@@ -8389,7 +8389,7 @@ function gcGlInit(){
     if(!gl)return gcGl;
     var vs='attribute vec3 a_pos;attribute vec3 a_nrm;uniform mat3 uM;uniform vec3 uT;uniform vec2 uOff;uniform vec2 uSize;uniform float uScale;uniform float uK;uniform vec2 uZ;uniform mat3 uMw;uniform vec3 uTw;varying vec3 vN;varying float vH;varying vec3 vWorld;void main(){vec3 world=uMw*a_pos+uTw;vWorld=world;vec3 v=uM*a_pos+uT;float sx=uOff.x+v.x*uScale;float sy=uOff.y-v.y*uScale;gl_Position=vec4(sx/uSize.x*2.0-1.0,1.0-sy/uSize.y*2.0,-v.z*uK,1.0);vN=uM*a_nrm;vH=(a_pos.z-uZ.x)*uZ.y;}';
     // v142.30: свет «небо/земля» по мировой оси Z (верх светлый, низ тёмный) + боковой ключевой свет + отражение процедурной карты окружения
-    var fs='precision mediump float;varying vec3 vN;varying float vH;varying vec3 vWorld;uniform vec3 uUp;uniform float uEnv;uniform float uLightMode;uniform float uBr;uniform float uShadowOn;uniform sampler2D uShadowMap;uniform vec3 uShadowRight;uniform vec3 uShadowUp;uniform vec3 uShadowDir;uniform vec3 uShadowCenter;uniform float uShadowRadius;float unpackDepth(vec4 c){return dot(c,vec4(1.0/16777216.0,1.0/65536.0,1.0/256.0,1.0));}void main(){'
+    var fs='precision mediump float;varying vec3 vN;varying float vH;varying vec3 vWorld;uniform vec3 uUp;uniform float uEnv;uniform float uLightMode;uniform float uBr;uniform float uShadowOn;uniform sampler2D uShadowMap;uniform vec3 uShadowRight;uniform vec3 uShadowUp;uniform vec3 uShadowDir;uniform vec3 uShadowCenter;uniform float uShadowRadius;float unpackDepth(vec4 c){return c.r+c.g/256.0;}void main(){'
       +'vec3 n=normalize(vN);if(n.z<0.0)n=-n;'
       +'float u=dot(n,uUp);'
       +'vec3 low=vec3(0.10,0.11,0.15),high=vec3(0.74,0.79,0.88),ld=normalize(vec3(-0.45,0.55,0.70));float keyPower=0.26,hemiPower=0.95;'
@@ -8414,8 +8414,8 @@ function gcGlInit(){
     var pr=mp(vs,fs),L={};
     ['uM','uT','uOff','uSize','uScale','uK','uZ','uUp','uEnv','uLightMode','uBr','uMw','uTw','uShadowOn','uShadowMap','uShadowRight','uShadowUp','uShadowDir','uShadowCenter','uShadowRadius'].forEach(function(n){L[n]=gl.getUniformLocation(pr,n);});
     var svs='attribute vec3 a_pos;uniform vec3 uRight;uniform vec3 uUp;uniform vec3 uDir;uniform vec3 uCenter;uniform float uRadius;varying float vDepth;void main(){vec3 d=a_pos-uCenter;vec3 q=vec3(dot(d,uRight),dot(d,uUp),dot(d,uDir));vDepth=q.z/uRadius*0.5+0.5;gl_Position=vec4(q.x/uRadius,q.y/uRadius,q.z/uRadius,1.0);}';
-    var sfs='precision mediump float;varying float vDepth;vec4 packDepth(float v){const vec4 sh=vec4(16777216.0,65536.0,256.0,1.0);const vec4 mask=vec4(0.0,0.00390625,0.00390625,0.00390625);vec4 r=fract(v*sh);r-=r.xxyz*mask;return r;}void main(){gl_FragColor=packDepth(clamp(vDepth,0.0,1.0));}';
-    var spr=mp(svs,sfs),SL={};['uRight','uUp','uDir','uCenter','uRadius'].forEach(function(n){SL[n]=gl.getUniformLocation(spr,n);});
+    var sfs='precision mediump float;varying float vDepth;vec2 packDepth(float v){vec2 r=fract(v*vec2(1.0,256.0));r.x-=r.y/256.0;return r;}void main(){vec2 d=packDepth(clamp(vDepth,0.0,1.0));gl_FragColor=vec4(d,0.0,1.0);}';
+    var spr=null,SL={};try{spr=mp(svs,sfs);['uRight','uUp','uDir','uCenter','uRadius'].forEach(function(n){SL[n]=gl.getUniformLocation(spr,n);});}catch(e3){spr=null;SL={};}
     var sh=null,L2={};
     try{sh=mp(vs2,fs2);['uMw','uTw','uRp','uL','uZf','uOff','uSize','uScale'].forEach(function(n){L2[n]=gl.getUniformLocation(sh,n);});}catch(e2){sh=null;}
     gcGl={cv:cv,gl:gl,pr:pr,L:L,sh:sh,L2:L2,spr:spr,SL:SL,shadowFbo:null,shadowTex:null,shadowDepth:null,shadowReady:false,pos:0,nrm:1,buf:gl.createBuffer(),model:null,n:0};
