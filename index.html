@@ -8579,7 +8579,7 @@ function gcBabylonDraw(P){
     var cv=G.engine.getRenderingCanvas(),cw=cv.clientWidth,ch=cv.clientHeight;
     if(cw!==G.w||ch!==G.h){G.engine.resize();G.w=cw;G.h=ch;}
     G.scene.render();gcBabylonSetShadows(gcLook().shadows);return true;
-  }catch(e){G.status='failed';return false;}
+  }catch(e){G.status='failed';G.error=String(e&&e.stack||e);try{console.error('Babylon draw failed',G.error);}catch(x){}return false;}
 }
 
 function gcModelSolid(ctx,P){
