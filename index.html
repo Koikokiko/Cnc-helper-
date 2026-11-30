@@ -11668,6 +11668,13 @@ try{
  key=new B.DirectionalLight('gcBabylonKey',new B.Vector3(-.45,.55,.7),scene);key.autoCalcShadowZBounds=true;
  shadow=new B.ShadowGenerator(1024,key);shadow.usePercentageCloserFiltering=true;shadow.setDarkness(.25);shadow.bias=.0005;shadow.normalBias=.02;
  mat=new B.StandardMaterial('gcBabylonModelMaterial',scene);mat.diffuseColor=new B.Color3(.58,.67,.8);mat.specularColor=new B.Color3(.45,.5,.58);mat.specularPower=64;mat.backFaceCulling=false;
+ // Локальное процедурное окружение — без внешних HDR-файлов и без пола/сетки.
+ try{
+  var faces=[['#18222d','#a9c5df'],['#18222d','#8da9c5'],['#263442','#dce8f4'],['#0c1118','#7893ae'],['#202b37','#c6d6e6'],['#121a23','#91a9c2']],urls=[];
+  faces.forEach(function(c,i){var cv=document.createElement('canvas');cv.width=cv.height=256;var cx=cv.getContext('2d'),g=cx.createLinearGradient(0,0,256,256);g.addColorStop(0,c[0]);g.addColorStop(.58,'#303e4d');g.addColorStop(1,c[1]);cx.fillStyle=g;cx.fillRect(0,0,256,256);cx.save();cx.globalAlpha=.5;cx.shadowBlur=34;cx.shadowColor='#eef6ff';cx.fillStyle='#d9e8f7';cx.fillRect(i%2?34:154,52,68,118);cx.restore();urls.push(cv.toDataURL('image/png'));});
+  var env=B.CubeTexture.CreateFromImages(urls,scene,false,function(){try{scene.render();}catch(e){}});
+  env.gammaSpace=false;scene.environmentTexture=env;mat.reflectionTexture=env;mat.reflectionColor=new B.Color3(.34,.38,.44);
+ }catch(envError){};
 }catch(e){try{if(engine)engine.dispose();}catch(_){}bc.remove();return;}
 function clearMeshes(){meshCache.forEach(function(c){try{shadow.removeShadowCaster(c.mesh);c.mesh.dispose(false,true);c.pivot.dispose();}catch(e){}});meshCache=[];}
 function snapList(m){
@@ -11692,7 +11699,7 @@ function makeMesh(m,item){
  mesh.setVerticesData(B.VertexBuffer.PositionKind,positions,false,3);
  mesh.setVerticesData(B.VertexBuffer.NormalKind,normals,false,3);
  mesh.setIndices(indices);
- mesh.material=mat;mesh.parent=pivot;mesh.receiveShadows=true;shadow.addShadowCaster(mesh);
+ mesh.material=mat;mesh.parent=pivot;mesh.isPickable=false;mesh.receiveShadows=true;shadow.addShadowCaster(mesh);
  return {key:item.key,name:item.name,pivot:pivot,mesh:mesh};
 }
 function syncMeshes(m){
