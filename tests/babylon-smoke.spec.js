@@ -68,14 +68,16 @@ test('Babylon renders a model and enables self-shadowing without a floor or grid
   expect(appearance.opacityLabel).toBe('35%');
   expect(appearance.brightnessMax).toBe('150');
   await page.evaluate(() => { gcLook().shadows=true;gcDraw();gcLookToggle('shadows'); });
-  const shadowOff = await page.evaluate(() => ({look:gcLook().shadows,receive:gcBabylonState.mesh.receiveShadows,mode:gc.model.mode,root:gcBabylonState.root.isEnabled(),points:gc.pts.length}));
+  const shadowOff = await page.evaluate(() => ({look:gcLook().shadows,receive:gcBabylonState.mesh.receiveShadows,casters:gcBabylonState.shadow.getShadowMap().renderList.length,mode:gc.model.mode,root:gcBabylonState.root.isEnabled(),points:gc.pts.length}));
   await page.evaluate(() => gcLookToggle('shadows'));
-  const shadowOn = await page.evaluate(() => ({look:gcLook().shadows,receive:gcBabylonState.mesh.receiveShadows}));
+  const shadowOn = await page.evaluate(() => ({look:gcLook().shadows,receive:gcBabylonState.mesh.receiveShadows,casters:gcBabylonState.shadow.getShadowMap().renderList.length}));
   console.log('shadow toggle diagnostic', shadowOff, shadowOn);
   expect(shadowOff.look).toBe(false);
   expect(shadowOff.receive).toBe(false);
+  expect(shadowOff.casters).toBe(0);
   expect(shadowOn.look).toBe(true);
   expect(shadowOn.receive).toBe(true);
+  expect(shadowOn.casters).toBeGreaterThan(0);
   expect(pageErrors).toEqual([]);
 });
 
