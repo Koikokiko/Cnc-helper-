@@ -9797,7 +9797,7 @@ function gcDraw(){
   var cyw=Math.cos(yaw),syw=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
   var roll=gc.roll||0,cr=Math.cos(roll),sr=Math.sin(roll),usePerspective=!!(gcBabylonState&&gcBabylonState.engine&&gcBabylonState.status==='ready'),fov=.78,safeScale=Math.max(1e-6,Math.abs(scale)||1),focal=(H/2)/Math.tan(fov/2),distance=focal/safeScale,targetR=(W/2-ox)/safeScale,targetU=(oy-H/2)/safeScale;
   var pr=function(x,y,z){var xr=x*cyw-y*syw,yr=x*syw+y*cyw,up=z*cp+yr*sp,rx=xr*cr+up*sr,uy=-xr*sr+up*cr;if(usePerspective){var depth=distance-(-cp*syw*x-cp*cyw*y+sp*z);if(depth<.01)depth=.01;return [W/2+focal*(rx-targetR)/depth,H/2-focal*(uy-targetU)/depth];}return [ox+scale*rx,oy-scale*uy];};
-  gc.project3D=pr;
+  gc.project3D=pr;gc.projectInfo={W:W,H:H,ox:ox,oy:oy,scale:scale,focal:focal,distance:distance,targetR:targetR,targetU:targetU,usePerspective:usePerspective};
   var xs=[],ys=[],bf=gcModelFitBox(b);
   [bf.x0,bf.x1].forEach(function(x){[bf.y0,bf.y1].forEach(function(y){[bf.z0,bf.z1].forEach(function(z){var q=pr(x,y,z);xs.push(q[0]);ys.push(q[1]);});});});
   if(gcAxis.on&&gcAxis.frame==='live'){
