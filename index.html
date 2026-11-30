@@ -11665,7 +11665,7 @@ try{
  camera=new B.FreeCamera('gcBabylonCamera',new B.Vector3(0,0,300),scene);
  camera.upVector=new B.Vector3(0,0,1);camera.mode=B.Camera.ORTHOGRAPHIC_CAMERA;camera.minZ=.01;camera.maxZ=100000;
  hemi=new B.HemisphericLight('gcBabylonAmbient',new B.Vector3(0,0,1),scene);
- key=new B.DirectionalLight('gcBabylonKey',new B.Vector3(-.45,.55,.7),scene);
+ key=new B.DirectionalLight('gcBabylonKey',new B.Vector3(-.45,.55,.7),scene);key.autoCalcShadowZBounds=true;
  shadow=new B.ShadowGenerator(1024,key);shadow.usePercentageCloserFiltering=true;shadow.setDarkness(.25);shadow.bias=.0005;shadow.normalBias=.02;
  mat=new B.StandardMaterial('gcBabylonModelMaterial',scene);mat.diffuseColor=new B.Color3(.58,.67,.8);mat.specularColor=new B.Color3(.45,.5,.58);mat.specularPower=64;mat.backFaceCulling=false;
 }catch(e){try{if(engine)engine.dispose();}catch(_){}bc.remove();return;}
@@ -11732,16 +11732,16 @@ function render(P){
   hemi.intensity=(mode===0?1.05:(mode===1?.72:.4))*Math.max(0,br);
   key.intensity=(mode===0?1.35:(mode===1?1.65:2.3))*Math.max(0,br);
   key.direction.copyFrom(mode===0?new B.Vector3(-.45,.55,.7):(mode===1?new B.Vector3(-.72,.3,.62):new B.Vector3(.82,-.42,.24)));
-  mat.diffuseColor.set(.58,.67,.8);mat.emissiveColor.set(.03*br,.04*br,.06*br);
+  mat.diffuseColor.set(.58,.67,.8);mat.emissiveColor.set(.03*br,.04*br,.06*br);mat.wireframe=!!(gc.model&&gc.model.mode!=='solid');
   scene.shadowsEnabled=!!gcLook().shadows;
   if(gc.model&&gc.model.mode!=='off'&&gc.modelBr===0){meshCache.forEach(function(c){c.mesh.setEnabled(false);});}
   else meshCache.forEach(function(c){c.mesh.setEnabled(true);});
-  scene.render();
- }catch(e){/* Keep the CNC overlay alive if Babylon cannot render a frame. */}
+  scene.render();return true;
+ }catch(e){return false;/* Keep the CNC overlay alive if Babylon cannot render a frame. */}
 }
 var oldDraw=gcModelDraw;
 gcModelDraw=function(ctx,SP,P){
- var m=gc.model;if(m&&m.mode!=='off'&&m.tx){render(P);gcModelMarks(ctx,SP,P);}
+ var m=gc.model;if(m&&m.mode!=='off'&&m.tx){if(render(P))gcModelMarks(ctx,SP,P);else if(oldDraw)oldDraw(ctx,SP,P);}
  else{render(P);if(oldDraw)oldDraw(ctx,SP,P);}
 };
 window.addEventListener('resize',function(){lastSize='';if(gc&&gc.lastSP)gcDraw();},{passive:true});
