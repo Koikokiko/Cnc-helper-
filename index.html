@@ -8500,8 +8500,8 @@ function gcBabylonLoad(){
   gcBabylonState.status='loading';
   var s=document.createElement('script');
   s.src='https://cdn.babylonjs.com/babylon.js';
-  s.onload=function(){gcBabylonState.status='ready';try{gcBabylonInit();}catch(e){gcBabylonState.status='failed';}gcDraw();};
-  s.onerror=function(){gcBabylonState.status='failed';};
+  s.onload=function(){gcBabylonState.status='ready';try{gcBabylonInit();}catch(e){gcBabylonState.status='failed';gcBabylonState.error=String(e&&e.stack||e);}gcDraw();};
+  s.onerror=function(){gcBabylonState.status='failed';gcBabylonState.error='Не удалось загрузить Babylon.js с CDN';};
   document.head.appendChild(s);
 }
 function gcBabylonInit(){
