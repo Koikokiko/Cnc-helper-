@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v142.98 | GPT-6 | 30.11.2026 | Перенесено орбитальное управление камеры на Babylon-сцену: инерция, доводка к 0°/90°, двухпальцевые сдвиг/масштаб/крен; вертикальный жест инвертирован. Проверено Chromium.
   v142.97 | GPT-6 | 30.11.2026 | Начат перенос 3D-рендерера на Babylon.js: добавлена отдельная сцена модели с сохранением Canvas-траекторий и резервного WebGL-рендерера. Проверка браузера и iPhone ещё не выполнена.
   v142.96 | GPT-6 | 30.11.2026 | Добавлено самозатенение модели через отдельный depth-pass и PCF; настройка включения/отключения. Сетка и тень на пол не возвращались.
   v142.95 | GPT-6 | 30.11.2026 | Полностью убрана сетка пола и тень-проекция под моделью; удалены их переключатели и код отрисовки. Оставлены фон, окружение, режимы света, яркость 0–150%, модель и траектории. Самозатенение модели будет отдельным этапом.
@@ -7075,7 +7076,7 @@ function copyText(id, msgId) {
 // ===== Просмотр траектории по готовому G-коду =====
 // Читает именно тот текст, который уходит на станок (в том числе сжатую программу и правки из редактора).
 // Материал не моделируется: показывается траектория, инструмент, время и текущая строка кода.
-var gc = {pts:[],groups:[],lines:[],tools:[],total:0,bbox:null,warn:[],view:'iso',yaw:-0.6,pitch:0.6,zoom:1,panX:0,panY:0,progress:0,playing:false,speed:1,raf:0,last:0,back:'home',drag:false,px:0,py:0,sx:0,sy:0,ready:false,stepIdx:-1,fitWork:true,showRapids:true,showFuture:true,toolFilter:null,toolSeg:null,toolSegRange:null,filterIdx:[],filterTotal:0,issues:[],parseIssues:[],toolChanges:[],workBox:null,lineFirst:{},lineLast:{},lineOrder:[],fs:false,pointers:{},pinchDist:0,pinchZoom:1,pinchMid:null,panStartX:0,panStartY:0,mode:'none',lastTap:0,moved:false};
+var gc = {pts:[],groups:[],lines:[],tools:[],total:0,bbox:null,warn:[],view:'iso',yaw:-0.6,pitch:0.6,roll:0,orbitVel:{yaw:0,pitch:0,roll:0,panX:0,panY:0,zoom:0},zoom:1,panX:0,panY:0,progress:0,playing:false,speed:1,raf:0,last:0,back:'home',drag:false,px:0,py:0,sx:0,sy:0,ready:false,stepIdx:-1,fitWork:true,showRapids:true,showFuture:true,toolFilter:null,toolSeg:null,toolSegRange:null,filterIdx:[],filterTotal:0,issues:[],parseIssues:[],toolChanges:[],workBox:null,lineFirst:{},lineLast:{},lineOrder:[],fs:false,pointers:{},pinchDist:0,pinchZoom:1,pinchMid:null,panStartX:0,panStartY:0,mode:'none',lastTap:0,moved:false};
 var GC_COLORS = ['#43d9f2','#34d399','#a78bfa','#f472b6','#fbbf24','#60a5fa','#fb923c','#a3e635','#e879f9','#2dd4bf'];
 // Поворот точки на угол (cos c, sin s) вокруг оси станка: ax='Y' — вокруг Y через (X=c1,Z=c2), иначе вокруг X через (Y=c1,Z=c2). Правило правой руки.
 function gcRotPt(ax,c,s,x,y,z,c1,c2){
@@ -8443,7 +8444,7 @@ function gcGlBuf(g,m){
 // Матрицы модели: M,T — модель → вид; Mw,Tw — модель → мир (после поворота A), Rp — мир → вид
 function gcModelMats(P){
   var m=gc.model;
-  var Rp=[P.cyw,-P.syw,0,P.sp*P.syw,P.sp*P.cyw,P.cp,-P.cp*P.syw,-P.cp*P.cyw,P.sp],Rl=[1,0,0,0,1,0,0,0,1],ca=[0,0,0];
+  var cr=Math.cos(P.roll||0),sr=Math.sin(P.roll||0),Rp=[P.cyw*cr+P.sp*P.syw*sr,-P.syw*cr+P.sp*P.cyw*sr,P.cp*sr,-P.cyw*sr+P.sp*P.syw*cr,P.syw*sr+P.sp*P.cyw*cr,P.cp*cr,-P.cp*P.syw,-P.cp*P.cyw,P.sp],Rl=[1,0,0,0,1,0,0,0,1],ca=[0,0,0];
   if(P.liveA){var ae=(gcAxis.inv?-1:1)*P.liveA*Math.PI/180,c=Math.cos(ae),s=Math.sin(ae);Rl=gcAxis.ax==='Y'?[c,0,s,0,1,0,-s,0,c]:[1,0,0,0,c,-s,0,s,c];ca=gcRotCenter3();}
   var cz=Math.cos(m.rz*Math.PI/180),sz=Math.sin(m.rz*Math.PI/180),Rz=[cz,-sz,0,sz,cz,0,0,0,1],Rm=gcMm3(Rz,m.Rb);
   var tzb=gcMv3(Rz,m.tb),tm=[tzb[0]+m.off[0],tzb[1]+m.off[1],tzb[2]+m.off[2]+(m.zref==='top'?-m.zq:0)];
@@ -8554,7 +8555,7 @@ function gcBabylonDraw(P){
     mat.decompose(sc,rot,pos);G.root.scaling.copyFrom(sc);G.root.rotationQuaternion.copyFrom(rot);G.root.position.copyFrom(pos);
     var yaw=gc.view==='iso'?gc.yaw:0,pitch=gc.view==='iso'?gc.pitch:(gc.view==='top'?Math.PI/2:0);
     var cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
-    var right=new B.Vector3(cy,-sy,0),up=new B.Vector3(sp*sy,sp*cy,cp),forward=B.Vector3.Cross(right,up).normalize();
+    var right0=new B.Vector3(cy,-sy,0),up0=new B.Vector3(sp*sy,sp*cy,cp),roll=P.roll||0,cr=Math.cos(roll),sr=Math.sin(roll),right=right0.scale(cr).add(up0.scale(sr)),up=right0.scale(-sr).add(up0.scale(cr)),forward=B.Vector3.Cross(right,up).normalize();
     var targetR=(P.W/2-P.ox)/P.scale,targetU=(P.oy-P.H/2)/P.scale;
     var target=right.scale(targetR).add(up.scale(targetU));
     G.camera.upVector.copyFrom(up);G.camera.position.copyFrom(target.add(forward.scale(1000)));G.camera.setTarget(target);
@@ -9033,7 +9034,33 @@ function gcOpen(srcId,backId,files){
 function gcBack(){if(gc.fs)gcExitFs();go(gc.back||'home');}
 function gcPointers(){return Object.keys(gc.pointers).map(function(k){return gc.pointers[k];});}
 function gcPinchDist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
-function gcResetView(){gc.zoom=1;gc.panX=0;gc.panY=0;gc.yaw=-0.6;gc.pitch=0.6;gcDraw();}
+function gcPinchAngle(a,b){return Math.atan2(b.y-a.y,b.x-a.x);}
+function gcOrbitAngleDiff(a,b){return Math.atan2(Math.sin(b-a),Math.cos(b-a));}
+var gcOrbitFrame=0;
+function gcOrbitStop(){if(gcOrbitFrame)cancelAnimationFrame(gcOrbitFrame);gcOrbitFrame=0;gc.orbitVel={yaw:0,pitch:0,roll:0,panX:0,panY:0,zoom:0};}
+function gcOrbitAnimate(to){
+  var from={yaw:gc.yaw,pitch:gc.pitch,roll:gc.roll||0},delta={yaw:gcOrbitAngleDiff(from.yaw,to.yaw),pitch:gcOrbitAngleDiff(from.pitch,to.pitch),roll:gcOrbitAngleDiff(from.roll,to.roll)},start=performance.now();
+  function step(){var t=Math.min(1,(performance.now()-start)/180),e=t*(2-t);gc.yaw=from.yaw+delta.yaw*e;gc.pitch=from.pitch+delta.pitch*e;gc.roll=from.roll+delta.roll*e;gcDraw();if(t<1)gcOrbitFrame=requestAnimationFrame(step);else gcOrbitFrame=0;}
+  if(gcOrbitFrame)cancelAnimationFrame(gcOrbitFrame);gcOrbitFrame=requestAnimationFrame(step);
+}
+function gcOrbitSnap(){
+  if(gc.view!=='iso')return;
+  var step=Math.PI/2,tol=8*Math.PI/180,n=function(a){return Math.round(a/step)*step;},target={yaw:gc.yaw,pitch:gc.pitch,roll:gc.roll||0},changed=false;
+  ['yaw','pitch','roll'].forEach(function(k){var v=target[k],q=n(v);if(Math.abs(gcOrbitAngleDiff(v,q))<tol&&Math.abs(gcOrbitAngleDiff(v,q))>1e-5){target[k]=q;changed=true;}});
+  if(changed)gcOrbitAnimate(target);
+}
+function gcOrbitInertia(){
+  var v=gc.orbitVel||{},speed=function(){return Math.abs(v.yaw||0)+Math.abs(v.pitch||0)+Math.abs(v.roll||0)+Math.abs(v.panX||0)+Math.abs(v.panY||0)+Math.abs(v.zoom||0);};
+  if(speed()<.002){gcOrbitSnap();return;}if(gcOrbitFrame)cancelAnimationFrame(gcOrbitFrame);
+  function step(){
+    if(gc.view==='iso'){gc.yaw+=v.yaw||0;gc.pitch+=v.pitch||0;gc.roll=(gc.roll||0)+(v.roll||0);if(gc.pitch>Math.PI)gc.pitch-=2*Math.PI;else if(gc.pitch< -Math.PI)gc.pitch+=2*Math.PI;}
+    gc.panX+=(v.panX||0);gc.panY+=(v.panY||0);if(v.zoom)gc.zoom=Math.max(.45,Math.min(20,gc.zoom*Math.exp(v.zoom)));
+    ['yaw','pitch','roll','panX','panY','zoom'].forEach(function(k){v[k]=(v[k]||0)*.88;});gcDraw();
+    if(speed()>.0005)gcOrbitFrame=requestAnimationFrame(step);else{gcOrbitFrame=0;gcOrbitSnap();}
+  }
+  gcOrbitFrame=requestAnimationFrame(step);
+}
+function gcResetView(){gcOrbitStop();gc.zoom=1;gc.panX=0;gc.panY=0;gc.yaw=-0.6;gc.pitch=0.6;gc.roll=0;gcDraw();}
 function gcToggleFs(){if(gc.fs)gcExitFs();else gcEnterFs();}
 function gcSetFsIcon(expanded){
   var ic=document.getElementById('gcFsIcon');if(!ic)return;
@@ -9322,63 +9349,51 @@ function gcInit(){
   // Логика как в картах / 3D: 1 палец iso=orbit, plan=pan; 2 пальца=pinch zoom + pan; dbltap=reset
   c.addEventListener('pointerdown',function(e){
     if(e.target && e.target.closest && e.target.closest('.gc-expand'))return;
-    e.preventDefault();
+    e.preventDefault();gcOrbitStop();
     gc.pointers[e.pointerId]={x:e.clientX,y:e.clientY,t:Date.now()};
     try{c.setPointerCapture(e.pointerId);}catch(err){}
-    var pts=gcPointers();
-    gc.moved=false;
+    var pts=gcPointers();gc.moved=false;
     if(pts.length===1){
-      gc.drag=true;gc.mode='none';
-      gc.px=e.clientX;gc.py=e.clientY;gc.sx=e.clientX;gc.sy=e.clientY;
+      gc.drag=true;gc.mode='none';gc.px=e.clientX;gc.py=e.clientY;gc.sx=e.clientX;gc.sy=e.clientY;
       var now=Date.now();
-      if(now-gc.lastTap<280 && !gc.moved && !gc.pick){gcResetView();gc.lastTap=0;} else gc.lastTap=now;
-    } else if(pts.length>=2){
-      gc.drag=false;gc.mode='pinch';
-      gc.pinchDist=gcPinchDist(pts[0],pts[1]);gc.pinchZoom=gc.zoom;
-      gc.pinchMid=gcRel((pts[0].x+pts[1].x)/2,(pts[0].y+pts[1].y)/2);
-      gc.panStartX=gc.panX;gc.panStartY=gc.panY;
+      if(now-gc.lastTap<280&&!gc.moved&&!gc.pick){gcResetView();gc.lastTap=0;}else gc.lastTap=now;
+    }else if(pts.length>=2){
+      gc.drag=false;gc.mode='pinch';gc.pinchDist=gcPinchDist(pts[0],pts[1]);
+      gc.pinchAngle=gcPinchAngle(pts[0],pts[1]);gc.pinchMid=gcRel((pts[0].x+pts[1].x)/2,(pts[0].y+pts[1].y)/2);
     }
   },{passive:false});
   c.addEventListener('pointermove',function(e){
     if(!gc.pointers[e.pointerId])return;
-    e.preventDefault();
-    gc.pointers[e.pointerId]={x:e.clientX,y:e.clientY,t:Date.now()};
+    e.preventDefault();gc.pointers[e.pointerId]={x:e.clientX,y:e.clientY,t:Date.now()};
     var pts=gcPointers();
     if(pts.length>=2){
-      var d=gcPinchDist(pts[0],pts[1]);
-      var mid=gcRel((pts[0].x+pts[1].x)/2,(pts[0].y+pts[1].y)/2);
-      if(gc.pinchDist>0){
-        if(gc.pinchMid){
-          gcZoomAt(gc.pinchZoom*(d/gc.pinchDist),gc.pinchMid.x,gc.pinchMid.y,gc.panStartX,gc.panStartY,gc.pinchZoom);
-          gc.panX+=mid.x-gc.pinchMid.x;
-          gc.panY+=mid.y-gc.pinchMid.y;
-        }
-        gc.moved=true;gcDraw();
+      var d=gcPinchDist(pts[0],pts[1]),mid=gcRel((pts[0].x+pts[1].x)/2,(pts[0].y+pts[1].y)/2),ang=gcPinchAngle(pts[0],pts[1]);
+      if(gc.pinchDist>0&&gc.pinchMid){
+        var ratio=d/gc.pinchDist,dx=mid.x-gc.pinchMid.x,dy=mid.y-gc.pinchMid.y,da=gcOrbitAngleDiff(gc.pinchAngle,ang);
+        gcZoomAt(gc.zoom*ratio,mid.x,mid.y,gc.panX,gc.panY,gc.zoom);gc.panX+=dx;gc.panY+=dy;
+        if(gc.view==='iso')gc.roll=(gc.roll||0)+da;
+        gc.orbitVel={yaw:0,pitch:0,roll:gc.view==='iso'?da*.12:0,panX:dx*.12,panY:dy*.12,zoom:Math.log(Math.max(.01,ratio))*.12};
+        gc.pinchDist=d;gc.pinchMid=mid;gc.pinchAngle=ang;gc.moved=true;gcDraw();
       }
       return;
     }
     if(!gc.drag||pts.length!==1)return;
-    var dx=e.clientX-gc.px,dy=e.clientY-gc.py;
-    var dist=Math.hypot(e.clientX-gc.sx,e.clientY-gc.sy);
-    if(dist>10)gc.moved=true;
-    gc.px=e.clientX;gc.py=e.clientY;
+    var dx1=e.clientX-gc.px,dy1=e.clientY-gc.py,dist=Math.hypot(e.clientX-gc.sx,e.clientY-gc.sy);
+    if(dist>10)gc.moved=true;gc.px=e.clientX;gc.py=e.clientY;
     if(gc.view==='iso'){
-      // orbit only
-      var upS=Math.cos(gc.pitch)<0?-1:1;
-      gc.yaw+=dx*.012*upS;
-      gc.pitch+=dy*.008;
-      if(gc.pitch>Math.PI)gc.pitch-=2*Math.PI;else if(gc.pitch<-Math.PI)gc.pitch+=2*Math.PI;
-      gcDraw();
-    } else {
-      // map pan
-      gc.panX+=dx;gc.panY+=dy;gcDraw();
+      var upS=Math.cos(gc.pitch)<0?-1:1;gc.yaw+=dx1*.012*upS;
+      gc.pitch-=dy1*.008;if(gc.pitch>Math.PI)gc.pitch-=2*Math.PI;else if(gc.pitch< -Math.PI)gc.pitch+=2*Math.PI;
+      gc.orbitVel={yaw:dx1*.0018*upS,pitch:-dy1*.0018,roll:0,panX:0,panY:0,zoom:0};
+    }else{
+      gc.panX+=dx1;gc.panY+=dy1;gc.orbitVel={yaw:0,pitch:0,roll:0,panX:dx1*.12,panY:dy1*.12,zoom:0};
     }
+    gcDraw();
   },{passive:false});
   function endPtr(e){
     delete gc.pointers[e.pointerId];
     var pts=gcPointers();
-    if(pts.length<2){gc.pinchDist=0;gc.pinchMid=null;}
-    if(pts.length===0){gc.drag=false;gc.mode='none';}
+    if(pts.length<2){gc.pinchDist=0;gc.pinchMid=null;gc.pinchAngle=0;}
+    if(pts.length===0){gc.drag=false;gc.mode='none';gcOrbitInertia();}
     else if(pts.length===1){
       gc.drag=true;gc.mode='none';
       gc.px=pts[0].x;gc.py=pts[0].y;gc.sx=pts[0].x;gc.sy=pts[0].y;
@@ -9393,7 +9408,7 @@ function gcInit(){
   // v142.11 (B6): если iOS не прислал pointerup/pointercancel, в gc.pointers оставался «призрак» и любое касание считалось двумя пальцами (только зум).
   // Источник правды — число реальных касаний из touch-событий.
   var liveT=-1;
-  function gcPtrReset(){gc.pointers={};gc.pinchDist=0;gc.pinchMid=null;gc.drag=false;gc.mode='none';}
+  function gcPtrReset(){gcOrbitStop();gc.pointers={};gc.pinchDist=0;gc.pinchMid=null;gc.pinchAngle=0;gc.drag=false;gc.mode='none';}
   function gcPtrPrune(n){
     var ids=Object.keys(gc.pointers);
     if(n<=0){if(ids.length)gcPtrReset();return;}
@@ -9723,7 +9738,8 @@ function gcDraw(){
   if(!P.length){gcBabylonHide();ctx.fillStyle='#9fb2c8';ctx.font='13px -apple-system, sans-serif';ctx.textAlign='center';ctx.fillText('В этом коде нет движений для показа',W/2,H/2);ctx.textAlign='left';gcReadouts(null,0);return;}
   var yaw=gc.view==='iso'?gc.yaw:0,pitch=gc.view==='iso'?gc.pitch:(gc.view==='top'?Math.PI/2:0);
   var cyw=Math.cos(yaw),syw=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
-  var pr=function(x,y,z){var xr=x*cyw-y*syw,yr=x*syw+y*cyw;return [xr,-(z*cp+yr*sp)];};
+  var roll=gc.roll||0,cr=Math.cos(roll),sr=Math.sin(roll);
+  var pr=function(x,y,z){var xr=x*cyw-y*syw,yr=x*syw+y*cyw,up=z*cp+yr*sp;return [xr*cr+up*sr,xr*sr-up*cr];};
   var xs=[],ys=[],bf=gcModelFitBox(b);
   [bf.x0,bf.x1].forEach(function(x){[bf.y0,bf.y1].forEach(function(y){[bf.z0,bf.z1].forEach(function(z){var q=pr(x,y,z);xs.push(q[0]);ys.push(q[1]);});});});
   if(gcAxis.on&&gcAxis.frame==='live'){
@@ -9757,7 +9773,7 @@ function gcDraw(){
     return S(r3[0],r3[1],r3[2]);
   };
   ctx.save();ctx.beginPath();ctx.rect(0,padT-6,W,H-padT+6);ctx.clip();
-  var VP={W:W,H:H,dpr:dpr,ox:ox,oy:oy,scale:scale,cyw:cyw,syw:syw,cp:cp,sp:sp,liveA:liveA};
+  var VP={W:W,H:H,dpr:dpr,ox:ox,oy:oy,scale:scale,cyw:cyw,syw:syw,cp:cp,sp:sp,roll:roll,liveA:liveA};
   // Сетка / каркас как в v60
   ctx.font='10px -apple-system, sans-serif';
   var plan=(gc.view==='top');
@@ -9791,7 +9807,7 @@ function gcDraw(){
     ctx.strokeStyle=a[2];ctx.fillStyle=a[2];ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(o[0],o[1]);ctx.lineTo(e[0],e[1]);ctx.stroke();
     ctx.font='bold 11px -apple-system, sans-serif';ctx.fillText(a[0],e[0]+3,e[1]-3);
   });
-  gc.lastSP=SP;gc.lastView={cyw:cyw,syw:syw,cp:cp,sp:sp};
+  gc.lastSP=SP;gc.lastView={cyw:cyw,syw:syw,cp:cp,sp:sp,roll:roll};
   gcModelDraw(ctx,SP,VP);
   // Путь: весь — приглушённо, пройденная часть — ярко.
   gcGroupMeta();
@@ -11618,7 +11634,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.97',APP_DATE='30.11.2026';
+var APP_VERSION='v142.98',APP_DATE='30.11.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
