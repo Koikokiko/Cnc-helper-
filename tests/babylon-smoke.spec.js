@@ -67,6 +67,12 @@ test('Babylon renders a model and enables self-shadowing without a floor or grid
   expect(appearance.edgesEnabled).toBe(true);
   expect(appearance.opacityLabel).toBe('35%');
   expect(appearance.brightnessMax).toBe('150');
+  await page.evaluate(() => { gcLook().shadows=true;gcDraw();gcLookToggle('shadows'); });
+  const shadowOff = await page.evaluate(() => gcBabylonState.mesh.receiveShadows);
+  await page.evaluate(() => gcLookToggle('shadows'));
+  const shadowOn = await page.evaluate(() => gcBabylonState.mesh.receiveShadows);
+  expect(shadowOff).toBe(false);
+  expect(shadowOn).toBe(true);
   expect(pageErrors).toEqual([]);
 });
 
