@@ -9813,7 +9813,7 @@ function gcDraw(){
   var ox=padL+(W-padL-padR)/2-(minx+maxx)/2*scale+(gc.panX||0),oy=padT+(H-padT-padB)/2-(miny+maxy)/2*scale+(gc.panY||0);
   var fov=.78,focal=(H/2)/Math.tan(fov/2),distance=focal/Math.max(1e-6,scale),targetR=(W/2-ox)/Math.max(1e-6,scale),targetU=(oy-H/2)/Math.max(1e-6,scale);
   var pr=function(x,y,z){var xr=x*cyw-y*syw,yr=x*syw+y*cyw,up=z*cp+yr*sp,rx=xr*cr+up*sr,uy=-xr*sr+up*cr,depth=distance-(-cp*syw*x-cp*cyw*y+sp*z);if(depth<.01)depth=.01;return [W/2+focal*(rx-targetR)/depth,H/2-focal*(uy-targetU)/depth];};
-  gc.project3D=pr;gc.projectInfo={W:W,H:H,ox:ox,oy:oy,scale:scale,focal:focal,distance:distance,targetR:targetR,targetU:targetU};
+  gc.project3D=pr;
   var S=function(x,y,z){return pr(x,y,z);};
   var spanX=b.x1-b.x0,spanY=b.y1-b.y0,spanZ=b.z1-b.z0;
   // Положение инструмента (между двумя точками — по времени, чтобы длинные ходы шли плавно).
