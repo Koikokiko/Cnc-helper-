@@ -119,3 +119,60 @@ test('orbit drag, inverted vertical motion, two-finger roll and reset work', asy
   expect(reset.pitch).toBeCloseTo(0.6, 2);
   expect(reset.roll).toBe(0);
 });
+
+test('ASCII STL upload is parsed and rendered by Babylon', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.goto('/');
+  const hasWebGL = await page.evaluate(() => { const c=document.createElement('canvas');return !!(c.getContext('webgl2')||c.getContext('webgl')); });
+  test.skip(!hasWebGL, 'WebGL недоступен в текущем браузерном окружении');
+  await page.evaluate(() => document.getElementById('gcodeView').classList.add('active'));
+
+  const stl = `solid tetra
+facet normal 0 0 1
+ outer loop
+  vertex 0 0 0
+  vertex 40 0 0
+  vertex 0 40 0
+ endloop
+endfacet
+facet normal 0 1 0
+ outer loop
+  vertex 0 0 0
+  vertex 0 40 0
+  vertex 0 0 40
+ endloop
+endfacet
+facet normal 1 0 0
+ outer loop
+  vertex 0 0 0
+  vertex 0 0 40
+  vertex 40 0 0
+ endloop
+endfacet
+facet normal 1 1 1
+ outer loop
+  vertex 40 0 0
+  vertex 0 0 40
+  vertex 0 40 0
+ endloop
+endfacet
+endsolid tetra`;
+  await page.locator('#gcModelFile').setInputFiles({
+    name: 'tetra.stl',
+    mimeType: 'model/stl',
+    buffer: Buffer.from(stl)
+  });
+
+  await expect.poll(() => page.evaluate(() => gc.model && gc.model.name)).toBe('tetra.stl');
+  await expect.poll(() => page.evaluate(() => !!(gcBabylonState.mesh && gcBabylonState.engine))).toBe(true);
+  const loaded = await page.evaluate(() => ({
+    triangles: gc.model.tri.length / 9,
+    vertices: gcBabylonState.mesh.getTotalVertices(),
+    shadowCaster: gcBabylonState.shadow.getShadowMap().renderList.includes(gcBabylonState.mesh)
+  }));
+  expect(loaded.triangles).toBe(4);
+  expect(loaded.vertices).toBe(12);
+  expect(loaded.shadowCaster).toBe(true);
+  expect(pageErrors).toEqual([]);
+});
