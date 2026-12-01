@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v143.01 | Claude | 01.12.2026 | Начальный вид: сетка горизонтально, деталь стоит на ней отмеченным основанием вниз (gcHomeR; gc.R=null). Фон снова вращается вместе с деталью. Откат: ветка backup-v143-00.
   v143.00 | Claude | 01.12.2026 | Сетка лежит на основании, отмеченном касанием на 1-м шаге обнуления (al.h.y), и вращается вместе с деталью (gcGridFrame); без отметки — под низом модели; размер и центр по детали. Горизонт фона всегда ровный. Откат: ветка backup-v142-99-before-grid.
   v142.99 | Claude | 01.12.2026 | Вид 3D перенесён на Babylon 9.38.0 из preview-e7b46a6 (тест «30.11-9»): свет, металл, тени, поворачивающийся фон, сетка; жесты (вращение 360°, поворот двумя пальцами, инерция, доводка к 0/90°); виды Объём/Сверху/Сбоку; Мягкое/Цех/Контраст, прозрачность, рёбра. Убрана разметка с числами. Babylon грузится из jsdelivr, копия в кэше cnc-lib-babylon. Откат: ветка backup-v142-92-before-babylon-claude.
   v142.92 | Claude | 29.11.2026 | Возвращены «В корзину» в меню файла (с предупреждением о карточках деталей) и «Корзина» в «Управлении диском». Нужен api-update.
@@ -8412,21 +8413,30 @@ function gcAxisRot(ax,a){var l=Math.hypot(ax[0],ax[1],ax[2])||1,x=ax[0]/l,y=ax[1
   return [t*x*x+c,t*x*y-s*z,t*x*z+s*y, t*x*y+s*z,t*y*y+c,t*y*z-s*x, t*x*z-s*y,t*y*z+s*x,t*z*z+c];}
 // после многих поворотов матрицу выравниваем, чтобы не накапливалась ошибка
 function gcOrtho(R){var a=v3norm([R[0],R[1],R[2]]),b=[R[3],R[4],R[5]],d=v3dot(a,b);b=v3norm([b[0]-a[0]*d,b[1]-a[1]*d,b[2]-a[2]*d]);var c=v3cross(a,b);return [a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2]];}
-// матрица текущего вида: объём — свободная, сверху и сбоку — фиксированные
+// «верх» детали при открытии: от основания, отмеченного на 1-м шаге обнуления (внутрь детали); иначе ось Z
+function gcBaseUp(){
+  var m=gc.model,h=m&&m.mode!=='off'&&m.xf&&gcAxis.ax==='Y'&&m.al&&m.al.h&&m.al.h.y;
+  if(!h||!h.c||!h.n)return [0,0,1];
+  var n=v3norm(h.n);if(v3dot(n,v3sub(h.c,gcBBoxC(m)))<0)n=[-n[0],-n[1],-n[2]];
+  return v3norm(v3sub(m.xf(h.c),m.xf([h.c[0]+n[0],h.c[1]+n[1],h.c[2]+n[2]])));
+}
+// начальный вид: сетка горизонтально, деталь стоит на ней основанием вниз
+function gcHomeR(){return gcMm3(GC_HOME,gcRotAB(gcBaseUp(),[0,0,1]));}
+// матрица текущего вида: объём — свободная (gc.R пуст = начальный вид), сверху и сбоку — фиксированные
 function gcViewR(){
   if(gc.animR&&gc.view==='side')return gc.animR;
   if(gc.view==='top')return [1,0,0,0,1,0,0,0,1];
   if(gc.view==='side'){var a=(gc.sideAngle||0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a);return [c,-s,0, 0,0,1, -s,-c,0];}
-  return gc.R||(gc.R=GC_HOME.slice());
+  return gc.R||gcHomeR();
 }
 // поворот вокруг осей экрана: yaw — вслед за пальцем по горизонтали, pitch — по вертикали, roll — по часовой стрелке
 function gcRotateView(yaw,pitch,roll){
   var q=gcMm3(gcAxisRot([0,1,0],yaw),gcMm3(gcAxisRot([1,0,0],pitch),gcAxisRot([0,0,1],-roll)));
-  gc.R=gcOrtho(gcMm3(q,gc.R||GC_HOME));
+  gc.R=gcOrtho(gcMm3(q,gc.R||gcHomeR()));
 }
 // доводка: если ось детали почти совпала с осью экрана (ближе GC_SNAP градусов), довернуть ровно (0, 90, 180, 270)
 function gcSnapTarget(){
-  var R=(gc.R||GC_HOME).slice(),changed=false,screen=[[0,0,1],[0,1,0],[1,0,0]];
+  var R=(gc.R||gcHomeR()).slice(),changed=false,screen=[[0,0,1],[0,1,0],[1,0,0]];
   screen.forEach(function(sa){
     var best=null,bd=Math.cos(GC_SNAP*Math.PI/180);
     for(var i=0;i<3;i++)[1,-1].forEach(function(sg){var m=[R[i]*sg,R[3+i]*sg,R[6+i]*sg],d=v3dot(m,sa);if(d>bd){bd=d;best=m;}});
@@ -8444,7 +8454,7 @@ function gcAnimateR(from,to,apply){
   var step=function(){var t=Math.min(1,(performance.now()-t0)/180),e=t*(2-t);apply(t<1?gcMm3(gcAxisRot(ax,ang*e),from):to);gcDraw();gc.snapRaf=t<1?requestAnimationFrame(step):0;};
   gc.snapRaf=requestAnimationFrame(step);
 }
-function gcSnapView(){if(gc.view!=='iso')return;var to=gcSnapTarget();if(to)gcAnimateR((gc.R||GC_HOME).slice(),to,function(R){gc.R=R;});}
+function gcSnapView(){if(gc.view!=='iso')return;var to=gcSnapTarget();if(to)gcAnimateR((gc.R||gcHomeR()).slice(),to,function(R){gc.R=R;});}
 function gcVelSum(){var v=gc.vel;return v?Math.abs(v.a)+Math.abs(v.b)+Math.abs(v.panX)+Math.abs(v.panY)+Math.abs(v.zoom)+Math.abs(v.roll):0;}
 function gcStartInertia(){
   if(gc.inRaf)return;
@@ -8524,7 +8534,7 @@ function gcBjsInit(){
     scene.environmentTexture=env;
   }catch(e){env=null;}
   var mat=new B.PBRMaterial('modelMetal',scene);mat.metallic=.72;mat.roughness=.3;mat.albedoColor=new B.Color3(.48,.55,.63);mat.backFaceCulling=false;mat.separateCullingPass=true;mat.zOffset=1;mat.zOffsetUnits=4;
-  // фон: вертикальный градиент с ровным горизонтом (при вращении не наклоняется)
+  // фон: вертикальный градиент; в начальном виде горизонт ровный, дальше поворачивается вместе с деталью
   B.Effect.ShadersStore.gcSkyVertexShader='precision highp float;attribute vec3 position;varying vec2 vP;void main(){vP=position.xy;gl_Position=vec4(position.xy,0.999999,1.0);}';
   B.Effect.ShadersStore.gcSkyFragmentShader='precision highp float;varying vec2 vP;uniform vec3 uUp;uniform vec2 uTan;void main(){vec3 d=normalize(vec3(vP*uTan,-1.0));float t=clamp(0.5-asin(clamp(dot(d,uUp),-1.0,1.0)),0.0,1.0);float k=1.0-abs(t-0.5)*2.0;vec3 a=vec3(0.0),m=vec3(29.0,32.0,35.0)/255.0,b=vec3(58.0,63.0,69.0)/255.0;vec3 c=k<0.5?mix(a,m,k*2.0):mix(m,b,k*2.0-1.0);gl_FragColor=vec4(c,1.0);}';
   var sky=new B.Mesh('sky',scene),vd=new B.VertexData();vd.positions=[-1,-1,0,1,-1,0,1,1,0,-1,1,0];vd.indices=[0,1,2,0,2,3];vd.applyToMesh(sky);
@@ -8623,7 +8633,7 @@ function gcBjsRender(P){
   cv.classList.toggle('flat',!L.env);top.classList.add('gc-bjs');
   var q=Math.min(window.devicePixelRatio||1,1.5),pw=Math.round(W*q),ph=Math.round(H*q);
   var aff=list.map(function(xf){return gcModelAffine(xf,P);}),br=gcModelBr()*2;
-  var sig=[pw,ph,R.join(),P.ox,P.oy,P.scale,P.D,P.k,P.c.join(),P.grid.A.join(),P.grid.t.join(),br,L.light,L.grid,L.env,L.shadow,L.edges,L.alpha,P.persp,aff.map(function(a){return a.A.join()+a.t.join();}).join(';'),m&&m.tri.length].join('|');
+  var sig=[pw,ph,R.join(),P.ox,P.oy,P.scale,P.D,P.k,P.c.join(),P.grid.A.join(),P.grid.t.join(),P.home.join(),br,L.light,L.grid,L.env,L.shadow,L.edges,L.alpha,P.persp,aff.map(function(a){return a.A.join()+a.t.join();}).join(';'),m&&m.tri.length].join('|');
   if(sig===gcB.sig&&gcB.mref===(m&&m.tri))return;
   if(gcB.engine.getRenderWidth()!==pw||gcB.engine.getRenderHeight()!==ph)gcB.engine.setSize(pw,ph);
   // камера: проекция задана матрицей и совпадает с проекцией 2D-слоя
@@ -8649,8 +8659,7 @@ function gcBjsRender(P){
   }
   gcB.grid.setEnabled(!!L.grid);place(gcB.grid,P.grid.A,P.grid.t);
   var skyOn=!!L.env&&P.persp;gcB.sky.setEnabled(skyOn);
-  if(skyOn){var tn=Math.tan(GC_FOV/2);gcB.skyMat.setVector3('uUp',new B.Vector3(0,1,0));   // горизонт всегда ровно по экрану
-    gcB.skyMat.setVector2('uTan',new B.Vector2(tn*W/H,tn));}
+  if(skyOn){var tn=Math.tan(GC_FOV/2);var up=gcMv3(gcMm3(R,gcT3(P.home)),[0,1,0]);gcB.skyMat.setVector3('uUp',new B.Vector3(up[0],up[1],up[2]));gcB.skyMat.setVector2('uTan',new B.Vector2(tn*W/H,tn));}
   cv.classList.toggle('iso',P.persp);
   gcB.engine.beginFrame();gcB.scene.render();gcB.engine.endFrame();
   gcB.mref=m&&m.tri;
@@ -9074,7 +9083,7 @@ function gcOpen(srcId,backId,files){
 function gcBack(){if(gc.fs)gcExitFs();go(gc.back||'home');}
 function gcPointers(){return Object.keys(gc.pointers).map(function(k){return gc.pointers[k];});}
 function gcPinchDist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
-function gcResetView(){gcStopAnim();gc.zoom=1;gc.panX=0;gc.panY=0;gc.R=GC_HOME.slice();gc.sideAngle=0;gcSyncViewBtn();gcDraw();}
+function gcResetView(){gcStopAnim();gc.zoom=1;gc.panX=0;gc.panY=0;gc.R=null;gc.sideAngle=0;gcSyncViewBtn();gcDraw();}
 function gcToggleFs(){if(gc.fs)gcExitFs();else gcEnterFs();}
 function gcSetFsIcon(expanded){
   var ic=document.getElementById('gcFsIcon');if(!ic)return;
@@ -9776,6 +9785,10 @@ function gcDraw(){
   var ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
   var P=gc.pts,b=(gc.fitWork&&gc.workBox)?gc.workBox:gc.bbox;
   if(!P.length){var bg0=document.getElementById('gcBg');if(bg0)bg0.style.display='none';cv.classList.remove('gc-bjs');ctx.fillStyle='#9fb2c8';ctx.font='13px -apple-system, sans-serif';ctx.textAlign='center';ctx.fillText('В этом коде нет движений для показа',W/2,H/2);ctx.textAlign='left';gcReadouts(null,0);return;}
+  // основание отметили, сменили или открыли другую модель — вид снова начальный (деталь основанием вниз)
+  var by=gc.model&&gc.model.al&&gc.model.al.h&&gc.model.al.h.y;
+  var upKey=gcBaseUp().map(function(v){return v.toFixed(3);}).join()+(by&&by.c?'|'+by.c.join():'');
+  if(gc.upKey!==upKey){if(gc.upKey!==undefined){gcStopAnim();gc.R=null;}gc.upKey=upKey;}
   var Rv=gcViewR(),persp=(gc.view==='iso'),bf=gcModelFitBox(b);
   // вписывание по шару вокруг габарита (как в тесте): при вращении масштаб не меняется
   var cen=[(bf.x0+bf.x1)/2,(bf.y0+bf.y1)/2,(bf.z0+bf.z1)/2],rad=Math.hypot(bf.x1-bf.x0,bf.y1-bf.y0,bf.z1-bf.z0)/2;
@@ -9814,7 +9827,7 @@ function gcDraw(){
   ctx.save();ctx.beginPath();ctx.rect(0,padT-6,W,H-padT+6);ctx.clip();
   // фон, сетка пола и модель — на нижнем холсте Babylon
   var maxS=Math.max(bf.x1-bf.x0,bf.y1-bf.y0,bf.z1-bf.z0,1);
-  var VP={W:W,H:H,dpr:dpr,ox:ox,oy:oy,scale:scale,R:Rv,D:D,c:cen,k:120/maxS,persp:persp,liveA:liveA};
+  var VP={W:W,H:H,dpr:dpr,ox:ox,oy:oy,scale:scale,R:Rv,D:D,c:cen,k:120/maxS,persp:persp,liveA:liveA,home:gcHomeR()};
   VP.grid=gcGridFrame(b,VP);
   try{gcBjsRender(VP);}catch(e){gcB.state='nogl';(window.__bugErr||[]).push('3D: '+(e&&e.message||e));var bg=document.getElementById('gcBg');if(bg)bg.style.display='none';cv.classList.remove('gc-bjs');}
   ctx.font='10px -apple-system, sans-serif';
@@ -11679,7 +11692,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v143.00',APP_DATE='01.12.2026';
+var APP_VERSION='v143.01',APP_DATE='01.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
