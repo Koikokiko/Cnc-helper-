@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v143.00 | Claude | 01.12.2026 | Сетка лежит на основании, отмеченном касанием на 1-м шаге обнуления (al.h.y), и вращается вместе с деталью (gcGridFrame); без отметки — под низом модели; размер и центр по детали. Горизонт фона всегда ровный. Откат: ветка backup-v142-99-before-grid.
   v142.99 | Claude | 01.12.2026 | Вид 3D перенесён на Babylon 9.38.0 из preview-e7b46a6 (тест «30.11-9»): свет, металл, тени, поворачивающийся фон, сетка; жесты (вращение 360°, поворот двумя пальцами, инерция, доводка к 0/90°); виды Объём/Сверху/Сбоку; Мягкое/Цех/Контраст, прозрачность, рёбра. Убрана разметка с числами. Babylon грузится из jsdelivr, копия в кэше cnc-lib-babylon. Откат: ветка backup-v142-92-before-babylon-claude.
   v142.92 | Claude | 29.11.2026 | Возвращены «В корзину» в меню файла (с предупреждением о карточках деталей) и «Корзина» в «Управлении диском». Нужен api-update.
   v142.91 | Claude | 29.11.2026 | Исправления B1–B7: комментарий в «Деталях» не теряет курсор; массовое переименование берёт все отмеченные программы и даёт имя «O0136 (НАЗВАНИЕ).nc»; отправка в облако программы без расширения; устаревший ответ не затирает карточку; загрузка в карточку файла без расширения; номера новых фото не повторяют имеющиеся в облаке. B8: свет в babylon-lab.html. Нужен api-update.
@@ -8523,7 +8524,7 @@ function gcBjsInit(){
     scene.environmentTexture=env;
   }catch(e){env=null;}
   var mat=new B.PBRMaterial('modelMetal',scene);mat.metallic=.72;mat.roughness=.3;mat.albedoColor=new B.Color3(.48,.55,.63);mat.backFaceCulling=false;mat.separateCullingPass=true;mat.zOffset=1;mat.zOffsetUnits=4;
-  // фон: вертикальный градиент, который в объёмном виде поворачивается вместе с деталью
+  // фон: вертикальный градиент с ровным горизонтом (при вращении не наклоняется)
   B.Effect.ShadersStore.gcSkyVertexShader='precision highp float;attribute vec3 position;varying vec2 vP;void main(){vP=position.xy;gl_Position=vec4(position.xy,0.999999,1.0);}';
   B.Effect.ShadersStore.gcSkyFragmentShader='precision highp float;varying vec2 vP;uniform vec3 uUp;uniform vec2 uTan;void main(){vec3 d=normalize(vec3(vP*uTan,-1.0));float t=clamp(0.5-asin(clamp(dot(d,uUp),-1.0,1.0)),0.0,1.0);float k=1.0-abs(t-0.5)*2.0;vec3 a=vec3(0.0),m=vec3(29.0,32.0,35.0)/255.0,b=vec3(58.0,63.0,69.0)/255.0;vec3 c=k<0.5?mix(a,m,k*2.0):mix(m,b,k*2.0-1.0);gl_FragColor=vec4(c,1.0);}';
   var sky=new B.Mesh('sky',scene),vd=new B.VertexData();vd.positions=[-1,-1,0,1,-1,0,1,1,0,-1,1,0];vd.indices=[0,1,2,0,2,3];vd.applyToMesh(sky);
@@ -8584,6 +8585,27 @@ function gcModelAffine(xf,P){
   var o=f([0,0,0]),x=f([1,0,0]),y=f([0,1,0]),z=f([0,0,1]);
   return {A:[x[0]-o[0],y[0]-o[0],z[0]-o[0], x[1]-o[1],y[1]-o[1],z[1]-o[1], x[2]-o[2],y[2]-o[2],z[2]-o[2]],t:o};
 }
+// сетка пола: лежит на основании, отмеченном касанием на первом шаге обнуления (al.h.y), и движется вместе с деталью.
+// Пока основание не отмечено — под нижней гранью модели; без модели — под траекторией.
+// Возвращает центр t и матрицу A (столбцы: две стороны сетки и нормаль, длина — половина стороны).
+function gcGridFrame(box,P){
+  var m=gc.model,has=!!(m&&m.mode!=='off'&&m.bb&&m.xf),B=has?m.bb:box;
+  var half=Math.max(B.x1-B.x0,B.y1-B.y0,B.z1-B.z0,1);
+  var C=[(B.x0+B.x1)/2,(B.y0+B.y1)/2,B.z0],N=[0,0,1];
+  var h=has&&gcAxis.ax==='Y'&&m.al&&m.al.h&&m.al.h.y;
+  if(h&&h.c&&h.n){
+    var bc=gcBBoxC(m),n=v3norm(h.n);if(v3dot(n,v3sub(h.c,bc))<0)n=[-n[0],-n[1],-n[2]];   // нормаль наружу от тела
+    var d=v3dot(v3sub(bc,h.c),n),g=[bc[0]-n[0]*d,bc[1]-n[1]*d,bc[2]-n[2]*d];            // центр детали, спроецированный на основание
+    C=m.xf(g);N=v3norm(v3sub(m.xf([g[0]+n[0],g[1]+n[1],g[2]+n[2]]),C));
+  }
+  var ref=Math.abs(N[0])<0.9?[1,0,0]:[0,1,0],k=v3dot(ref,N);
+  var u=v3norm([ref[0]-N[0]*k,ref[1]-N[1]*k,ref[2]-N[2]*k]),v=v3cross(N,u);
+  // чуть наружу от грани, чтобы сетка не мерцала на самой поверхности
+  var gap=half*.0015*(h?1:-1);C=[C[0]+N[0]*gap,C[1]+N[1]*gap,C[2]+N[2]*gap];
+  var A=[u[0]*half,v[0]*half,N[0]*half, u[1]*half,v[1]*half,N[1]*half, u[2]*half,v[2]*half,N[2]*half];
+  if(has){var af=gcModelAffine(function(p){return [C[0]+A[0]*p[0]+A[1]*p[1]+A[2]*p[2],C[1]+A[3]*p[0]+A[4]*p[1]+A[5]*p[2],C[2]+A[6]*p[0]+A[7]*p[1]+A[8]*p[2]];},P);return af;}
+  return {A:A,t:C};
+}
 function gcModelList(){
   var m=gc.model,out=[];if(!m||m.mode!=='solid'||!m.tx||!m.xf)return out;
   if((!gc.wcsSel||gc.wcsSel==='all')&&m.al&&m.al.ws&&Object.keys(m.al.ws).length>1){
@@ -8601,7 +8623,7 @@ function gcBjsRender(P){
   cv.classList.toggle('flat',!L.env);top.classList.add('gc-bjs');
   var q=Math.min(window.devicePixelRatio||1,1.5),pw=Math.round(W*q),ph=Math.round(H*q);
   var aff=list.map(function(xf){return gcModelAffine(xf,P);}),br=gcModelBr()*2;
-  var sig=[pw,ph,R.join(),P.ox,P.oy,P.scale,P.D,P.k,P.c.join(),P.grid.join(),br,L.light,L.grid,L.env,L.shadow,L.edges,L.alpha,P.persp,aff.map(function(a){return a.A.join()+a.t.join();}).join(';'),m&&m.tri.length].join('|');
+  var sig=[pw,ph,R.join(),P.ox,P.oy,P.scale,P.D,P.k,P.c.join(),P.grid.A.join(),P.grid.t.join(),br,L.light,L.grid,L.env,L.shadow,L.edges,L.alpha,P.persp,aff.map(function(a){return a.A.join()+a.t.join();}).join(';'),m&&m.tri.length].join('|');
   if(sig===gcB.sig&&gcB.mref===(m&&m.tri))return;
   if(gcB.engine.getRenderWidth()!==pw||gcB.engine.getRenderHeight()!==ph)gcB.engine.setSize(pw,ph);
   // камера: проекция задана матрицей и совпадает с проекцией 2D-слоя
@@ -8625,9 +8647,10 @@ function gcBjsRender(P){
     var e=gcBModel(m,list.length);if(L.edges)gcBEdges(e,m);
     aff.forEach(function(a,i){var mesh=e.meshes[i];mesh.setEnabled(true);mesh.visibility=1-L.alpha/100;place(mesh,a.A,a.t);if(e.edges)e.edges[i].setEnabled(!!L.edges);});
   }
-  var g=P.grid;gcB.grid.setEnabled(!!L.grid);place(gcB.grid,[g[3],0,0,0,g[3],0,0,0,g[3]],[g[0],g[1],g[2]]);
+  gcB.grid.setEnabled(!!L.grid);place(gcB.grid,P.grid.A,P.grid.t);
   var skyOn=!!L.env&&P.persp;gcB.sky.setEnabled(skyOn);
-  if(skyOn){var up=gcMv3(gcMm3(R,gcT3(GC_HOME)),[0,1,0]),tn=Math.tan(GC_FOV/2);gcB.skyMat.setVector3('uUp',new B.Vector3(up[0],up[1],up[2]));gcB.skyMat.setVector2('uTan',new B.Vector2(tn*W/H,tn));}
+  if(skyOn){var tn=Math.tan(GC_FOV/2);gcB.skyMat.setVector3('uUp',new B.Vector3(0,1,0));   // горизонт всегда ровно по экрану
+    gcB.skyMat.setVector2('uTan',new B.Vector2(tn*W/H,tn));}
   cv.classList.toggle('iso',P.persp);
   gcB.engine.beginFrame();gcB.scene.render();gcB.engine.endFrame();
   gcB.mref=m&&m.tri;
@@ -9791,8 +9814,8 @@ function gcDraw(){
   ctx.save();ctx.beginPath();ctx.rect(0,padT-6,W,H-padT+6);ctx.clip();
   // фон, сетка пола и модель — на нижнем холсте Babylon
   var maxS=Math.max(bf.x1-bf.x0,bf.y1-bf.y0,bf.z1-bf.z0,1);
-  var floorZ=(gc.model&&gc.model.bb&&gc.model.mode!=='off')?gc.model.bb.z0:b.z0;
-  var VP={W:W,H:H,dpr:dpr,ox:ox,oy:oy,scale:scale,R:Rv,D:D,c:cen,k:120/maxS,persp:persp,liveA:liveA,grid:[cen[0],cen[1],floorZ-maxS*.0015,maxS]};
+  var VP={W:W,H:H,dpr:dpr,ox:ox,oy:oy,scale:scale,R:Rv,D:D,c:cen,k:120/maxS,persp:persp,liveA:liveA};
+  VP.grid=gcGridFrame(b,VP);
   try{gcBjsRender(VP);}catch(e){gcB.state='nogl';(window.__bugErr||[]).push('3D: '+(e&&e.message||e));var bg=document.getElementById('gcBg');if(bg)bg.style.display='none';cv.classList.remove('gc-bjs');}
   ctx.font='10px -apple-system, sans-serif';
   var plan=(gc.view==='top');
@@ -11656,7 +11679,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v142.99',APP_DATE='01.12.2026';
+var APP_VERSION='v143.00',APP_DATE='01.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
