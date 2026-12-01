@@ -46,7 +46,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
 ХРАНЕНИЕ (браузер)
  Вкладки редактора 3D: localStorage cncTabs_v1. Программы: IndexedDB cncProgs. Модели: IDB cncGc / cncGcModels + localStorage
  cnc_model_folder_v1. Параметры привязки: cncGcMdlP. Баги: localStorage
- cncBugs_v1 (счётчик cncBugN). Яркость модели: cncGcMdlBr. v142.30: модель принадлежит вкладке — ключ «T<id вкладки>» в cncGcMdlP и IDB cncGc (id вкладки хранится в cncTabs_v1); старые записи по тексту программы подхватываются один раз. Вид (сетка/окружение/тени): cncGcLook.
+ cncBugs_v1 (счётчик cncBugN). Яркость модели: cncGcMdlBr. v142.30: модель принадлежит вкладке — ключ «T<id вкладки>» в cncGcMdlP и IDB cncGc (id вкладки хранится в cncTabs_v1); старые записи по тексту программы подхватываются один раз. Вид (сетка/окружение/тени/свет/рёбра/прозрачность): cncGcLook. 3D (v142.99): #gcBg — Babylon (модель, фон, сетка), #gcCanvas сверху — траектория и привязка; проекция общая (gcDraw → gcBjsRender).
 
 ОТКРЫТЫЕ ЗАДАЧИ
  - Haas №4 (A вокруг Y): проверить на станке направление A и центр X/Z.
@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v142.99 | Claude | 01.12.2026 | Вид 3D перенесён на Babylon 9.38.0 из preview-e7b46a6 (тест «30.11-9»): свет, металл, тени, поворачивающийся фон, сетка; жесты (вращение 360°, поворот двумя пальцами, инерция, доводка к 0/90°); виды Объём/Сверху/Сбоку; Мягкое/Цех/Контраст, прозрачность, рёбра. Убрана разметка с числами. Babylon грузится из jsdelivr, копия в кэше cnc-lib-babylon. Откат: ветка backup-v142-92-before-babylon-claude.
   v142.92 | Claude | 29.11.2026 | Возвращены «В корзину» в меню файла (с предупреждением о карточках деталей) и «Корзина» в «Управлении диском». Нужен api-update.
   v142.91 | Claude | 29.11.2026 | Исправления B1–B7: комментарий в «Деталях» не теряет курсор; массовое переименование берёт все отмеченные программы и даёт имя «O0136 (НАЗВАНИЕ).nc»; отправка в облако программы без расширения; устаревший ответ не затирает карточку; загрузка в карточку файла без расширения; номера новых фото не повторяют имеющиеся в облаке. B8: свет в babylon-lab.html. Нужен api-update.
   v142.90 | GPT-6 | 29.11.2026 | Исправлен селектор кнопки «Назад» в полноэкранных страницах управления диском; устранена ошибка JavaScript при их открытии.
@@ -1096,7 +1097,22 @@ button:disabled { opacity: .42; cursor: not-allowed; transform: none; }
   .gc-tools-fs{display:none}
   .gc-axis{margin-top:12px}
   .gc-ctl-main{display:grid;grid-template-columns:1fr 56px 84px;gap:8px;margin-top:10px}
-  .gc-ctl-views{display:grid;grid-template-columns:2.2fr 1fr 1fr 1fr;gap:8px;margin-top:8px}
+  .gc-ctl-views{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}
+  .gc-ctl-sel{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}
+  /* v142.99: нижний холст Babylon */
+  #gcBg{position:absolute;border-radius:12px;pointer-events:none;background:#121212}
+  #gcBg:not(.flat){background:linear-gradient(180deg,#000 0%,#3a3f45 50%,#000 100%)}
+  #gcCanvas{position:relative;z-index:1}
+  #gcCanvas.gc-bjs{background:transparent!important}
+  .cnc3d-stage .gc-expand{z-index:3}
+  #gcodeView.gc-fs #gcBg{border-radius:0}
+  .gc-alpha-row{display:flex;align-items:center;gap:10px;width:100%;margin-top:8px;color:#91a2b8;font-size:.74rem}
+  .gc-alpha-row input{flex:1;min-width:0}
+  .gc-alpha-val{min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
+  #gcodeView.gc-fs .gc-fs-views .gc-alpha-row{margin:0;min-height:32px;padding:0 4px}
+  .gc-alpha-row input.gc-alpha{-webkit-appearance:none!important;appearance:none!important;background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;min-height:28px!important;height:28px;touch-action:pan-y}
+  .gc-alpha-row input.gc-alpha::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:#4a4f57!important;border:0}
+  .gc-alpha-row input.gc-alpha::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:#9cc4ec;border:0}
   .gc-ctl button,.gc-ctl select{background:#2e2e2e;border:1px solid #474747;color:#e5edf7;border-radius:12px;min-height:44px;padding:0 8px;font-size:.88rem;font-weight:600;min-width:0;text-align:center;touch-action:manipulation}
   .gc-ctl button.primary{background:#1d3b61;border-color:#4b90d0;color:#f2f7ff;box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
   .gc-ctl button.active{border-color:#4b90d0;background:#1d3b61}
@@ -1653,7 +1669,7 @@ body.gc-fs-on .screen:not(#gcodeView){display:none!important}
 #gcodeView.gc-model-only .cnc3d-timeline,#gcodeView.gc-model-only .gc-tools,#gcodeView.gc-model-only .gc-ctl-main,#gcodeView.gc-model-only #gcVRapid,#gcodeView.gc-model-only #gcVFuture,#gcodeView.gc-model-only .gc-coords-line,#gcodeView.gc-model-only .gc-code-panel,#gcodeView.gc-model-only .gc-tool-name,#gcodeView.gc-model-only .cnc3d-status,#gcodeView.gc-model-only .gc-check,#gcodeView.gc-model-only #gcVAll,#gcodeView.gc-model-only .gc-fs-main,#gcodeView.gc-model-only .gc-fs-line-controls,#gcodeView.gc-model-only #gcToolChipsFs,#gcodeView.gc-model-only #gcVG0Fs,#gcodeView.gc-model-only #gcVFutureFs,#gcodeView.gc-model-only #gcVAllFs,#gcodeView.gc-model-only .gc-fs-bottom .cnc3d-timeline{display:none!important}
 #gcodeView.gc-fs .gc-fs-top button, #gcodeView.gc-fs .gc-fs-corner button{border-radius:50%;background:rgba(24,25,29,.62);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.1)}
 #gcodeView.gc-fs .gc-wcs{display:none!important}
-#gcodeView.gc-fs #gcCanvas{position:absolute;inset:0;height:100%!important;width:100%;flex:1;border-radius:0;min-height:0;touch-action:none}
+#gcodeView.gc-fs #gcCanvas{position:absolute;z-index:1;inset:0;height:100%!important;width:100%;flex:1;border-radius:0;min-height:0;touch-action:none}
 body.gc-fs-on .bug-fab{display:none}
 
 /* ── Прочие правила 3D (порядок важен) ── */
@@ -2770,6 +2786,7 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
       <button type="button" onclick="gcResetView()">Сброс</button>
     </div>
     <div class="cnc3d-stage">
+      <canvas id="gcBg" aria-hidden="true" style="display:none"></canvas>
       <canvas id="gcCanvas" aria-label="Траектория инструмента по G-коду"></canvas>
       <div class="gc-wiz-bar" id="gcWizBar" style="display:none">
         <div class="gc-wiz-txt" id="gcWizTxt"></div>
@@ -2803,8 +2820,10 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
         <button type="button" id="gcLineBack" onpointerdown="gcHoldStart(-1,event)" onpointerup="gcHoldStop(event)" onpointercancel="gcHoldStop(event)" onlostpointercapture="gcHoldStop(event)" aria-label="Строка назад">◀ Назад</button>
         <button type="button" id="gcLineForward" onpointerdown="gcHoldStart(1,event)" onpointerup="gcHoldStop(event)" onpointercancel="gcHoldStop(event)" onlostpointercapture="gcHoldStop(event)" aria-label="Строка вперёд">Вперёд ▶</button>
       </div>
+      <div class="gc-fs-row gc-fs-views gc-fs-vsel"><button type="button" data-view="iso" class="active" onclick="gcView('iso')">Объём</button><button type="button" data-view="top" onclick="gcView('top')">Сверху</button><button type="button" data-view="side" onclick="gcView('side')">Сбоку</button></div>
+      <div class="gc-fs-row gc-fs-views"><button type="button" data-light="soft" onclick="gcLightSet('soft')">Мягкое</button><button type="button" data-light="shop" onclick="gcLightSet('shop')">Цех</button><button type="button" data-light="contrast" onclick="gcLightSet('contrast')">Контраст</button><button type="button" data-look="edges" onclick="gcLookToggle('edges')">Рёбра</button></div>
+      <div class="gc-fs-row gc-fs-views"><label class="gc-alpha-row">Прозрачность <input class="gc-alpha" type="range" min="0" max="90" step="1" value="0" aria-label="Прозрачность детали" oninput="gcAlphaSet(this.value)"><span class="gc-alpha-val">0%</span></label></div>
       <div class="gc-fs-row gc-fs-views">
-        <button type="button" id="gcVToggleFs" class="gc-view-toggle" onclick="gcViewToggle()">Вид: Iso</button>
         <button type="button" id="gcVG0Fs" class="active" onclick="gcToggleRapids()">G0</button>
         <button type="button" id="gcVFutureFs" class="active" onclick="gcToggleFuture()" title="Будущие ходы" aria-label="Будущие ходы">💡</button>
         <button type="button" id="gcVAllFs" onclick="gcToggleAll()" title="Вся программа" aria-label="Вся программа">Все</button>
@@ -2828,8 +2847,8 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
           <option value="1">×1</option><option value="2">×2</option><option value="5">×5</option><option value="10">×10</option><option value="30">×30</option><option value="60">×60</option><option value="120">×120</option><option value="300">×300</option>
         </select>
       </div>
+      <div class="gc-ctl-sel"><button type="button" data-view="iso" class="active" onclick="gcView('iso')">Объём</button><button type="button" data-view="top" onclick="gcView('top')">Сверху</button><button type="button" data-view="side" onclick="gcView('side')">Сбоку</button></div>
       <div class="gc-ctl-views">
-        <button type="button" id="gcVToggle" class="gc-view-toggle" onclick="gcViewToggle()">Вид: Iso</button>
         <button type="button" id="gcVRapid" class="active" onclick="gcToggleRapids()" title="Быстрые ходы" aria-label="Быстрые ходы">G0</button>
         <button type="button" id="gcVFuture" class="active" onclick="gcToggleFuture()" title="Будущие ходы" aria-label="Будущие ходы">💡</button>
         <button type="button" id="gcSetBtn" onclick="gcToggleSettings()" aria-label="Настройки" title="Настройки">⚙</button>
@@ -2842,10 +2861,13 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
         <button type="button" id="gcVFocus" onclick="gcToggleFocus()" title="Остальные проходы серым">Серым: выкл</button>
       </div>
       <div class="cnc3d-views">
-        <button type="button" id="gcLk_grid" class="active" onclick="gcLookToggle('grid')">✓ Сетка (пол)</button>
-        <button type="button" id="gcLk_env" class="active" onclick="gcLookToggle('env')">✓ Окружение</button>
-        <button type="button" id="gcLk_shadow" class="active" onclick="gcLookToggle('shadow')">✓ Тени</button>
+        <button type="button" data-look="grid" class="active" onclick="gcLookToggle('grid')">✓ Сетка (пол)</button>
+        <button type="button" data-look="env" class="active" onclick="gcLookToggle('env')">✓ Окружение</button>
+        <button type="button" data-look="shadow" class="active" onclick="gcLookToggle('shadow')">✓ Тени</button>
       </div>
+      <div class="cnc3d-views"><button type="button" data-light="soft" onclick="gcLightSet('soft')">Мягкое</button><button type="button" data-light="shop" onclick="gcLightSet('shop')">Цех</button><button type="button" data-light="contrast" onclick="gcLightSet('contrast')">Контраст</button></div>
+      <div class="cnc3d-views"><button type="button" data-look="edges" onclick="gcLookToggle('edges')">Рёбра</button></div>
+      <label class="gc-alpha-row">Прозрачность <input class="gc-alpha" type="range" min="0" max="90" step="1" value="0" aria-label="Прозрачность детали" oninput="gcAlphaSet(this.value)"><span class="gc-alpha-val">0%</span></label>
       <div class="gc-model" id="gcModelBox">
         <div class="gc-axis-title">Модель детали</div>
         <div class="gc-stock" style="grid-template-columns:1fr;margin-bottom:8px">
@@ -7065,7 +7087,7 @@ function copyText(id, msgId) {
 // ===== Просмотр траектории по готовому G-коду =====
 // Читает именно тот текст, который уходит на станок (в том числе сжатую программу и правки из редактора).
 // Материал не моделируется: показывается траектория, инструмент, время и текущая строка кода.
-var gc = {pts:[],groups:[],lines:[],tools:[],total:0,bbox:null,warn:[],view:'iso',yaw:-0.6,pitch:0.6,zoom:1,panX:0,panY:0,progress:0,playing:false,speed:1,raf:0,last:0,back:'home',drag:false,px:0,py:0,sx:0,sy:0,ready:false,stepIdx:-1,fitWork:true,showRapids:true,showFuture:true,toolFilter:null,toolSeg:null,toolSegRange:null,filterIdx:[],filterTotal:0,issues:[],parseIssues:[],toolChanges:[],workBox:null,lineFirst:{},lineLast:{},lineOrder:[],fs:false,pointers:{},pinchDist:0,pinchZoom:1,pinchMid:null,panStartX:0,panStartY:0,mode:'none',lastTap:0,moved:false};
+var gc = {pts:[],groups:[],lines:[],tools:[],total:0,bbox:null,warn:[],view:'iso',R:null,sideAngle:0,zoom:1,panX:0,panY:0,progress:0,playing:false,speed:1,raf:0,last:0,back:'home',drag:false,px:0,py:0,sx:0,sy:0,ready:false,stepIdx:-1,fitWork:true,showRapids:true,showFuture:true,toolFilter:null,toolSeg:null,toolSegRange:null,filterIdx:[],filterTotal:0,issues:[],parseIssues:[],toolChanges:[],workBox:null,lineFirst:{},lineLast:{},lineOrder:[],fs:false,pointers:{},pinchDist:0,pinchZoom:1,pinchMid:null,panStartX:0,panStartY:0,mode:'none',lastTap:0,moved:false};
 var GC_COLORS = ['#43d9f2','#34d399','#a78bfa','#f472b6','#fbbf24','#60a5fa','#fb923c','#a3e635','#e879f9','#2dd4bf'];
 // Поворот точки на угол (cos c, sin s) вокруг оси станка: ax='Y' — вокруг Y через (X=c1,Z=c2), иначе вокруг X через (Y=c1,Z=c2). Правило правой руки.
 function gcRotPt(ax,c,s,x,y,z,c1,c2){
@@ -8208,14 +8230,14 @@ function gcFindPlane(m,si){
 function gcPickStart(step){
   var m=gc.model;if(!m)return;
   // Не переключаем каркас/тело — режим остаётся как выбрал пользователь
-  gc.pick=step;gcMarkKick();try{gcFsClean(false);}catch(e){}gcAlUi();gcDraw();
+  gcStopAnim();gc.pick=step;gcMarkKick();try{gcFsClean(false);}catch(e){}gcAlUi();gcDraw();
   var cv=document.getElementById('gcCanvas');if(cv&&cv.scrollIntoView)cv.scrollIntoView({block:'start',behavior:'smooth'});
 }
 // Плоская грань под пальцем: ближайший к зрителю треугольник, в который попал тап.
 function gcFacePick(m,p){
-  var V=gc.lastView,t=m.tri,i,best=-1,bd=-1e18;
+  var V=gc.lastDepth,t=m.tri,i,best=-1,bd=-1e18;
   if(!V||!t||!t.length||t.length/9>400000||!m.xf||!gc.lastSP)return null;
-  var pt=function(o){var w=m.xf([t[o],t[o+1],t[o+2]]),sc=gc.lastSP(w[0],w[1],w[2]),yr=w[0]*V.syw+w[1]*V.cyw;return [sc[0],sc[1],w[2]*V.sp-yr*V.cp];};
+  var pt=function(o){var w=m.xf([t[o],t[o+1],t[o+2]]),sc=gc.lastSP(w[0],w[1],w[2]);return [sc[0],sc[1],V(w[0],w[1],w[2])];};
   for(i=0;i<t.length;i+=9){
     var a=pt(i),b=pt(i+3),c=pt(i+6);
     var d=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);if(Math.abs(d)<1e-9)continue;
@@ -8373,177 +8395,248 @@ function gcModelFitBox(b){
   var m=gc.model;if(!m||m.mode==='off'||!m.bb)return b;
   return {x0:Math.min(b.x0,m.bb.x0),x1:Math.max(b.x1,m.bb.x1),y0:Math.min(b.y0,m.bb.y0),y1:Math.max(b.y1,m.bb.y1),z0:Math.min(b.z0,m.bb.z0),z1:Math.max(b.z1,m.bb.z1)};
 }
-// --- WebGL: тело рисуется на внутреннем холсте и вставляется в основной под траекторией ---
-var gcGl;
-function gcGlInit(){
-  if(gcGl!==undefined)return gcGl;
-  gcGl=false;
-  try{
-    var cv=document.createElement('canvas'),gl=cv.getContext('webgl',{antialias:true,alpha:true,premultipliedAlpha:true});
-    if(!gl)return gcGl;
-    var vs='attribute vec3 a_pos;attribute vec3 a_nrm;uniform mat3 uM;uniform vec3 uT;uniform vec2 uOff;uniform vec2 uSize;uniform float uScale;uniform float uK;uniform vec2 uZ;varying vec3 vN;varying float vH;void main(){vec3 v=uM*a_pos+uT;float sx=uOff.x+v.x*uScale;float sy=uOff.y-v.y*uScale;gl_Position=vec4(sx/uSize.x*2.0-1.0,1.0-sy/uSize.y*2.0,-v.z*uK,1.0);vN=uM*a_nrm;vH=(a_pos.z-uZ.x)*uZ.y;}';
-    // v142.30: свет «небо/земля» по мировой оси Z (верх светлый, низ тёмный) + боковой ключевой свет + отражение процедурной карты окружения
-    var fs='precision mediump float;varying vec3 vN;varying float vH;uniform vec3 uUp;uniform float uEnv;void main(){'
-      +'vec3 n=normalize(vN);if(n.z<0.0)n=-n;'
-      +'float u=dot(n,uUp);'
-      +'vec3 hemi=mix(vec3(0.10,0.11,0.15),vec3(0.74,0.79,0.88),smoothstep(-0.85,0.9,u));'
-      +'float key=max(dot(n,normalize(vec3(-0.45,0.55,0.70))),0.0);'
-      +'vec3 c=vec3(0.66,0.74,0.88)*(hemi*0.95+vec3(key*0.26));'
-      +'vec3 r=reflect(vec3(0.0,0.0,-1.0),n);float ru=dot(r,uUp);'
-      +'vec3 sky=mix(vec3(0.62,0.68,0.78),vec3(1.0),smoothstep(0.0,0.9,ru));'
-      +'vec3 gnd=mix(vec3(0.30,0.32,0.37),vec3(0.04,0.05,0.07),smoothstep(0.0,0.9,-ru));'
-      +'vec3 env=ru>0.0?sky:gnd;'
-      +'float fr=pow(1.0-clamp(n.z,0.0,1.0),2.0);'
-      +'c+=uEnv*env*(0.10+0.35*fr)*0.9;'
-      +'c*=0.86+0.26*clamp(vH,0.0,1.0);'
-      +'gl_FragColor=vec4(c,1.0);}';
-    // Тень: вершины проецируются вдоль светового луча на плоскость пола z=uZf (в мировых координатах), затем в экран
-    var vs2='attribute vec3 a_pos;attribute vec3 a_nrm;uniform mat3 uMw;uniform vec3 uTw;uniform mat3 uRp;uniform vec3 uL;uniform float uZf;uniform vec2 uOff;uniform vec2 uSize;uniform float uScale;void main(){vec3 w=uMw*a_pos+uTw;float t=max((uZf-w.z)/uL.z,0.0);vec3 q=uRp*vec3(w.xy+uL.xy*t,uZf);float sx=uOff.x+q.x*uScale;float sy=uOff.y-q.y*uScale;gl_Position=vec4(sx/uSize.x*2.0-1.0,1.0-sy/uSize.y*2.0,0.0,1.0)+vec4(a_nrm*0.0,0.0);}';
-    var fs2='precision mediump float;void main(){gl_FragColor=vec4(0.0,0.0,0.0,1.0);}';
-    var mk=function(type,src){var sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error('shader');return sh;};
-    var mp=function(v,f){var q=gl.createProgram();gl.attachShader(q,mk(gl.VERTEX_SHADER,v));gl.attachShader(q,mk(gl.FRAGMENT_SHADER,f));gl.bindAttribLocation(q,0,'a_pos');gl.bindAttribLocation(q,1,'a_nrm');gl.linkProgram(q);if(!gl.getProgramParameter(q,gl.LINK_STATUS))throw new Error('link');return q;};
-    var pr=mp(vs,fs),L={};
-    ['uM','uT','uOff','uSize','uScale','uK','uZ','uUp','uEnv'].forEach(function(n){L[n]=gl.getUniformLocation(pr,n);});
-    var sh=null,L2={};
-    try{sh=mp(vs2,fs2);['uMw','uTw','uRp','uL','uZf','uOff','uSize','uScale'].forEach(function(n){L2[n]=gl.getUniformLocation(sh,n);});}catch(e2){sh=null;}
-    gcGl={cv:cv,gl:gl,pr:pr,L:L,sh:sh,L2:L2,pos:0,nrm:1,buf:gl.createBuffer(),model:null,n:0};
-  }catch(e){gcGl=false;}
-  return gcGl;
-}
 function gcMm3(A,B){var r=[],i,j;for(i=0;i<3;i++)for(j=0;j<3;j++)r.push(A[i*3]*B[j]+A[i*3+1]*B[3+j]+A[i*3+2]*B[6+j]);return r;}
 function gcMv3(A,v){return [A[0]*v[0]+A[1]*v[1]+A[2]*v[2],A[3]*v[0]+A[4]*v[1]+A[5]*v[2],A[6]*v[0]+A[7]*v[1]+A[8]*v[2]];}
-// Буфер вершин модели (позиция + нормаль грани) — один раз на модель
-function gcGlBuf(g,m){
-  if(g.model===m)return;
-  var gl=g.gl,i,nt=m.tri.length/9,d=new Float32Array(nt*18),t=m.tri;
-  for(i=0;i<nt;i++){
-    var b=i*9,ux=t[b+3]-t[b],uy=t[b+4]-t[b+1],uz=t[b+5]-t[b+2],wx=t[b+6]-t[b],wy=t[b+7]-t[b+1],wz=t[b+8]-t[b+2];
-    var nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx,ln=Math.sqrt(nx*nx+ny*ny+nz*nz)||1;nx/=ln;ny/=ln;nz/=ln;
-    for(var k=0;k<3;k++){var o=i*18+k*6;d[o]=t[b+k*3];d[o+1]=t[b+k*3+1];d[o+2]=t[b+k*3+2];d[o+3]=nx;d[o+4]=ny;d[o+5]=nz;}
-  }
-  gl.bindBuffer(gl.ARRAY_BUFFER,g.buf);gl.bufferData(gl.ARRAY_BUFFER,d,gl.STATIC_DRAW);g.model=m;g.n=nt*3;g.z0=1e9;g.z1=-1e9;
-  for(i=2;i<t.length;i+=3){if(t[i]<g.z0)g.z0=t[i];if(t[i]>g.z1)g.z1=t[i];}
+// ══ v142.99: вид 3D на Babylon (перенос из теста preview «30.11-9») ════════════
+// Babylon рисует модель, фон и сетку на холсте под #gcCanvas; траектория, привязка и подписи — на 2D-холсте сверху.
+// Обе части используют одну проекцию: v = gc.R·(p − центр), экран = O + масштаб·v/w, w = (D − v.z)/D (в плоских видах w = 1).
+var GC_BJS_URLS=['https://cdn.jsdelivr.net/npm/babylonjs@9.38.0/babylon.js','https://unpkg.com/babylonjs@9.38.0/babylon.js'];
+var GC_BJS_CACHE='cnc-lib-babylon';           // не начинается с «cnc-helper-»: sw.js не удаляет копию при выпусках
+var GC_FOV=0.8,GC_SNAP=8,GC_EDGE_ANGLE=20,GC_BJS_MAX_TRI=1500000;
+// строки матрицы «мир → экран»: вправо, вверх, к зрителю (камера теста: alpha −60°, beta 1.08, ось Z вверх)
+var GC_HOME=[-0.8660254,0.5,0, -0.2356642,-0.4081823,0.8819578, 0.4409790,0.7637979,0.4713284];
+var GC_LIGHTS={soft:{name:'Мягкое',hemi:1.05,key:1.35,fill:.38,offset:[-.5,-.6,.65]},shop:{name:'Цех',hemi:.72,key:1.65,fill:.2,offset:[-1,-.25,.35]},contrast:{name:'Контраст',hemi:.4,key:2.3,fill:.72,offset:[.9,-.5,.12]}};
+function gcT3(A){return [A[0],A[3],A[6],A[1],A[4],A[7],A[2],A[5],A[8]];}
+function gcAxisRot(ax,a){var l=Math.hypot(ax[0],ax[1],ax[2])||1,x=ax[0]/l,y=ax[1]/l,z=ax[2]/l,c=Math.cos(a),s=Math.sin(a),t=1-c;
+  return [t*x*x+c,t*x*y-s*z,t*x*z+s*y, t*x*y+s*z,t*y*y+c,t*y*z-s*x, t*x*z-s*y,t*y*z+s*x,t*z*z+c];}
+// после многих поворотов матрицу выравниваем, чтобы не накапливалась ошибка
+function gcOrtho(R){var a=v3norm([R[0],R[1],R[2]]),b=[R[3],R[4],R[5]],d=v3dot(a,b);b=v3norm([b[0]-a[0]*d,b[1]-a[1]*d,b[2]-a[2]*d]);var c=v3cross(a,b);return [a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2]];}
+// матрица текущего вида: объём — свободная, сверху и сбоку — фиксированные
+function gcViewR(){
+  if(gc.animR&&gc.view==='side')return gc.animR;
+  if(gc.view==='top')return [1,0,0,0,1,0,0,0,1];
+  if(gc.view==='side'){var a=(gc.sideAngle||0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a);return [c,-s,0, 0,0,1, -s,-c,0];}
+  return gc.R||(gc.R=GC_HOME.slice());
 }
-// Матрицы модели: M,T — модель → вид; Mw,Tw — модель → мир (после поворота A), Rp — мир → вид
-function gcModelMats(P){
-  var m=gc.model;
-  var Rp=[P.cyw,-P.syw,0,P.sp*P.syw,P.sp*P.cyw,P.cp,-P.cp*P.syw,-P.cp*P.cyw,P.sp],Rl=[1,0,0,0,1,0,0,0,1],ca=[0,0,0];
-  if(P.liveA){var ae=(gcAxis.inv?-1:1)*P.liveA*Math.PI/180,c=Math.cos(ae),s=Math.sin(ae);Rl=gcAxis.ax==='Y'?[c,0,s,0,1,0,-s,0,c]:[1,0,0,0,c,-s,0,s,c];ca=gcRotCenter3();}
-  var cz=Math.cos(m.rz*Math.PI/180),sz=Math.sin(m.rz*Math.PI/180),Rz=[cz,-sz,0,sz,cz,0,0,0,1],Rm=gcMm3(Rz,m.Rb);
-  var tzb=gcMv3(Rz,m.tb),tm=[tzb[0]+m.off[0],tzb[1]+m.off[1],tzb[2]+m.off[2]+(m.zref==='top'?-m.zq:0)];
-  var M=gcMm3(gcMm3(Rp,Rl),Rm),q=gcMv3(Rl,[tm[0]-ca[0],tm[1]-ca[1],tm[2]-ca[2]]),T=gcMv3(Rp,[q[0]+ca[0],q[1]+ca[1],q[2]+ca[2]]);
-  return {Rp:Rp,Rl:Rl,ca:ca,M:M,T:T,Mw:gcMm3(Rl,Rm),Tw:[q[0]+ca[0],q[1]+ca[1],q[2]+ca[2]]};
+// поворот вокруг осей экрана: yaw — вслед за пальцем по горизонтали, pitch — по вертикали, roll — по часовой стрелке
+function gcRotateView(yaw,pitch,roll){
+  var q=gcMm3(gcAxisRot([0,1,0],yaw),gcMm3(gcAxisRot([1,0,0],pitch),gcAxisRot([0,0,1],-roll)));
+  gc.R=gcOrtho(gcMm3(q,gc.R||GC_HOME));
 }
-function gcM3t(A){return [A[0],A[3],A[6],A[1],A[4],A[7],A[2],A[5],A[8]];}
-function gcModelSolid(ctx,P){
-  var m=gc.model,g=gcGlInit();
-  if(!g||!m||!m.tri||!m.tri.length||m.tri.length/9>400000||!m.bb)return false;
-  var gl=g.gl,pw=Math.round(P.W*P.dpr),ph=Math.round(P.H*P.dpr),i;
-  if(g.cv.width!==pw||g.cv.height!==ph){g.cv.width=pw;g.cv.height=ph;}
-  gcGlBuf(g,m);
-  var K=gcModelMats(P),M=K.M,T=K.T;
-  var bb=m.bb,R=Math.hypot(Math.max(Math.abs(bb.x0),Math.abs(bb.x1)),Math.max(Math.abs(bb.y0),Math.abs(bb.y1)),Math.max(Math.abs(bb.z0),Math.abs(bb.z1)))+2*Math.hypot(gcAxis.y,gcAxis.z)+1;
-  gl.viewport(0,0,pw,ph);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.disable(gl.CULL_FACE);gl.useProgram(g.pr);
-  gl.bindBuffer(gl.ARRAY_BUFFER,g.buf);
-  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);
-  gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12);
-  gl.uniformMatrix3fv(g.L.uM,false,[M[0],M[3],M[6],M[1],M[4],M[7],M[2],M[5],M[8]]);
-  gl.uniform3f(g.L.uT,T[0],T[1],T[2]);gl.uniform2f(g.L.uOff,P.ox,P.oy);gl.uniform2f(g.L.uSize,P.W,P.H);gl.uniform1f(g.L.uScale,P.scale);gl.uniform1f(g.L.uK,0.95/R);gl.uniform2f(g.L.uZ,g.z0,1/Math.max(1e-6,g.z1-g.z0));
-  gl.uniform3f(g.L.uUp,0,P.cp,P.sp);gl.uniform1f(g.L.uEnv,gcLook().env?1:0);
-  gl.drawArrays(gl.TRIANGLES,0,g.n);
-  ctx.save();ctx.globalAlpha=Math.min(1,gcModelBr()*1.6);ctx.drawImage(g.cv,0,0,P.W,P.H);ctx.restore();
-  return true;
+// доводка: если ось детали почти совпала с осью экрана (ближе GC_SNAP градусов), довернуть ровно (0, 90, 180, 270)
+function gcSnapTarget(){
+  var R=(gc.R||GC_HOME).slice(),changed=false,screen=[[0,0,1],[0,1,0],[1,0,0]];
+  screen.forEach(function(sa){
+    var best=null,bd=Math.cos(GC_SNAP*Math.PI/180);
+    for(var i=0;i<3;i++)[1,-1].forEach(function(sg){var m=[R[i]*sg,R[3+i]*sg,R[6+i]*sg],d=v3dot(m,sa);if(d>bd){bd=d;best=m;}});
+    if(!best||bd>1-1e-10)return;
+    var ax=v3cross(best,sa),len=v3len(ax);if(len<1e-7)return;
+    R=gcOrtho(gcMm3(gcAxisRot(ax,Math.atan2(len,bd)),R));changed=true;
+  });
+  return changed?R:null;
 }
-// ---------- v142.30: пол (сетка), тень детали, карта окружения; переключатели «Вид» в ⚙ ----------
+function gcStopAnim(){gc.animR=null;cancelAnimationFrame(gc.snapRaf||0);cancelAnimationFrame(gc.inRaf||0);gc.snapRaf=0;gc.inRaf=0;gc.vel={a:0,b:0,roll:0,panX:0,panY:0,zoom:0};}
+// плавный переход между двумя положениями за 180 мс (поворот по кратчайшей дуге)
+function gcAnimateR(from,to,apply){
+  var D=gcMm3(to,gcT3(from)),cs=Math.max(-1,Math.min(1,(D[0]+D[4]+D[8]-1)/2)),ang=Math.acos(cs),ax=[D[7]-D[5],D[2]-D[6],D[3]-D[1]],t0=performance.now();
+  if(v3len(ax)<1e-9){apply(to);gcDraw();return;}
+  var step=function(){var t=Math.min(1,(performance.now()-t0)/180),e=t*(2-t);apply(t<1?gcMm3(gcAxisRot(ax,ang*e),from):to);gcDraw();gc.snapRaf=t<1?requestAnimationFrame(step):0;};
+  gc.snapRaf=requestAnimationFrame(step);
+}
+function gcSnapView(){if(gc.view!=='iso')return;var to=gcSnapTarget();if(to)gcAnimateR((gc.R||GC_HOME).slice(),to,function(R){gc.R=R;});}
+function gcVelSum(){var v=gc.vel;return v?Math.abs(v.a)+Math.abs(v.b)+Math.abs(v.panX)+Math.abs(v.panY)+Math.abs(v.zoom)+Math.abs(v.roll):0;}
+function gcStartInertia(){
+  if(gc.inRaf)return;
+  var step=function(){
+    var v=gc.vel,decay=.88;
+    gcRotateView(v.a,v.b,v.roll);
+    // v.panX — в «пикселях пальца» ×0.12; коэффициент 1.775 повторяет скорость инерции из теста
+    gc.panX+=v.panX*1.775;gc.panY+=v.panY*1.775;
+    if(v.zoom){var o=gcCenterPx();gcZoomAt(gc.zoom*Math.exp(-v.zoom),o.x+gc.panX,o.y+gc.panY,gc.panX,gc.panY,gc.zoom);}
+    v.a*=decay;v.b*=decay;v.roll*=decay;v.panX*=decay;v.panY*=decay;v.zoom*=decay;
+    gcDraw();
+    if(gcVelSum()>.0005)gc.inRaf=requestAnimationFrame(step);else{gc.inRaf=0;gcSnapView();}
+  };
+  gc.inRaf=requestAnimationFrame(step);
+}
+// середина области просмотра на экране
+function gcCenterPx(){var c=document.getElementById('gcCanvas'),W=c.clientWidth,H=c.clientHeight;return {x:W/2,y:H/2+(gc.fs?0:10)};}
+// ---------- вид, свет, переключатели ----------
 function gcLook(){
   if(!gc.look){
-    var o={grid:true,env:true,shadow:true};
-    try{var j=JSON.parse(localStorage.getItem('cncGcLook')||'null');if(j&&typeof j==='object'){['grid','env','shadow'].forEach(function(k){if(typeof j[k]==='boolean')o[k]=j[k];});}}catch(e){}
+    var o={grid:true,env:true,shadow:true,light:'soft',edges:false,alpha:0};
+    try{var j=JSON.parse(localStorage.getItem('cncGcLook')||'null');if(j&&typeof j==='object'){['grid','env','shadow','edges'].forEach(function(k){if(typeof j[k]==='boolean')o[k]=j[k];});if(GC_LIGHTS[j.light])o.light=j.light;if(j.alpha>=0&&j.alpha<=90)o.alpha=+j.alpha;}}catch(e){}
     gc.look=o;
   }
   return gc.look;
 }
-function gcLookToggle(k){
-  var L=gcLook();L[k]=!L[k];
-  try{localStorage.setItem('cncGcLook',JSON.stringify(L));}catch(e){}
-  gcLookUi();gcDraw();
-}
+function gcLookSave(){try{localStorage.setItem('cncGcLook',JSON.stringify(gcLook()));}catch(e){}gcLookUi();gcDraw();}
+function gcLookToggle(k){var L=gcLook();L[k]=!L[k];gcLookSave();}
+function gcLightSet(k){if(!GC_LIGHTS[k])return;gcLook().light=k;gcLookSave();}
+function gcAlphaSet(v){gcLook().alpha=Math.max(0,Math.min(90,+v||0));gcLookSave();}
 function gcLookUi(){
-  var L=gcLook(),nm={grid:'Сетка (пол)',env:'Окружение',shadow:'Тени'};
+  var L=gcLook(),nm={grid:'Сетка (пол)',env:'Окружение',shadow:'Тени',edges:'Рёбра'};
   Object.keys(nm).forEach(function(k){
-    var el=document.getElementById('gcLk_'+k);if(!el)return;
-    el.classList.toggle('active',!!L[k]);el.textContent=(L[k]?'✓ ':'')+nm[k];
+    document.querySelectorAll('[data-look="'+k+'"]').forEach(function(el){el.classList.toggle('active',!!L[k]);el.textContent=(L[k]?'✓ ':'')+nm[k];});
   });
+  document.querySelectorAll('[data-light]').forEach(function(el){el.classList.toggle('active',el.getAttribute('data-light')===L.light);});
+  document.querySelectorAll('.gc-alpha').forEach(function(el){if(document.activeElement!==el)el.value=String(L.alpha);});
+  document.querySelectorAll('.gc-alpha-val').forEach(function(el){el.textContent=L.alpha+'%';});
 }
-var gcLookCv={};
-function gcLookCanvas(id,w,h){
-  var c=gcLookCv[id];if(!c){c=gcLookCv[id]=document.createElement('canvas');}
-  if(c.width!==w||c.height!==h){c.width=w;c.height=h;}
-  return c;
+// ---------- загрузка Babylon: в фоне после открытия приложения, копия остаётся в телефоне ----------
+var gcB={state:'idle',models:new Map(),sig:'',until:0};
+function gcBjsLoad(){
+  if(gcB.state==='loading'||gcB.state==='ready'||gcB.state==='nogl')return;
+  gcB.state='loading';gcB.failT=0;
+  var next=function(i){
+    if(i>=GC_BJS_URLS.length){gcB.state='fail';gcB.failT=Date.now();try{gcDraw();}catch(e){}return;}
+    var s=document.createElement('script');s.src=GC_BJS_URLS[i];s.crossOrigin='anonymous';s.async=true;
+    s.onload=function(){
+      if(!window.BABYLON){s.remove();next(i+1);return;}
+      try{if(window.caches)caches.open(GC_BJS_CACHE).then(function(c){return c.match(s.src).then(function(h){if(!h)return c.add(new Request(s.src,{mode:'cors'}));});}).catch(function(){});}catch(e){}
+      try{gcBjsInit();gcB.state='ready';}catch(e){gcB.state='nogl';(window.__bugErr||[]).push('3D: '+(e&&e.message||e));}
+      try{gcDraw();}catch(e){}
+    };
+    s.onerror=function(){s.remove();next(i+1);};
+    document.head.appendChild(s);
+  };
+  next(0);
 }
-// Высота пола: низ модели, а без модели — низ рабочей зоны программы
-function gcFloorZ(b){
-  var m=gc.model;
-  if(m&&m.bb&&m.mode!=='off')return m.bb.z0;
-  return b.z0;
+function gcBjsInit(){
+  var B=window.BABYLON,cv=document.getElementById('gcBg');
+  var engine=new B.Engine(cv,true,{alpha:true,premultipliedAlpha:true,preserveDrawingBuffer:false,stencil:true,antialias:true,powerPreference:'high-performance'},false);
+  var scene=new B.Scene(engine);scene.useRightHandedSystem=true;scene.clearColor=new B.Color4(0,0,0,0);scene.skipPointerMovePicking=true;
+  var cam=new B.FreeCamera('cam',new B.Vector3(0,0,400),scene);cam.setTarget(B.Vector3.Zero());cam.inputs.clear();
+  var hemi=new B.HemisphericLight('ambient',new B.Vector3(0,1,0),scene);
+  var key=new B.DirectionalLight('key',new B.Vector3(0,0,-1),scene);
+  var fill=new B.PointLight('fill',new B.Vector3(0,0,100),scene);fill.range=1200;
+  var shadow=new B.ShadowGenerator(2048,key);shadow.usePercentageCloserFiltering=true;shadow.setDarkness(.25);shadow.bias=.0005;shadow.normalBias=.02;shadow.setTransparencyShadow(false);key.autoCalcShadowZBounds=true;
+  var H=GC_HOME,rel=function(p){var q=gcMv3(H,p);return new B.Vector3(q[0],q[1],q[2]);};
+  hemi.direction=rel([0,0,1]);fill.position=rel([-100,35,66]);
+  // окружение для отражений рисуется на месте (без загрузки из интернета)
+  var env=null;
+  try{
+    var urls=[];[['#18222d','#a9c5df'],['#18222d','#8da9c5'],['#263442','#dce8f4'],['#0c1118','#7893ae'],['#202b37','#c6d6e6'],['#121a23','#91a9c2']].forEach(function(c,i){
+      var k=document.createElement('canvas');k.width=k.height=256;var x=k.getContext('2d'),g=x.createLinearGradient(0,0,256,256);g.addColorStop(0,c[0]);g.addColorStop(.58,'#303e4d');g.addColorStop(1,c[1]);x.fillStyle=g;x.fillRect(0,0,256,256);x.save();x.globalAlpha=.5;x.shadowBlur=34;x.shadowColor='#eef6ff';x.fillStyle='#d9e8f7';x.fillRect(i%2?34:154,52,68,118);x.restore();urls.push(k.toDataURL('image/png'));});
+    env=B.CubeTexture.CreateFromImages(urls,scene,false);env.gammaSpace=false;
+    env.setReflectionTextureMatrix(B.Matrix.FromValues(H[0],H[1],H[2],0, H[3],H[4],H[5],0, H[6],H[7],H[8],0, 0,0,0,1));
+    scene.environmentTexture=env;
+  }catch(e){env=null;}
+  var mat=new B.PBRMaterial('modelMetal',scene);mat.metallic=.72;mat.roughness=.3;mat.albedoColor=new B.Color3(.48,.55,.63);mat.backFaceCulling=false;mat.separateCullingPass=true;mat.zOffset=1;mat.zOffsetUnits=4;
+  // фон: вертикальный градиент, который в объёмном виде поворачивается вместе с деталью
+  B.Effect.ShadersStore.gcSkyVertexShader='precision highp float;attribute vec3 position;varying vec2 vP;void main(){vP=position.xy;gl_Position=vec4(position.xy,0.999999,1.0);}';
+  B.Effect.ShadersStore.gcSkyFragmentShader='precision highp float;varying vec2 vP;uniform vec3 uUp;uniform vec2 uTan;void main(){vec3 d=normalize(vec3(vP*uTan,-1.0));float t=clamp(0.5-asin(clamp(dot(d,uUp),-1.0,1.0)),0.0,1.0);float k=1.0-abs(t-0.5)*2.0;vec3 a=vec3(0.0),m=vec3(29.0,32.0,35.0)/255.0,b=vec3(58.0,63.0,69.0)/255.0;vec3 c=k<0.5?mix(a,m,k*2.0):mix(m,b,k*2.0-1.0);gl_FragColor=vec4(c,1.0);}';
+  var sky=new B.Mesh('sky',scene),vd=new B.VertexData();vd.positions=[-1,-1,0,1,-1,0,1,1,0,-1,1,0];vd.indices=[0,1,2,0,2,3];vd.applyToMesh(sky);
+  var sm=new B.ShaderMaterial('gcSky',scene,'gcSky',{attributes:['position'],uniforms:['uUp','uTan']});sm.backFaceCulling=false;sm.disableDepthWrite=true;sky.material=sm;sky.alwaysSelectAsActiveMesh=true;sky.isPickable=false;
+  var lines=[];for(var i=-6;i<=6;i++){var g=i/6;lines.push([new B.Vector3(g,-1,0),new B.Vector3(g,1,0)],[new B.Vector3(-1,g,0),new B.Vector3(1,g,0)]);}
+  var grid=B.MeshBuilder.CreateLineSystem('grid',{lines:lines},scene);grid.color=new B.Color3(.45,.51,.58);grid.alpha=.55;grid.isPickable=false;grid.alwaysSelectAsActiveMesh=true;
+  gcB.B=B;gcB.engine=engine;gcB.scene=scene;gcB.cam=cam;gcB.hemi=hemi;gcB.key=key;gcB.fill=fill;gcB.shadow=shadow;gcB.mat=mat;gcB.sky=sky;gcB.skyMat=sm;gcB.grid=grid;gcB.sig='';
+  engine.onContextRestoredObservable.add(function(){gcB.sig='';setTimeout(function(){gcDraw();},60);});
 }
-function gcFloorDraw(ctx,S,P,b){
-  var L=gcLook();if(!L.grid&&!L.shadow)return;
-  var m=gc.model,bf=gcModelFitBox(b),zf=gcFloorZ(b),W=P.W,H=P.H,dpr=P.dpr;
-  var sx=bf.x1-bf.x0,sy=bf.y1-bf.y0,sp=Math.max(sx,sy,10),mg=sp*0.35;
-  var major=mill3dNiceStep(sp+2*mg),minor=major/5;
-  var x0=Math.floor((bf.x0-mg)/major)*major,x1=Math.ceil((bf.x1+mg)/major)*major,y0=Math.floor((bf.y0-mg)/major)*major,y1=Math.ceil((bf.y1+mg)/major)*major;
-  var cx=(x0+x1)/2,cy=(y0+y1)/2,pc=S(cx,cy,zf),k,q,ex=1,ey=1;
-  [[x0,y0],[x1,y0],[x1,y1],[x0,y1]].forEach(function(c){q=S(c[0],c[1],zf);ex=Math.max(ex,Math.abs(q[0]-pc[0]));ey=Math.max(ey,Math.abs(q[1]-pc[1]));});
-  var fc=gcLookCanvas('floor',Math.round(W*dpr),Math.round(H*dpr)),fx=fc.getContext('2d');
-  fx.setTransform(dpr,0,0,dpr,0,0);fx.clearRect(0,0,W,H);fx.globalCompositeOperation='source-over';
-  // плоскость пола
-  var c4=[S(x0,y0,zf),S(x1,y0,zf),S(x1,y1,zf),S(x0,y1,zf)];
-  fx.beginPath();c4.forEach(function(c,i){if(i)fx.lineTo(c[0],c[1]);else fx.moveTo(c[0],c[1]);});fx.closePath();
-  fx.fillStyle='rgba(150,170,200,0.10)';fx.fill();
-  if(L.grid){
-    var nx=Math.round((x1-x0)/minor),ny=Math.round((y1-y0)/minor);
-    if(nx<=120&&ny<=120){
-      var drawSet=function(major_,alpha,lw){
-        fx.beginPath();
-        for(k=0;k<=nx;k++){if((k%5===0)!==major_)continue;var X=x0+k*minor,a1=S(X,y0,zf),a2=S(X,y1,zf);fx.moveTo(a1[0],a1[1]);fx.lineTo(a2[0],a2[1]);}
-        for(k=0;k<=ny;k++){if((k%5===0)!==major_)continue;var Y=y0+k*minor,c1=S(x0,Y,zf),c2=S(x1,Y,zf);fx.moveTo(c1[0],c1[1]);fx.lineTo(c2[0],c2[1]);}
-        fx.strokeStyle='rgba(170,190,220,'+alpha+')';fx.lineWidth=lw;fx.stroke();
-      };
-      drawSet(false,0.16,0.6);drawSet(true,0.34,0.9);
-    }
+// нормали: на гладких поверхностях усредняются (угол между гранями меньше 35°), острые кромки остаются резкими
+function gcNormals(p){
+  var nt=p.length/9,f=new Float32Array(nt*3),n=new Float32Array(p.length),lo=Infinity,hi=-Infinity,i,j,k;
+  for(i=0;i<p.length;i++){if(p[i]<lo)lo=p[i];if(p[i]>hi)hi=p[i];}
+  var tol=((hi-lo)||1)*1e-6,ids=new Map(),vid=new Int32Array(nt*3),list=[];
+  for(i=0;i<nt;i++){var b=i*9,ux=p[b+3]-p[b],uy=p[b+4]-p[b+1],uz=p[b+5]-p[b+2],wx=p[b+6]-p[b],wy=p[b+7]-p[b+1],wz=p[b+8]-p[b+2],x=uy*wz-uz*wy,y=uz*wx-ux*wz,z=ux*wy-uy*wx,l=Math.hypot(x,y,z)||1;f[i*3]=x/l;f[i*3+1]=y/l;f[i*3+2]=z/l;
+    for(j=0;j<3;j++){k=b+j*3;var key=Math.round(p[k]/tol)+','+Math.round(p[k+1]/tol)+','+Math.round(p[k+2]/tol),v=ids.get(key);if(v===undefined){v=list.length;ids.set(key,v);list.push([]);}vid[i*3+j]=v;list[v].push(i);}}
+  var lim=Math.cos(35*Math.PI/180);
+  for(i=0;i<nt;i++)for(j=0;j<3;j++){var L=list[vid[i*3+j]],sx=0,sy=0,sz=0,ax=f[i*3],ay=f[i*3+1],az=f[i*3+2];
+    if(L.length<=64){for(k=0;k<L.length;k++){var q=L[k]*3;if(f[q]*ax+f[q+1]*ay+f[q+2]*az>=lim){sx+=f[q];sy+=f[q+1];sz+=f[q+2];}}}
+    var s=Math.hypot(sx,sy,sz),o=i*9+j*3;if(s){n[o]=sx/s;n[o+1]=sy/s;n[o+2]=sz/s;}else{n[o]=ax;n[o+1]=ay;n[o+2]=az;}}
+  return n;
+}
+// кромки: стороны треугольников, где соседние поверхности расходятся больше чем на GC_EDGE_ANGLE градусов, и свободные края
+function gcFeatureEdges(pos){
+  var lo=Infinity,hi=-Infinity,i,j;for(i=0;i<pos.length;i++){if(pos[i]<lo)lo=pos[i];if(pos[i]>hi)hi=pos[i];}
+  var tol=((hi-lo)||1)*1e-6,ids=new Map(),points=[],id=[],edges=new Map(),limit=Math.cos(GC_EDGE_ANGLE*Math.PI/180),out=[];
+  for(i=0;i<pos.length/3;i++){var key=Math.round(pos[i*3]/tol)+','+Math.round(pos[i*3+1]/tol)+','+Math.round(pos[i*3+2]/tol),n=ids.get(key);if(n===undefined){n=points.length;points.push([pos[i*3],pos[i*3+1],pos[i*3+2]]);ids.set(key,n);}id.push(n);}
+  for(i=0;i+2<id.length;i+=3){var t=[id[i],id[i+1],id[i+2]];if(t[0]===t[1]||t[1]===t[2]||t[0]===t[2])continue;
+    var a=points[t[0]],b=points[t[1]],c=points[t[2]],nr=v3cross(v3sub(b,a),v3sub(c,a));if(!v3len(nr))continue;nr=v3norm(nr);
+    for(j=0;j<3;j++){var p=t[j],q=t[(j+1)%3],ek=p<q?p+'_'+q:q+'_'+p,e=edges.get(ek);
+      if(!e)edges.set(ek,{p:p,q:q,n:nr,count:1,sharp:false});else{e.count++;if(v3dot(e.n,nr)<limit)e.sharp=true;}}}
+  edges.forEach(function(e){if(e.count===1||e.sharp)out.push([points[e.p],points[e.q]]);});return out;
+}
+// сетки Babylon для треугольников модели; копии нужны для нескольких систем координат
+function gcBModel(m,count){
+  var B=gcB.B,e=gcB.models.get(m.tri);
+  if(!e){
+    var mesh=new B.Mesh('model',gcB.scene),vd=new B.VertexData(),nv=m.tri.length/3,ind=new Uint32Array(nv),i;
+    for(i=0;i<nv;i++)ind[i]=i;
+    vd.positions=Float32Array.from(m.tri);vd.normals=gcNormals(m.tri);vd.indices=ind;vd.applyToMesh(mesh,false);
+    mesh.material=gcB.mat;mesh.receiveShadows=true;mesh.alwaysSelectAsActiveMesh=true;mesh.isPickable=false;gcB.shadow.addShadowCaster(mesh);
+    e={meshes:[mesh],edges:null};gcB.models.set(m.tri,e);gcB.waitT=0;
+    // в памяти видеокарты держим не больше четырёх моделей
+    if(gcB.models.size>4){var k=gcB.models.keys().next().value,o=gcB.models.get(k);o.meshes.forEach(function(x){gcB.shadow.removeShadowCaster(x);});o.meshes.slice().reverse().forEach(function(x){x.dispose();});gcB.models.delete(k);}
   }
-  // мягкое затухание к краям (эллипс по проекции пола)
-  fx.save();fx.globalCompositeOperation='destination-in';fx.translate(pc[0],pc[1]);fx.scale(1,ey/ex);
-  var gr=fx.createRadialGradient(0,0,0,0,0,ex);gr.addColorStop(0,'rgba(0,0,0,1)');gr.addColorStop(0.55,'rgba(0,0,0,0.9)');gr.addColorStop(1,'rgba(0,0,0,0)');
-  fx.fillStyle=gr;fx.fillRect(-ex*2,-ex*2,ex*4,ex*4);fx.restore();
-  ctx.drawImage(fc,0,0,W,H);
-  if(L.shadow)gcShadowDraw(ctx,P,zf);
+  while(e.meshes.length<count){var c=e.meshes[0].clone('model'+e.meshes.length);c.alwaysSelectAsActiveMesh=true;c.receiveShadows=true;gcB.shadow.addShadowCaster(c);e.meshes.push(c);if(e.edges){var ln=e.edges[0].clone('edges');ln.parent=c;e.edges.push(ln);}}
+  return e;
 }
-// Тень: проекция тела на пол по лучу света (мировой свет сверху-слева-спереди), мягкий край — через ступенчатое уменьшение
-function gcShadowDraw(ctx,P,zf){
-  var m=gc.model,g=gcGlInit();
-  if(!g||!g.sh||!m||m.mode!=='solid'||!m.tri||!m.tri.length||m.tri.length/9>150000||!m.bb)return;
-  var gl=g.gl,pw=Math.round(P.W*P.dpr),ph=Math.round(P.H*P.dpr);
-  if(g.cv.width!==pw||g.cv.height!==ph){g.cv.width=pw;g.cv.height=ph;}
-  gcGlBuf(g,m);
-  var K=gcModelMats(P),Ln=Math.hypot(0.35,0.30,0.89),L2=g.L2;
-  gl.viewport(0,0,pw,ph);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
-  gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(g.sh);
-  gl.bindBuffer(gl.ARRAY_BUFFER,g.buf);
-  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);
-  gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12);
-  gl.uniformMatrix3fv(L2.uMw,false,gcM3t(K.Mw));gl.uniform3f(L2.uTw,K.Tw[0],K.Tw[1],K.Tw[2]);gl.uniformMatrix3fv(L2.uRp,false,gcM3t(K.Rp));
-  gl.uniform3f(L2.uL,0.35/Ln,-0.30/Ln,-0.89/Ln);gl.uniform1f(L2.uZf,zf);
-  gl.uniform2f(L2.uOff,P.ox,P.oy);gl.uniform2f(L2.uSize,P.W,P.H);gl.uniform1f(L2.uScale,P.scale);
-  gl.drawArrays(gl.TRIANGLES,0,g.n);
-  var w1=Math.max(8,Math.round(P.W/4)),h1=Math.max(8,Math.round(P.H/4)),w2=Math.max(4,Math.round(w1/2)),h2=Math.max(4,Math.round(h1/2));
-  var c1=gcLookCanvas('sh1',w1,h1),x1=c1.getContext('2d'),c2=gcLookCanvas('sh2',w2,h2),x2=c2.getContext('2d');
-  x1.clearRect(0,0,w1,h1);x1.imageSmoothingEnabled=true;x1.drawImage(g.cv,0,0,w1,h1);
-  x2.clearRect(0,0,w2,h2);x2.imageSmoothingEnabled=true;x2.drawImage(c1,0,0,w2,h2);
-  ctx.save();ctx.imageSmoothingEnabled=true;try{ctx.imageSmoothingQuality='high';}catch(e){}
-  ctx.globalAlpha=0.55;ctx.drawImage(c2,0,0,P.W,P.H);ctx.restore();
+function gcBEdges(e,m){
+  if(e.edges||m.tri.length/9>400000)return;
+  var B=gcB.B,l=gcFeatureEdges(m.tri).map(function(s){return s.map(function(p){return new B.Vector3(p[0],p[1],p[2]);});});if(!l.length)return;
+  var first=B.MeshBuilder.CreateLineSystem('edges',{lines:l},gcB.scene);first.color=new B.Color3(.86,.93,1);first.isPickable=false;first.alwaysSelectAsActiveMesh=true;
+  e.edges=e.meshes.map(function(mesh,i){var x=i?first.clone('edges'):first;x.parent=mesh;x.alwaysSelectAsActiveMesh=true;return x;});
+}
+// аффинное преобразование «точка модели → мир программы» для одной системы координат (с учётом поворота оси)
+function gcModelAffine(xf,P){
+  var f=function(p){var q=xf(p);if(P.liveA){var ae=(gcAxis.inv?-1:1)*P.liveA*Math.PI/180;q=gcRotPt(gcAxis.ax,Math.cos(ae),Math.sin(ae),q[0],q[1],q[2],gcAxis.y,gcAxis.z);}return q;};
+  var o=f([0,0,0]),x=f([1,0,0]),y=f([0,1,0]),z=f([0,0,1]);
+  return {A:[x[0]-o[0],y[0]-o[0],z[0]-o[0], x[1]-o[1],y[1]-o[1],z[1]-o[1], x[2]-o[2],y[2]-o[2],z[2]-o[2]],t:o};
+}
+function gcModelList(){
+  var m=gc.model,out=[];if(!m||m.mode!=='solid'||!m.tx||!m.xf)return out;
+  if((!gc.wcsSel||gc.wcsSel==='all')&&m.al&&m.al.ws&&Object.keys(m.al.ws).length>1){
+    if(!m.wc)gcWsCache();
+    if(m.wc){Object.keys(m.wc).forEach(function(k){if(k!==m.al.cw)out.push(m.wc[k].xf);});}
+  }
+  out.push(m.xf);return out;
+}
+function gcSolidOk(){var m=gc.model;return !!(m&&m.tri&&m.tri.length&&m.tri.length/9<=GC_BJS_MAX_TRI);}
+function gcBjsRender(P){
+  var cv=document.getElementById('gcBg'),top=document.getElementById('gcCanvas');if(!cv||!top)return;
+  if(gcB.state!=='ready'){cv.style.display='none';top.classList.remove('gc-bjs');return;}
+  var B=gcB.B,L=gcLook(),m=gc.model,list=gcSolidOk()?gcModelList():[],R=P.R,W=P.W,H=P.H;
+  cv.style.display='block';cv.style.left=top.offsetLeft+'px';cv.style.top=top.offsetTop+'px';cv.style.width=W+'px';cv.style.height=H+'px';
+  cv.classList.toggle('flat',!L.env);top.classList.add('gc-bjs');
+  var q=Math.min(window.devicePixelRatio||1,1.5),pw=Math.round(W*q),ph=Math.round(H*q);
+  var aff=list.map(function(xf){return gcModelAffine(xf,P);}),br=gcModelBr()*2;
+  var sig=[pw,ph,R.join(),P.ox,P.oy,P.scale,P.D,P.k,P.c.join(),P.grid.join(),br,L.light,L.grid,L.env,L.shadow,L.edges,L.alpha,P.persp,aff.map(function(a){return a.A.join()+a.t.join();}).join(';'),m&&m.tri.length].join('|');
+  if(sig===gcB.sig&&gcB.mref===(m&&m.tri))return;
+  if(gcB.engine.getRenderWidth()!==pw||gcB.engine.getRenderHeight()!==ph)gcB.engine.setSize(pw,ph);
+  // камера: проекция задана матрицей и совпадает с проекцией 2D-слоя
+  var s=P.scale/P.k,D=P.D*P.k,oxn=2*P.ox/W-1,oyn=1-2*P.oy/H,Mx;
+  if(P.persp){var a=-1/(D*.97);Mx=B.Matrix.FromValues(2*s/W,0,0,0, 0,2*s/H,0,0, -oxn/D,-oyn/D,a,-1/D, 0,0,a*D+.97,0);}
+  else{var a2=-1/(D*.97);Mx=B.Matrix.FromValues(2*s/W,0,0,0, 0,2*s/H,0,0, 0,0,a2,0, oxn,oyn,a2*D,1);}
+  gcB.cam.position.set(0,0,D);gcB.cam.freezeProjectionMatrix(Mx);
+  // свет
+  var cfg=GC_LIGHTS[L.light];gcB.hemi.intensity=cfg.hemi*br;gcB.key.intensity=cfg.key*br;gcB.fill.intensity=cfg.fill*br;gcB.scene.environmentIntensity=1.05*br;
+  var o=cfg.offset;gcB.key.direction=new B.Vector3(o[0],o[1],-o[2]).normalize();gcB.key.position=gcB.key.direction.scale(-400);
+  gcB.scene.shadowsEnabled=!!L.shadow;
+  // мир Babylon = экранные оси: k·R·(p − c)
+  var place=function(node,A,t){
+    var M=gcMm3(R,A),k=P.k,d=gcMv3(R,[t[0]-P.c[0],t[1]-P.c[1],t[2]-P.c[2]]);
+    var mx=B.Matrix.FromValues(M[0]*k,M[3]*k,M[6]*k,0, M[1]*k,M[4]*k,M[7]*k,0, M[2]*k,M[5]*k,M[8]*k,0, d[0]*k,d[1]*k,d[2]*k,1);
+    if(!node.rotationQuaternion)node.rotationQuaternion=new B.Quaternion();
+    mx.decompose(node.scaling,node.rotationQuaternion,node.position);
+  };
+  gcB.models.forEach(function(e){e.meshes.forEach(function(x){x.setEnabled(false);});});
+  if(list.length){
+    var e=gcBModel(m,list.length);if(L.edges)gcBEdges(e,m);
+    aff.forEach(function(a,i){var mesh=e.meshes[i];mesh.setEnabled(true);mesh.visibility=1-L.alpha/100;place(mesh,a.A,a.t);if(e.edges)e.edges[i].setEnabled(!!L.edges);});
+  }
+  var g=P.grid;gcB.grid.setEnabled(!!L.grid);place(gcB.grid,[g[3],0,0,0,g[3],0,0,0,g[3]],[g[0],g[1],g[2]]);
+  var skyOn=!!L.env&&P.persp;gcB.sky.setEnabled(skyOn);
+  if(skyOn){var up=gcMv3(gcMm3(R,gcT3(GC_HOME)),[0,1,0]),tn=Math.tan(GC_FOV/2);gcB.skyMat.setVector3('uUp',new B.Vector3(up[0],up[1],up[2]));gcB.skyMat.setVector2('uTan',new B.Vector2(tn*W/H,tn));}
+  cv.classList.toggle('iso',P.persp);
+  gcB.engine.beginFrame();gcB.scene.render();gcB.engine.endFrame();
+  gcB.mref=m&&m.tri;
+  // шейдеры и окружение готовятся не мгновенно — дорисовываем, пока сцена не готова (не дольше 15 с)
+  var now=performance.now(),again=false;
+  if(!gcB.scene.isReady()){if(!gcB.waitT||now-gcB.waitT>60000)gcB.waitT=now;gcB.until=0;again=now-gcB.waitT<15000;}
+  else if(gcB.waitT){if(!gcB.until)gcB.until=now+250;if(now<gcB.until)again=true;else{gcB.waitT=0;gcB.until=0;gcB.sig=sig;}}
+  else gcB.sig=sig;
+  if(again&&!gcB.pend)gcB.pend=requestAnimationFrame(function(){gcB.pend=0;gcB.sig='';gcDraw();});
 }
 // Яркость модели 0.15…1 (по умолчанию 0.5), хранится в localStorage
 function gcModelBr(){
@@ -8564,24 +8657,23 @@ function gcModelBrUi(){
 }
 function gcModelDraw(ctx,SP,P){
   var m=gc.model;if(!m||m.mode==='off'||!m.tx)return;
+  // тело рисует Babylon на нижнем холсте; здесь — каркас (режим «каркас», DXF, нет 3D) и метки привязки
+  if(m.mode==='solid'&&gcB.state==='ready'&&gcSolidOk()){gcModelMarks(ctx,SP,P);return;}
   if((!gc.wcsSel||gc.wcsSel==='all')&&m.al&&m.al.ws&&Object.keys(m.al.ws).length>1){
     if(!m.wc)gcWsCache();
     if(m.wc){
       var s0=gcWsSnap(m),cw=m.al.cw;
-      Object.keys(m.wc).forEach(function(k){if(k===cw)return;gcWsPut(m,m.wc[k]);gcModelDrawOne(ctx,SP,P,false);});
+      Object.keys(m.wc).forEach(function(k){if(k===cw)return;gcWsPut(m,m.wc[k]);gcModelWire(ctx,SP);});
       gcWsPut(m,s0);
     }
   }
-  gcModelDrawOne(ctx,SP,P,true);
+  gcModelWire(ctx,SP);gcModelMarks(ctx,SP,P);
 }
-function gcModelDrawOne(ctx,SP,P,marks){
-  var m=gc.model;if(!m||m.mode==='off'||!m.tx)return;
-  if(m.mode==='solid'&&gcModelSolid(ctx,P)){if(marks)gcModelMarks(ctx,SP,P);return;}
-  var t=m.tx,n=t.length,i,a,b;
+function gcModelWire(ctx,SP){
+  var m=gc.model,t=m.tx,n=t.length,i,a,b;
   ctx.save();ctx.strokeStyle='rgba(150,170,196,'+(0.9*gcModelBr()).toFixed(2)+')';ctx.lineWidth=.7;ctx.beginPath();
   for(i=0;i<n;i+=6){a=SP(t[i],t[i+1],t[i+2]);b=SP(t[i+3],t[i+4],t[i+5]);ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);}
   ctx.stroke();ctx.restore();
-  if(marks)gcModelMarks(ctx,SP,P);
 }
 // --- хранение: треугольники в IndexedDB, параметры в localStorage ---
 function gcIdb(cb){
@@ -8959,7 +9051,7 @@ function gcOpen(srcId,backId,files){
 function gcBack(){if(gc.fs)gcExitFs();go(gc.back||'home');}
 function gcPointers(){return Object.keys(gc.pointers).map(function(k){return gc.pointers[k];});}
 function gcPinchDist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
-function gcResetView(){gc.zoom=1;gc.panX=0;gc.panY=0;gc.yaw=-0.6;gc.pitch=0.6;gcDraw();}
+function gcResetView(){gcStopAnim();gc.zoom=1;gc.panX=0;gc.panY=0;gc.R=GC_HOME.slice();gc.sideAngle=0;gcSyncViewBtn();gcDraw();}
 function gcToggleFs(){if(gc.fs)gcExitFs();else gcEnterFs();}
 function gcSetFsIcon(expanded){
   var ic=document.getElementById('gcFsIcon');if(!ic)return;
@@ -9249,10 +9341,12 @@ function gcInit(){
   c.addEventListener('pointerdown',function(e){
     if(e.target && e.target.closest && e.target.closest('.gc-expand'))return;
     e.preventDefault();
+    gcStopAnim();
     gc.pointers[e.pointerId]={x:e.clientX,y:e.clientY,t:Date.now()};
     try{c.setPointerCapture(e.pointerId);}catch(err){}
     var pts=gcPointers();
     gc.moved=false;
+    if(pts.length===1)gc.multi=false;else gc.multi=true;
     if(pts.length===1){
       gc.drag=true;gc.mode='none';
       gc.px=e.clientX;gc.py=e.clientY;gc.sx=e.clientX;gc.sy=e.clientY;
@@ -9262,6 +9356,7 @@ function gcInit(){
       gc.drag=false;gc.mode='pinch';
       gc.pinchDist=gcPinchDist(pts[0],pts[1]);gc.pinchZoom=gc.zoom;
       gc.pinchMid=gcRel((pts[0].x+pts[1].x)/2,(pts[0].y+pts[1].y)/2);
+      gc.pinchAng=Math.atan2(pts[1].y-pts[0].y,pts[1].x-pts[0].x);
       gc.panStartX=gc.panX;gc.panStartY=gc.panY;
     }
   },{passive:false});
@@ -9271,39 +9366,45 @@ function gcInit(){
     gc.pointers[e.pointerId]={x:e.clientX,y:e.clientY,t:Date.now()};
     var pts=gcPointers();
     if(pts.length>=2){
-      var d=gcPinchDist(pts[0],pts[1]);
+      var d=gcPinchDist(pts[0],pts[1]),ang=Math.atan2(pts[1].y-pts[0].y,pts[1].x-pts[0].x);
       var mid=gcRel((pts[0].x+pts[1].x)/2,(pts[0].y+pts[1].y)/2);
-      if(gc.pinchDist>0){
-        if(gc.pinchMid){
-          gcZoomAt(gc.pinchZoom*(d/gc.pinchDist),gc.pinchMid.x,gc.pinchMid.y,gc.panStartX,gc.panStartY,gc.pinchZoom);
-          gc.panX+=mid.x-gc.pinchMid.x;
-          gc.panY+=mid.y-gc.pinchMid.y;
-        }
-        gc.moved=true;gcDraw();
+      if(gc.pinchDist>0&&d>0&&gc.pinchMid){
+        // каждый шаг от предыдущего: масштаб вокруг середины пальцев, сдвиг за ними, поворот вслед за ними
+        var mx=mid.x-gc.pinchMid.x,my=mid.y-gc.pinchMid.y,ratio=d/gc.pinchDist,da=ang-gc.pinchAng;
+        if(da>Math.PI)da-=Math.PI*2;if(da<-Math.PI)da+=Math.PI*2;
+        gcZoomAt(gc.zoom*ratio,gc.pinchMid.x,gc.pinchMid.y,gc.panX,gc.panY,gc.zoom);
+        gc.panX+=mx;gc.panY+=my;
+        if(gc.view==='iso')gcRotateView(0,0,da);
+        gc.vel={a:0,b:0,roll:da*.12,panX:mx*.12,panY:my*.12,zoom:-Math.log(ratio)*.12};
+        gc.moved=true;
       }
+      gc.pinchDist=d;gc.pinchMid=mid;gc.pinchAng=ang;gcDraw();
       return;
     }
-    if(!gc.drag||pts.length!==1)return;
+    if(!gc.drag||pts.length!==1||gc.multi)return;            // после двух пальцев один оставшийся не вращает
     var dx=e.clientX-gc.px,dy=e.clientY-gc.py;
     var dist=Math.hypot(e.clientX-gc.sx,e.clientY-gc.sy);
     if(dist>10)gc.moved=true;
     gc.px=e.clientX;gc.py=e.clientY;
     if(gc.view==='iso'){
-      // orbit only
-      var upS=Math.cos(gc.pitch)<0?-1:1;
-      gc.yaw+=dx*.012*upS;
-      gc.pitch+=dy*.008;
-      if(gc.pitch>Math.PI)gc.pitch-=2*Math.PI;else if(gc.pitch<-Math.PI)gc.pitch+=2*Math.PI;
+      gcRotateView(dx*.008,dy*.008,0);
+      gc.vel={a:dx*.0018,b:dy*.0018,roll:0,panX:0,panY:0,zoom:0};
       gcDraw();
     } else {
-      // map pan
+      // плоские виды: палец двигает деталь
       gc.panX+=dx;gc.panY+=dy;gcDraw();
     }
   },{passive:false});
   function endPtr(e){
+    if(!gc.pointers[e.pointerId])return;
     delete gc.pointers[e.pointerId];
     var pts=gcPointers();
     if(pts.length<2){gc.pinchDist=0;gc.pinchMid=null;}
+    if(!pts.length){
+      // инерция и доводка — только после движения: простое касание (панель, выбор точки) вид не меняет
+      if(gc.view==='iso'&&(gc.moved||gc.multi)){if(e.type==='pointerup'&&!gc.pick&&gcVelSum()>.002)gcStartInertia();else gcSnapView();}
+      gc.multi=false;
+    }
     if(pts.length===0){gc.drag=false;gc.mode='none';}
     else if(pts.length===1){
       gc.drag=true;gc.mode='none';
@@ -9319,7 +9420,7 @@ function gcInit(){
   // v142.11 (B6): если iOS не прислал pointerup/pointercancel, в gc.pointers оставался «призрак» и любое касание считалось двумя пальцами (только зум).
   // Источник правды — число реальных касаний из touch-событий.
   var liveT=-1;
-  function gcPtrReset(){gc.pointers={};gc.pinchDist=0;gc.pinchMid=null;gc.drag=false;gc.mode='none';}
+  function gcPtrReset(){gcStopAnim();gc.multi=false;gc.pointers={};gc.pinchDist=0;gc.pinchMid=null;gc.drag=false;gc.mode='none';}
   function gcPtrPrune(n){
     var ids=Object.keys(gc.pointers);
     if(n<=0){if(ids.length)gcPtrReset();return;}
@@ -9344,8 +9445,12 @@ function gcInit(){
   window.addEventListener('resize',function(){var s=document.getElementById('gcodeView');if(s&&s.classList.contains('active'))gcDraw();});
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&gc.fs)gcExitFs();});
 }
-function gcViewToggle(){gcView(gc.view==='iso'?'top':(gc.view==='top'?'side':'iso'));}
-function gcSyncViewBtn(){var t='Вид: '+(gc.view==='top'?'Сверху':(gc.view==='side'?'Сбоку':'Iso'));['gcVToggleFs','gcVToggle'].forEach(function(id){var b=document.getElementById(id);if(b)b.textContent=t;});}
+function gcSyncViewBtn(){
+  document.querySelectorAll('[data-view]').forEach(function(b){
+    var v=b.getAttribute('data-view');b.classList.toggle('active',v===gc.view);
+    if(v==='side')b.textContent=(gc.view==='side'&&gc.sideAngle)?'Сбоку '+gc.sideAngle+'°':'Сбоку';
+  });
+}
 function gcToggleSettings(){var p=document.getElementById('gcSettings'),b=document.getElementById('gcSetBtn');if(!p)return;var open=p.style.display==='none';p.style.display=open?'':'none';if(b)b.classList.toggle('open',open);if(open&&p.scrollIntoView)p.scrollIntoView({block:'nearest',behavior:'smooth'});}
 // Блок поворотной оси показываем, только если в программе есть слово A.
 function gcSrcHasRot(src){return /(^|[^A-Za-z0-9_#])[AB]\s*[-+]?(\d|\.\d)/m.test(String(src||'').split('\n').map(function(l){return l.replace(/\([^)]*\)/g,'').replace(/;.*$/,'');}).join('\n'));}
@@ -9365,14 +9470,16 @@ function gcHoldStop(e){
   if(!gcHoldActive)gcStep(gcHoldDir);
   gcHoldTimer=0;gcHoldActive=false;gcHoldDir=0;
 }
+// повторное нажатие «Сбоку» поворачивает деталь ещё на 90° вокруг вертикальной оси: 0, 90, 180, 270
 function gcView(v){
-  gc.view=v;gcSyncViewBtn();
-  ['Iso','Top','Side'].forEach(function(k){
-    var on=k.toLowerCase()===v;
-    var el=document.getElementById('gcV'+k);if(el)el.classList.toggle('active',on);
-    var el2=document.getElementById('gcV'+k+'Fs');if(el2)el2.classList.toggle('active',on);
-  });
-  gcDraw();
+  gcStopAnim();
+  if(v==='side'&&gc.view==='side'){
+    var from=gcViewR(),a0=gc.sideAngle||0;gc.sideAngle=(a0+90)%360;var to=gcViewR(),target=gc.sideAngle;gcSyncViewBtn();
+    // во время поворота матрица вида берётся из анимации
+    gcAnimateR(from,to,function(R){gc.animR=(R===to)?null:R;});
+    return;
+  }
+  gc.view=v;gc.animR=null;gcResetView();
 }
 
 // ===== Проверка программы =====
@@ -9539,8 +9646,7 @@ function gcToggleFuture(){
 function gcRel(x,y){var r=document.getElementById('gcCanvas').getBoundingClientRect();return {x:x-r.left,y:y-r.top};}
 // Зум так, чтобы точка (mx,my) на холсте осталась под пальцем; панорама (panX/panY) — сдвиг экрана, как на картах.
 function gcZoomAt(nz,mx,my,bpx,bpy,bz){
-  var c=document.getElementById('gcCanvas'),W=c.clientWidth,H=c.clientHeight,padL=gc.view==='iso'?16:38;
-  var A=padL+(W-padL-16)/2,B=46+(H-46-18)/2;
+  var O=gcCenterPx(),A=O.x,B=O.y;
   if(mx==null){mx=A;my=B;}
   var z=Math.max(.45,Math.min(20,nz)),r=z/bz;
   gc.zoom=z;gc.panX=mx-A-(mx-A-bpx)*r;gc.panY=my-B-(my-B-bpy)*r;
@@ -9646,25 +9752,25 @@ function gcDraw(){
   if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph;}
   var ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
   var P=gc.pts,b=(gc.fitWork&&gc.workBox)?gc.workBox:gc.bbox;
-  if(!P.length){ctx.fillStyle='#9fb2c8';ctx.font='13px -apple-system, sans-serif';ctx.textAlign='center';ctx.fillText('В этом коде нет движений для показа',W/2,H/2);ctx.textAlign='left';gcReadouts(null,0);return;}
-  var yaw=gc.view==='iso'?gc.yaw:0,pitch=gc.view==='iso'?gc.pitch:(gc.view==='top'?Math.PI/2:0);
-  var cyw=Math.cos(yaw),syw=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
-  var pr=function(x,y,z){var xr=x*cyw-y*syw,yr=x*syw+y*cyw;return [xr,-(z*cp+yr*sp)];};
-  var xs=[],ys=[],bf=gcModelFitBox(b);
-  [bf.x0,bf.x1].forEach(function(x){[bf.y0,bf.y1].forEach(function(y){[bf.z0,bf.z1].forEach(function(z){var q=pr(x,y,z);xs.push(q[0]);ys.push(q[1]);});});});
-  if(gcAxis.on&&gcAxis.frame==='live'){
+  if(!P.length){var bg0=document.getElementById('gcBg');if(bg0)bg0.style.display='none';cv.classList.remove('gc-bjs');ctx.fillStyle='#9fb2c8';ctx.font='13px -apple-system, sans-serif';ctx.textAlign='center';ctx.fillText('В этом коде нет движений для показа',W/2,H/2);ctx.textAlign='left';gcReadouts(null,0);return;}
+  var Rv=gcViewR(),persp=(gc.view==='iso'),bf=gcModelFitBox(b);
+  // вписывание по шару вокруг габарита (как в тесте): при вращении масштаб не меняется
+  var cen=[(bf.x0+bf.x1)/2,(bf.y0+bf.y1)/2,(bf.z0+bf.z1)/2],rad=Math.hypot(bf.x1-bf.x0,bf.y1-bf.y0,bf.z1-bf.z0)/2;
+  if(gcAxis.on&&gcAxis.frame==='live'&&!gc.modelOnly&&P.some(function(p){return p.a;})){   // запас под вращение — только если ось в программе двигается
     [90,180,270].forEach(function(ang){
       var c=Math.cos(ang*Math.PI/180),sn=Math.sin(ang*Math.PI/180);
       [bf.x0,bf.x1].forEach(function(x){[bf.y0,bf.y1].forEach(function(y){[bf.z0,bf.z1].forEach(function(z){
-        var r3=gcRotPt(gcAxis.ax,c,sn,x,y,z,gcAxis.y,gcAxis.z),q=pr(r3[0],r3[1],r3[2]);xs.push(q[0]);ys.push(q[1]);
+        var r3=gcRotPt(gcAxis.ax,c,sn,x,y,z,gcAxis.y,gcAxis.z);rad=Math.max(rad,Math.hypot(r3[0]-cen[0],r3[1]-cen[1],r3[2]-cen[2]));
       });});});
     });
   }
-  var minx=Math.min.apply(null,xs),maxx=Math.max.apply(null,xs),miny=Math.min.apply(null,ys),maxy=Math.max.apply(null,ys);
-  var padT=46,padB=18,padL=gc.view==='iso'?16:38,padR=16;
-  var scale=Math.min((W-padL-padR)/Math.max(1,maxx-minx),(H-padT-padB)/Math.max(1,maxy-miny))*gc.zoom;
-  var ox=padL+(W-padL-padR)/2-(minx+maxx)/2*scale+(gc.panX||0),oy=padT+(H-padT-padB)/2-(miny+maxy)/2*scale+(gc.panY||0);
-  var S=function(x,y,z){var q=pr(x,y,z);return [ox+q[0]*scale,oy+q[1]*scale];};
+  rad=Math.max(rad,1);
+  var tanV=Math.tan(GC_FOV/2),hMin=Math.min(GC_FOV/2,Math.atan(tanV*W/H)),D=rad*1.25/Math.sin(hMin);
+  var padT=46,padB=18;
+  var scale=(H/2)/tanV/D*gc.zoom;
+  var O=gcCenterPx(),ox=O.x+(gc.panX||0),oy=O.y+(gc.panY||0);
+  var view3=function(x,y,z){var dx=x-cen[0],dy=y-cen[1],dz=z-cen[2];return [Rv[0]*dx+Rv[1]*dy+Rv[2]*dz,Rv[3]*dx+Rv[4]*dy+Rv[5]*dz,Rv[6]*dx+Rv[7]*dy+Rv[8]*dz];};
+  var S=function(x,y,z){var q=view3(x,y,z),w=persp?Math.max(.15,(D-q[2])/D):1;return [ox+q[0]*scale/w,oy-q[1]*scale/w];};
   var spanX=b.x1-b.x0,spanY=b.y1-b.y0,spanZ=b.z1-b.z0;
   // Положение инструмента (между двумя точками — по времени, чтобы длинные ходы шли плавно).
   var tNow=(gc.toolFilter==null)?(gc.progress*gc.total):(gc.progress*gc.filterTotal),upto=gcCursor(),p0=P[upto],p1=P[Math.min(P.length-1,upto+1)],fr=0;
@@ -9683,26 +9789,20 @@ function gcDraw(){
     return S(r3[0],r3[1],r3[2]);
   };
   ctx.save();ctx.beginPath();ctx.rect(0,padT-6,W,H-padT+6);ctx.clip();
-  var VP={W:W,H:H,dpr:dpr,ox:ox,oy:oy,scale:scale,cyw:cyw,syw:syw,cp:cp,sp:sp,liveA:liveA};
-  if(gc.view==='iso'&&sp>0.03){try{gcFloorDraw(ctx,S,VP,b);}catch(e){}}   // v142.30: пол и тень под всем остальным
-  // Сетка / каркас как в v60
+  // фон, сетка пола и модель — на нижнем холсте Babylon
+  var maxS=Math.max(bf.x1-bf.x0,bf.y1-bf.y0,bf.z1-bf.z0,1);
+  var floorZ=(gc.model&&gc.model.bb&&gc.model.mode!=='off')?gc.model.bb.z0:b.z0;
+  var VP={W:W,H:H,dpr:dpr,ox:ox,oy:oy,scale:scale,R:Rv,D:D,c:cen,k:120/maxS,persp:persp,liveA:liveA,grid:[cen[0],cen[1],floorZ-maxS*.0015,maxS]};
+  try{gcBjsRender(VP);}catch(e){gcB.state='nogl';(window.__bugErr||[]).push('3D: '+(e&&e.message||e));var bg=document.getElementById('gcBg');if(bg)bg.style.display='none';cv.classList.remove('gc-bjs');}
   ctx.font='10px -apple-system, sans-serif';
   var plan=(gc.view==='top');
-  if(plan||gc.view==='side'){
-    var h0=b.x0,h1=b.x1,v0=plan?b.y0:b.z0,v1=plan?b.y1:b.z1;
-    var fxy=function(h,v){return plan?S(h,v,0):S(h,0,v);};
-    var step=mill3dNiceStep(Math.max(h1-h0,v1-v0,1)),lbl=function(v){return String(Number(v.toFixed(3)));},g;
-    ctx.strokeStyle='rgba(148,163,184,.16)';ctx.fillStyle='#8da0b6';ctx.lineWidth=1;
-    ctx.textAlign='center';
-    for(g=Math.ceil(h0/step)*step;g<=h1+1e-9;g+=step){var a1=fxy(g,v0),a2=fxy(g,v1);ctx.beginPath();ctx.moveTo(a1[0],a1[1]);ctx.lineTo(a2[0],a2[1]);ctx.stroke();ctx.fillText(lbl(g),a1[0],a1[1]+12);}
-    ctx.textAlign='right';
-    for(g=Math.ceil(v0/step)*step;g<=v1+1e-9;g+=step){var c1=fxy(h0,g),c2=fxy(h1,g);ctx.beginPath();ctx.moveTo(c1[0],c1[1]);ctx.lineTo(c2[0],c2[1]);ctx.stroke();ctx.fillText(lbl(g),c1[0]-4,c1[1]+3);}
-    ctx.textAlign='left';
-  }else{
+  if(gc.view==='iso'){
     ctx.strokeStyle='rgba(148,163,184,.22)';ctx.lineWidth=1;
     var cs=[[b.x0,b.y0],[b.x1,b.y0],[b.x1,b.y1],[b.x0,b.y1]];
-    [b.z0,b.z1].forEach(function(z){ctx.beginPath();cs.forEach(function(c,i){var q=SP(c[0],c[1],z);if(!i)ctx.moveTo(q[0],q[1]);else ctx.lineTo(q[0],q[1]);});ctx.closePath();ctx.stroke();});
-    cs.forEach(function(c){var q1=SP(c[0],c[1],b.z0),q2=SP(c[0],c[1],b.z1);ctx.beginPath();ctx.moveTo(q1[0],q1[1]);ctx.lineTo(q2[0],q2[1]);ctx.stroke();});
+    if(!gc.modelOnly){
+      [b.z0,b.z1].forEach(function(z){ctx.beginPath();cs.forEach(function(c,i){var q=SP(c[0],c[1],z);if(!i)ctx.moveTo(q[0],q[1]);else ctx.lineTo(q[0],q[1]);});ctx.closePath();ctx.stroke();});
+      cs.forEach(function(c){var q1=SP(c[0],c[1],b.z0),q2=SP(c[0],c[1],b.z1);ctx.beginPath();ctx.moveTo(q1[0],q1[1]);ctx.lineTo(q2[0],q2[1]);ctx.stroke();});
+    }
   }
   // Ось вращения A (проходит вдоль X через Y/Z оси).
   if(gcAxis.on&&P.some(function(p){return p.a;})){
@@ -9718,7 +9818,11 @@ function gcDraw(){
     ctx.strokeStyle=a[2];ctx.fillStyle=a[2];ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(o[0],o[1]);ctx.lineTo(e[0],e[1]);ctx.stroke();
     ctx.font='bold 11px -apple-system, sans-serif';ctx.fillText(a[0],e[0]+3,e[1]-3);
   });
-  gc.lastSP=SP;gc.lastView={cyw:cyw,syw:syw,cp:cp,sp:sp};
+  gc.lastSP=SP;
+  gc.lastDepth=function(x,y,z){
+    if(liveA){var r3=gcRotPt(axL3,cL,sL,x,y,z,ayL,azL);x=r3[0];y=r3[1];z=r3[2];}
+    var q=view3(x,y,z);return persp?q[2]/Math.max(.15,(D-q[2])/D):q[2];
+  };
   gcModelDraw(ctx,SP,VP);
   // Путь: весь — приглушённо, пройденная часть — ярко.
   gcGroupMeta();
@@ -9765,6 +9869,11 @@ function gcDraw(){
   ctx.beginPath();ctx.arc(tp[0],tp[1],4.5,0,Math.PI*2);ctx.fillStyle='#ffffff';ctx.fill();ctx.strokeStyle='#0b121b';ctx.lineWidth=1.2;ctx.stroke();
   }
   ctx.restore();
+  if(gc.model&&gc.model.mode==='solid'&&gc.model.tri&&gc.model.tri.length&&gcB.state!=='ready'){
+    var msg=gcB.state==='fail'?'3D не загрузился — нужен интернет':(gcB.state==='nogl'?'3D недоступен, показан каркас':'Загрузка 3D…');
+    ctx.font='12px -apple-system, sans-serif';ctx.fillStyle='#9fb2c8';ctx.textAlign='center';ctx.fillText(msg,W/2,H-(gc.fs?190:10));ctx.textAlign='left';
+  }
+  if(gcB.state==='idle'||(gcB.state==='fail'&&Date.now()-gcB.failT>8000))gcBjsLoad();
   // Подписи. v142.11 (B1): в полном экране сдвиг вниз на safe-area, чтобы верхние строки не уходили под верхний бар.
   var hy=gc.fs?gcSafeTop():0;
   if(gc.modelOnly){ctx.font='11px -apple-system, sans-serif';ctx.fillStyle='#d7e3f0';ctx.textAlign='left';ctx.fillText('Модель: '+((gc.model&&gc.model.name)||''),10,18+hy);}
@@ -11524,7 +11633,9 @@ function sendNC(id) {
   sendNCCode(el.tagName === 'TEXTAREA' ? el.value : el.innerText);
 }
 </script>
-<script>try{gcModelBrUi();gcLookUi();}catch(e){}</script>
+<script>try{gcModelBrUi();gcLookUi();}catch(e){}
+// Babylon скачивается в фоне после открытия приложения, чтобы 3D открывался сразу
+window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();}catch(e){}},1200);});</script>
 
 <button class="bug-fab" id="bugFab" type="button" onclick="bugOpen()" aria-label="Записать баг"><svg viewBox="0 0 24 24"><path d="M8.5 8.5h7v5.5a3.5 3.5 0 01-7 0z"/><path d="M12 8.5V6M9.5 5.5L11 7M14.5 5.5L13 7M4.5 12h4M15.5 12h4M5.5 18l3-2M18.5 18l-3-2M5.5 7l3 2M18.5 7l-3 2"/></svg><span class="bug-badge" id="bugBadge" style="display:none"></span></button>
 <div class="bug-sheet" id="bugSheet" style="display:none" onclick="if(event.target===this)bugClose()">
@@ -11545,7 +11656,7 @@ function sendNC(id) {
   </div>
 </div>
 <script>
-var APP_VERSION='v142.92',APP_DATE='29.11.2026';
+var APP_VERSION='v142.99',APP_DATE='01.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
@@ -11575,7 +11686,7 @@ function bugCapture(){
       var p=(gc.pts&&gc.pts.length&&!gc.modelOnly)?gc.pts[gcCursor()]:null;
       if(p){if(p.tool)parts.push('T'+p.tool);parts.push('строка '+((p.line||0)+1));}
       parts.push('вид '+gc.view);
-      parts.push('наклон '+Math.round(gc.pitch*57.3)+'°, поворот '+Math.round(gc.yaw*57.3)+'°');
+      var vr=gcViewR();parts.push('взгляд из ('+[vr[6],vr[7],vr[8]].map(function(v){return v.toFixed(2);}).join('; ')+'), 3D: '+gcB.state);
       parts.push('масштаб '+(gc.zoom||1).toFixed(2));
       parts.push('скорость ×'+gc.speed+(gc.playing?' (идёт)':' (пауза)'));
       parts.push('прогресс '+Math.round(gc.progress*100)+'%');

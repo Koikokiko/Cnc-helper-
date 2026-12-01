@@ -1,10 +1,13 @@
-/* CNC помощник — service worker (v142.92, 29.11.2026).
+/* CNC помощник — service worker (v142.99, 01.12.2026).
    Есть сеть — берётся свежая версия с GitHub Pages; нет сети или она не отвечает — сохранённая копия.
    CACHE_NAME менять при каждом выпуске не нужно. */
 var PREFIX = 'cnc-helper-';
-var CACHE_NAME = PREFIX + 'v142.92';
+var CACHE_NAME = PREFIX + 'v142.99';
 var CORE = ['./', './index.html', './manifest.json', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './favicon-32.png'];
 var CDN = 'https://cdn.jsdelivr.net/npm/occt-import-js@';   // модуль STEP, версия в адресе закреплена
+// 3D (Babylon): отдельный кэш без PREFIX — при выпусках приложения не удаляется и заново не скачивается
+var LIB_CACHE = 'cnc-lib-babylon';
+var LIB = ['https://cdn.jsdelivr.net/npm/babylonjs@', 'https://unpkg.com/babylonjs@'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE_NAME).then(function (c) {
@@ -34,6 +37,18 @@ function save(key, res) {
 self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.method !== 'GET') return;
+
+  if (LIB.some(function (p) { return req.url.indexOf(p) === 0; })) {   // сначала копия
+    e.respondWith(caches.open(LIB_CACHE).then(function (c) {
+      return c.match(req.url).then(function (hit) {
+        return hit || fetch(req).then(function (res) {
+          if (res.ok) e.waitUntil(c.put(req.url, res.clone()).catch(function () {}));
+          return res;
+        });
+      });
+    }));
+    return;
+  }
 
   if (req.url.indexOf(CDN) === 0) {                          // сначала копия
     e.respondWith(caches.match(req).then(function (hit) {
