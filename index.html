@@ -46,7 +46,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
 ХРАНЕНИЕ (браузер)
  Вкладки редактора 3D: localStorage cncTabs_v1. Программы: IndexedDB cncProgs. Модели: IDB cncGc / cncGcModels + localStorage
  cnc_model_folder_v1. Параметры привязки: cncGcMdlP. Баги: localStorage
- cncBugs_v1 (счётчик cncBugN). Яркость модели: cncGcMdlBr. v142.30: модель принадлежит вкладке — ключ «T<id вкладки>» в cncGcMdlP и IDB cncGc (id вкладки хранится в cncTabs_v1); старые записи по тексту программы подхватываются один раз. Вид (сетка/окружение/тени/свет/рёбра/прозрачность): cncGcLook. 3D (v142.99): #gcBg — Babylon (модель, фон, сетка), #gcCanvas сверху — траектория и привязка; проекция общая (gcDraw → gcBjsRender).
+ cncBugs_v1 (счётчик cncBugN). Яркость модели: cncGcMdlBr. v142.30: модель принадлежит вкладке — ключ «T<id вкладки>» в cncGcMdlP и IDB cncGc (id вкладки хранится в cncTabs_v1); старые записи по тексту программы подхватываются один раз. Вид (сетка/окружение/тени/свет/рёбра/прозрачность/сглаживание/блеск): cncGcLook. 3D (v142.99): #gcBg — Babylon (модель, фон, сетка), #gcCanvas сверху — траектория и привязка; проекция общая (gcDraw → gcBjsRender).
 
 ОТКРЫТЫЕ ЗАДАЧИ
  - Haas №4 (A вокруг Y): проверить на станке направление A и центр X/Z.
@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v143.03 | Claude | 01.12.2026 | Ползунки «Сглаживание» 0–60° (по умолчанию 20, было 35 в коде) и «Блеск» 0–100% (70 = прежний вид) в ⚙ и на полном экране. Откат: ветка backup-v143-02.
   v143.02 | Claude | 01.12.2026 | Граница градиента фона всегда параллельна сетке (наклон из проекции нормали сетки на экран). Откат: ветка backup-v143-01.
   v143.01 | Claude | 01.12.2026 | Начальный вид: сетка горизонтально, деталь стоит на ней отмеченным основанием вниз (gcHomeR; gc.R=null). Фон снова вращается вместе с деталью. Откат: ветка backup-v143-00.
   v143.00 | Claude | 01.12.2026 | Сетка лежит на основании, отмеченном касанием на 1-м шаге обнуления (al.h.y), и вращается вместе с деталью (gcGridFrame); без отметки — под низом модели; размер и центр по детали. Горизонт фона всегда ровный. Откат: ветка backup-v142-99-before-grid.
@@ -1111,11 +1112,12 @@ button:disabled { opacity: .42; cursor: not-allowed; transform: none; }
   #gcodeView.gc-fs #gcBg{border-radius:0}
   .gc-alpha-row{display:flex;align-items:center;gap:10px;width:100%;margin-top:8px;color:#91a2b8;font-size:.74rem}
   .gc-alpha-row input{flex:1;min-width:0}
-  .gc-alpha-val{min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
+  .gc-rng-name{width:7.4em;flex:none}
+  .gc-alpha-val,.gc-rng-val{min-width:3.4em;flex:none;text-align:right;font-variant-numeric:tabular-nums}
   #gcodeView.gc-fs .gc-fs-views .gc-alpha-row{margin:0;min-height:32px;padding:0 4px}
-  .gc-alpha-row input.gc-alpha{-webkit-appearance:none!important;appearance:none!important;background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;min-height:28px!important;height:28px;touch-action:pan-y}
-  .gc-alpha-row input.gc-alpha::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:#4a4f57!important;border:0}
-  .gc-alpha-row input.gc-alpha::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:#9cc4ec;border:0}
+  .gc-alpha-row input.gc-rng{-webkit-appearance:none!important;appearance:none!important;background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;min-height:28px!important;height:28px;touch-action:pan-y}
+  .gc-alpha-row input.gc-rng::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:#4a4f57!important;border:0}
+  .gc-alpha-row input.gc-rng::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:#9cc4ec;border:0}
   .gc-ctl button,.gc-ctl select{background:#2e2e2e;border:1px solid #474747;color:#e5edf7;border-radius:12px;min-height:44px;padding:0 8px;font-size:.88rem;font-weight:600;min-width:0;text-align:center;touch-action:manipulation}
   .gc-ctl button.primary{background:#1d3b61;border-color:#4b90d0;color:#f2f7ff;box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
   .gc-ctl button.active{border-color:#4b90d0;background:#1d3b61}
@@ -2825,7 +2827,9 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
       </div>
       <div class="gc-fs-row gc-fs-views gc-fs-vsel"><button type="button" data-view="iso" class="active" onclick="gcView('iso')">Объём</button><button type="button" data-view="top" onclick="gcView('top')">Сверху</button><button type="button" data-view="side" onclick="gcView('side')">Сбоку</button></div>
       <div class="gc-fs-row gc-fs-views"><button type="button" data-light="soft" onclick="gcLightSet('soft')">Мягкое</button><button type="button" data-light="shop" onclick="gcLightSet('shop')">Цех</button><button type="button" data-light="contrast" onclick="gcLightSet('contrast')">Контраст</button><button type="button" data-look="edges" onclick="gcLookToggle('edges')">Рёбра</button></div>
-      <div class="gc-fs-row gc-fs-views"><label class="gc-alpha-row">Прозрачность <input class="gc-alpha" type="range" min="0" max="90" step="1" value="0" aria-label="Прозрачность детали" oninput="gcAlphaSet(this.value)"><span class="gc-alpha-val">0%</span></label></div>
+      <div class="gc-fs-row gc-fs-views"><label class="gc-alpha-row"><span class="gc-rng-name">Прозрачность</span><input class="gc-rng gc-alpha" type="range" min="0" max="90" step="1" value="0" aria-label="Прозрачность детали" oninput="gcAlphaSet(this.value)"><span class="gc-alpha-val">0%</span></label></div>
+      <div class="gc-fs-row gc-fs-views"><label class="gc-alpha-row"><span class="gc-rng-name">Сглаживание</span><input class="gc-rng gc-sm" type="range" min="0" max="60" step="1" value="20" aria-label="Сглаживание поверхностей" oninput="gcRngText(this,'°')" onchange="gcSmoothSet(this.value)"><span class="gc-rng-val">20°</span></label></div>
+      <div class="gc-fs-row gc-fs-views"><label class="gc-alpha-row"><span class="gc-rng-name">Блеск</span><input class="gc-rng gc-gl" type="range" min="0" max="100" step="1" value="70" aria-label="Блеск металла" oninput="gcGlossSet(this.value)"><span class="gc-rng-val">70%</span></label></div>
       <div class="gc-fs-row gc-fs-views">
         <button type="button" id="gcVG0Fs" class="active" onclick="gcToggleRapids()">G0</button>
         <button type="button" id="gcVFutureFs" class="active" onclick="gcToggleFuture()" title="Будущие ходы" aria-label="Будущие ходы">💡</button>
@@ -2870,7 +2874,9 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
       </div>
       <div class="cnc3d-views"><button type="button" data-light="soft" onclick="gcLightSet('soft')">Мягкое</button><button type="button" data-light="shop" onclick="gcLightSet('shop')">Цех</button><button type="button" data-light="contrast" onclick="gcLightSet('contrast')">Контраст</button></div>
       <div class="cnc3d-views"><button type="button" data-look="edges" onclick="gcLookToggle('edges')">Рёбра</button></div>
-      <label class="gc-alpha-row">Прозрачность <input class="gc-alpha" type="range" min="0" max="90" step="1" value="0" aria-label="Прозрачность детали" oninput="gcAlphaSet(this.value)"><span class="gc-alpha-val">0%</span></label>
+      <label class="gc-alpha-row"><span class="gc-rng-name">Прозрачность</span><input class="gc-rng gc-alpha" type="range" min="0" max="90" step="1" value="0" aria-label="Прозрачность детали" oninput="gcAlphaSet(this.value)"><span class="gc-alpha-val">0%</span></label>
+      <label class="gc-alpha-row"><span class="gc-rng-name">Сглаживание</span><input class="gc-rng gc-sm" type="range" min="0" max="60" step="1" value="20" aria-label="Сглаживание поверхностей" oninput="gcRngText(this,'°')" onchange="gcSmoothSet(this.value)"><span class="gc-rng-val">20°</span></label>
+      <label class="gc-alpha-row"><span class="gc-rng-name">Блеск</span><input class="gc-rng gc-gl" type="range" min="0" max="100" step="1" value="70" aria-label="Блеск металла" oninput="gcGlossSet(this.value)"><span class="gc-rng-val">70%</span></label>
       <div class="gc-model" id="gcModelBox">
         <div class="gc-axis-title">Модель детали</div>
         <div class="gc-stock" style="grid-template-columns:1fr;margin-bottom:8px">
@@ -8476,8 +8482,8 @@ function gcCenterPx(){var c=document.getElementById('gcCanvas'),W=c.clientWidth,
 // ---------- вид, свет, переключатели ----------
 function gcLook(){
   if(!gc.look){
-    var o={grid:true,env:true,shadow:true,light:'soft',edges:false,alpha:0};
-    try{var j=JSON.parse(localStorage.getItem('cncGcLook')||'null');if(j&&typeof j==='object'){['grid','env','shadow','edges'].forEach(function(k){if(typeof j[k]==='boolean')o[k]=j[k];});if(GC_LIGHTS[j.light])o.light=j.light;if(j.alpha>=0&&j.alpha<=90)o.alpha=+j.alpha;}}catch(e){}
+    var o={grid:true,env:true,shadow:true,light:'soft',edges:false,alpha:0,smooth:20,gloss:70};
+    try{var j=JSON.parse(localStorage.getItem('cncGcLook')||'null');if(j&&typeof j==='object'){['grid','env','shadow','edges'].forEach(function(k){if(typeof j[k]==='boolean')o[k]=j[k];});if(GC_LIGHTS[j.light])o.light=j.light;if(j.alpha>=0&&j.alpha<=90)o.alpha=+j.alpha;if(typeof j.smooth==='number'&&j.smooth>=0&&j.smooth<=60)o.smooth=j.smooth;if(typeof j.gloss==='number'&&j.gloss>=0&&j.gloss<=100)o.gloss=j.gloss;}}catch(e){}
     gc.look=o;
   }
   return gc.look;
@@ -8486,6 +8492,9 @@ function gcLookSave(){try{localStorage.setItem('cncGcLook',JSON.stringify(gcLook
 function gcLookToggle(k){var L=gcLook();L[k]=!L[k];gcLookSave();}
 function gcLightSet(k){if(!GC_LIGHTS[k])return;gcLook().light=k;gcLookSave();}
 function gcAlphaSet(v){gcLook().alpha=Math.max(0,Math.min(90,+v||0));gcLookSave();}
+function gcRngText(el,unit){var s=el.parentNode.querySelector('.gc-rng-val');if(s)s.textContent=el.value+unit;}
+function gcSmoothSet(v){gcLook().smooth=Math.max(0,Math.min(60,+v||0));gcLookSave();}
+function gcGlossSet(v){gcLook().gloss=Math.max(0,Math.min(100,+v||0));gcLookSave();}
 function gcLookUi(){
   var L=gcLook(),nm={grid:'Сетка (пол)',env:'Окружение',shadow:'Тени',edges:'Рёбра'};
   Object.keys(nm).forEach(function(k){
@@ -8494,6 +8503,9 @@ function gcLookUi(){
   document.querySelectorAll('[data-light]').forEach(function(el){el.classList.toggle('active',el.getAttribute('data-light')===L.light);});
   document.querySelectorAll('.gc-alpha').forEach(function(el){if(document.activeElement!==el)el.value=String(L.alpha);});
   document.querySelectorAll('.gc-alpha-val').forEach(function(el){el.textContent=L.alpha+'%';});
+  [['.gc-sm',L.smooth,'°'],['.gc-gl',L.gloss,'%']].forEach(function(r){
+    document.querySelectorAll(r[0]).forEach(function(el){if(document.activeElement!==el)el.value=String(r[1]);gcRngText(el,r[2]);});
+  });
 }
 // ---------- загрузка Babylon: в фоне после открытия приложения, копия остаётся в телефоне ----------
 var gcB={state:'idle',models:new Map(),sig:'',until:0};
@@ -8545,14 +8557,14 @@ function gcBjsInit(){
   gcB.B=B;gcB.engine=engine;gcB.scene=scene;gcB.cam=cam;gcB.hemi=hemi;gcB.key=key;gcB.fill=fill;gcB.shadow=shadow;gcB.mat=mat;gcB.sky=sky;gcB.skyMat=sm;gcB.grid=grid;gcB.sig='';
   engine.onContextRestoredObservable.add(function(){gcB.sig='';setTimeout(function(){gcDraw();},60);});
 }
-// нормали: на гладких поверхностях усредняются (угол между гранями меньше 35°), острые кромки остаются резкими
-function gcNormals(p){
+// нормали: на гладких поверхностях усредняются (угол между гранями не больше «Сглаживания»), острые кромки остаются резкими
+function gcNormals(p,angle){
   var nt=p.length/9,f=new Float32Array(nt*3),n=new Float32Array(p.length),lo=Infinity,hi=-Infinity,i,j,k;
   for(i=0;i<p.length;i++){if(p[i]<lo)lo=p[i];if(p[i]>hi)hi=p[i];}
   var tol=((hi-lo)||1)*1e-6,ids=new Map(),vid=new Int32Array(nt*3),list=[];
   for(i=0;i<nt;i++){var b=i*9,ux=p[b+3]-p[b],uy=p[b+4]-p[b+1],uz=p[b+5]-p[b+2],wx=p[b+6]-p[b],wy=p[b+7]-p[b+1],wz=p[b+8]-p[b+2],x=uy*wz-uz*wy,y=uz*wx-ux*wz,z=ux*wy-uy*wx,l=Math.hypot(x,y,z)||1;f[i*3]=x/l;f[i*3+1]=y/l;f[i*3+2]=z/l;
     for(j=0;j<3;j++){k=b+j*3;var key=Math.round(p[k]/tol)+','+Math.round(p[k+1]/tol)+','+Math.round(p[k+2]/tol),v=ids.get(key);if(v===undefined){v=list.length;ids.set(key,v);list.push([]);}vid[i*3+j]=v;list[v].push(i);}}
-  var lim=Math.cos(35*Math.PI/180);
+  var lim=Math.cos(angle*Math.PI/180);
   for(i=0;i<nt;i++)for(j=0;j<3;j++){var L=list[vid[i*3+j]],sx=0,sy=0,sz=0,ax=f[i*3],ay=f[i*3+1],az=f[i*3+2];
     if(L.length<=64){for(k=0;k<L.length;k++){var q=L[k]*3;if(f[q]*ax+f[q+1]*ay+f[q+2]*az>=lim){sx+=f[q];sy+=f[q+1];sz+=f[q+2];}}}
     var s=Math.hypot(sx,sy,sz),o=i*9+j*3;if(s){n[o]=sx/s;n[o+1]=sy/s;n[o+2]=sz/s;}else{n[o]=ax;n[o+1]=ay;n[o+2]=az;}}
@@ -8575,12 +8587,14 @@ function gcBModel(m,count){
   if(!e){
     var mesh=new B.Mesh('model',gcB.scene),vd=new B.VertexData(),nv=m.tri.length/3,ind=new Uint32Array(nv),i;
     for(i=0;i<nv;i++)ind[i]=i;
-    vd.positions=Float32Array.from(m.tri);vd.normals=gcNormals(m.tri);vd.indices=ind;vd.applyToMesh(mesh,false);
+    vd.positions=Float32Array.from(m.tri);vd.normals=gcNormals(m.tri,gcLook().smooth);vd.indices=ind;vd.applyToMesh(mesh,true);
     mesh.material=gcB.mat;mesh.receiveShadows=true;mesh.alwaysSelectAsActiveMesh=true;mesh.isPickable=false;gcB.shadow.addShadowCaster(mesh);
-    e={meshes:[mesh],edges:null};gcB.models.set(m.tri,e);gcB.waitT=0;
+    e={meshes:[mesh],edges:null,smooth:gcLook().smooth};gcB.models.set(m.tri,e);gcB.waitT=0;
     // в памяти видеокарты держим не больше четырёх моделей
     if(gcB.models.size>4){var k=gcB.models.keys().next().value,o=gcB.models.get(k);o.meshes.forEach(function(x){gcB.shadow.removeShadowCaster(x);});o.meshes.slice().reverse().forEach(function(x){x.dispose();});gcB.models.delete(k);}
   }
+  // копии делят одну геометрию, поэтому нормали обновляются один раз
+  if(e.smooth!==gcLook().smooth){e.smooth=gcLook().smooth;e.meshes[0].updateVerticesData(B.VertexBuffer.NormalKind,gcNormals(m.tri,e.smooth));}
   while(e.meshes.length<count){var c=e.meshes[0].clone('model'+e.meshes.length);c.alwaysSelectAsActiveMesh=true;c.receiveShadows=true;gcB.shadow.addShadowCaster(c);e.meshes.push(c);if(e.edges){var ln=e.edges[0].clone('edges');ln.parent=c;e.edges.push(ln);}}
   return e;
 }
@@ -8634,7 +8648,7 @@ function gcBjsRender(P){
   cv.classList.toggle('flat',!L.env);top.classList.add('gc-bjs');
   var q=Math.min(window.devicePixelRatio||1,1.5),pw=Math.round(W*q),ph=Math.round(H*q);
   var aff=list.map(function(xf){return gcModelAffine(xf,P);}),br=gcModelBr()*2;
-  var sig=[pw,ph,R.join(),P.ox,P.oy,P.scale,P.D,P.k,P.c.join(),P.grid.A.join(),P.grid.t.join(),P.home.join(),br,L.light,L.grid,L.env,L.shadow,L.edges,L.alpha,P.persp,aff.map(function(a){return a.A.join()+a.t.join();}).join(';'),m&&m.tri.length].join('|');
+  var sig=[pw,ph,R.join(),P.ox,P.oy,P.scale,P.D,P.k,P.c.join(),P.grid.A.join(),P.grid.t.join(),P.home.join(),br,L.light,L.grid,L.env,L.shadow,L.edges,L.alpha,L.smooth,L.gloss,P.persp,aff.map(function(a){return a.A.join()+a.t.join();}).join(';'),m&&m.tri.length].join('|');
   if(sig===gcB.sig&&gcB.mref===(m&&m.tri))return;
   if(gcB.engine.getRenderWidth()!==pw||gcB.engine.getRenderHeight()!==ph)gcB.engine.setSize(pw,ph);
   // камера: проекция задана матрицей и совпадает с проекцией 2D-слоя
@@ -8646,6 +8660,8 @@ function gcBjsRender(P){
   var cfg=GC_LIGHTS[L.light];gcB.hemi.intensity=cfg.hemi*br;gcB.key.intensity=cfg.key*br;gcB.fill.intensity=cfg.fill*br;gcB.scene.environmentIntensity=1.05*br;
   var o=cfg.offset;gcB.key.direction=new B.Vector3(o[0],o[1],-o[2]).normalize();gcB.key.position=gcB.key.direction.scale(-400);
   gcB.scene.shadowsEnabled=!!L.shadow;
+  // блеск: 70% — вид из теста (roughness .3); меньше — матовее, больше — ближе к зеркалу
+  var gv=L.gloss;gcB.mat.roughness=gv<=70?.75-gv/70*.45:.3-(gv-70)/30*.22;gcB.mat.metallic=gv<70?.35+.37*gv/70:.72;
   // мир Babylon = экранные оси: k·R·(p − c)
   var place=function(node,A,t){
     var M=gcMm3(R,A),k=P.k,d=gcMv3(R,[t[0]-P.c[0],t[1]-P.c[1],t[2]-P.c[2]]);
@@ -11697,7 +11713,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v143.02',APP_DATE='01.12.2026';
+var APP_VERSION='v143.03',APP_DATE='01.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
