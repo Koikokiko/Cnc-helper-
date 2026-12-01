@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v143.02 | Claude | 01.12.2026 | Граница градиента фона всегда параллельна сетке (наклон из проекции нормали сетки на экран). Откат: ветка backup-v143-01.
   v143.01 | Claude | 01.12.2026 | Начальный вид: сетка горизонтально, деталь стоит на ней отмеченным основанием вниз (gcHomeR; gc.R=null). Фон снова вращается вместе с деталью. Откат: ветка backup-v143-00.
   v143.00 | Claude | 01.12.2026 | Сетка лежит на основании, отмеченном касанием на 1-м шаге обнуления (al.h.y), и вращается вместе с деталью (gcGridFrame); без отметки — под низом модели; размер и центр по детали. Горизонт фона всегда ровный. Откат: ветка backup-v142-99-before-grid.
   v142.99 | Claude | 01.12.2026 | Вид 3D перенесён на Babylon 9.38.0 из preview-e7b46a6 (тест «30.11-9»): свет, металл, тени, поворачивающийся фон, сетка; жесты (вращение 360°, поворот двумя пальцами, инерция, доводка к 0/90°); виды Объём/Сверху/Сбоку; Мягкое/Цех/Контраст, прозрачность, рёбра. Убрана разметка с числами. Babylon грузится из jsdelivr, копия в кэше cnc-lib-babylon. Откат: ветка backup-v142-92-before-babylon-claude.
@@ -8534,7 +8535,7 @@ function gcBjsInit(){
     scene.environmentTexture=env;
   }catch(e){env=null;}
   var mat=new B.PBRMaterial('modelMetal',scene);mat.metallic=.72;mat.roughness=.3;mat.albedoColor=new B.Color3(.48,.55,.63);mat.backFaceCulling=false;mat.separateCullingPass=true;mat.zOffset=1;mat.zOffsetUnits=4;
-  // фон: вертикальный градиент; в начальном виде горизонт ровный, дальше поворачивается вместе с деталью
+  // фон: градиент, граница которого всегда параллельна сетке под деталью
   B.Effect.ShadersStore.gcSkyVertexShader='precision highp float;attribute vec3 position;varying vec2 vP;void main(){vP=position.xy;gl_Position=vec4(position.xy,0.999999,1.0);}';
   B.Effect.ShadersStore.gcSkyFragmentShader='precision highp float;varying vec2 vP;uniform vec3 uUp;uniform vec2 uTan;void main(){vec3 d=normalize(vec3(vP*uTan,-1.0));float t=clamp(0.5-asin(clamp(dot(d,uUp),-1.0,1.0)),0.0,1.0);float k=1.0-abs(t-0.5)*2.0;vec3 a=vec3(0.0),m=vec3(29.0,32.0,35.0)/255.0,b=vec3(58.0,63.0,69.0)/255.0;vec3 c=k<0.5?mix(a,m,k*2.0):mix(m,b,k*2.0-1.0);gl_FragColor=vec4(c,1.0);}';
   var sky=new B.Mesh('sky',scene),vd=new B.VertexData();vd.positions=[-1,-1,0,1,-1,0,1,1,0,-1,1,0];vd.indices=[0,1,2,0,2,3];vd.applyToMesh(sky);
@@ -8659,7 +8660,11 @@ function gcBjsRender(P){
   }
   gcB.grid.setEnabled(!!L.grid);place(gcB.grid,P.grid.A,P.grid.t);
   var skyOn=!!L.env&&P.persp;gcB.sky.setEnabled(skyOn);
-  if(skyOn){var tn=Math.tan(GC_FOV/2);var up=gcMv3(gcMm3(R,gcT3(P.home)),[0,1,0]);gcB.skyMat.setVector3('uUp',new B.Vector3(up[0],up[1],up[2]));gcB.skyMat.setVector2('uTan',new B.Vector2(tn*W/H,tn));}
+  if(skyOn){var tn=Math.tan(GC_FOV/2);// граница градиента идёт параллельно сетке: наклон берётся из проекции нормали сетки на экран.
+    // Когда сетка видна почти плашмя (нормаль смотрит на зрителя), остаётся последний угол
+    var gn=v3norm(gcMv3(R,[P.grid.A[2],P.grid.A[5],P.grid.A[8]])),gl=Math.hypot(gn[0],gn[1]);
+    if(gl>.15){var sg=(gn[1]<0)?-1:1;gcB.skyUp=[sg*gn[0]/gl,sg*gn[1]/gl];}
+    var up=gcB.skyUp||[0,1];gcB.skyMat.setVector3('uUp',new B.Vector3(up[0],up[1],0));gcB.skyMat.setVector2('uTan',new B.Vector2(tn*W/H,tn));}
   cv.classList.toggle('iso',P.persp);
   gcB.engine.beginFrame();gcB.scene.render();gcB.engine.endFrame();
   gcB.mref=m&&m.tri;
@@ -11692,7 +11697,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v143.01',APP_DATE='01.12.2026';
+var APP_VERSION='v143.02',APP_DATE='01.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
