@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v143.06 | Claude | 02.12.2026 | У кнопки «Остальные» убрана подпись «Ост.»: на кнопке только Скрыть/Серым/Цветом. Откат: ветка backup-v143-05.
   v143.05 | Claude | 02.12.2026 | Убрана кнопка «Рабочая зона» из ⚙: вид всегда вписывается по рабочей зоне (как при «вкл»). Откат: ветка backup-v143-04.
   v143.04 | Claude | 02.12.2026 | B14/B15: вместо 💡, «Все» и ◐ одна кнопка «Остальные» (Скрыть/Серым/Цветом; текущий = чип инструмента; «Скрыть» на остановке — только модель); G0 запоминается (по умолчанию выкл), быстрые ходы пунктиром и только у текущего чипа, время показа от G0 не зависит; серый каркас габарита убран; B16: горизонт фона всегда ровный; B11: инструмент и круг диаметра перпендикулярны оси A/B (по шпинделю Z); B19: цвет детали в ⚙. Откат: ветка backup-v143-03.
   v143.03 | Claude | 01.12.2026 | Ползунки «Сглаживание» 0–60° (по умолчанию 20, было 35 в коде) и «Блеск» 0–100% (70 = прежний вид) в ⚙ и на полном экране. Откат: ветка backup-v143-02.
@@ -2838,7 +2839,7 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
       <div class="gc-fs-row gc-fs-views"><label class="gc-alpha-row"><span class="gc-rng-name">Блеск</span><input class="gc-rng gc-gl" type="range" min="0" max="100" step="1" value="70" aria-label="Блеск металла" oninput="gcGlossSet(this.value)"><span class="gc-rng-val">70%</span></label></div>
       <div class="gc-fs-row gc-fs-views">
         <button type="button" id="gcVG0Fs" class="active" onclick="gcToggleRapids()">G0</button>
-        <button type="button" id="gcVRestFs" class="active" onclick="gcRestToggle()" title="Остальные проходы: скрыть / серым / цветом" aria-label="Остальные проходы">Ост.: Цветом</button>
+        <button type="button" id="gcVRestFs" class="active" onclick="gcRestToggle()" title="Остальные проходы: скрыть / серым / цветом" aria-label="Остальные проходы">Цветом</button>
         <button type="button" id="gcVBrFs" onclick="gcModelBrCycle()" title="Яркость модели" aria-label="Яркость модели">☀ 50%</button>
         <button type="button" onclick="bugOpen()" title="Записать баг" aria-label="Записать баг">Баг</button>
       </div>
@@ -2861,7 +2862,7 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
       <div class="gc-ctl-sel"><button type="button" data-view="iso" class="active" onclick="gcView('iso')">Объём</button><button type="button" data-view="top" onclick="gcView('top')">Сверху</button><button type="button" data-view="side" onclick="gcView('side')">Сбоку</button></div>
       <div class="gc-ctl-views">
         <button type="button" id="gcVRapid" class="active" onclick="gcToggleRapids()" title="Быстрые ходы" aria-label="Быстрые ходы">G0</button>
-        <button type="button" id="gcVRest" class="active" onclick="gcRestToggle()" title="Остальные проходы: скрыть / серым / цветом" aria-label="Остальные проходы">Ост.: Цветом</button>
+        <button type="button" id="gcVRest" class="active" onclick="gcRestToggle()" title="Остальные проходы: скрыть / серым / цветом" aria-label="Остальные проходы">Цветом</button>
         <button type="button" id="gcSetBtn" onclick="gcToggleSettings()" aria-label="Настройки" title="Настройки">⚙</button>
       </div>
     </div>
@@ -9679,7 +9680,7 @@ function gcRestMode(){
 }
 function gcRestUi(){
   var m=gcRestMode(),n=['Скрыть','Серым','Цветом'][m];
-  ['gcVRestFs','gcVRest'].forEach(function(id){var b=document.getElementById(id);if(b){b.textContent='Ост.: '+n;b.classList.toggle('active',m>0);}});
+  ['gcVRestFs','gcVRest'].forEach(function(id){var b=document.getElementById(id);if(b){b.textContent=n;b.classList.toggle('active',m>0);}});
 }
 function gcRestToggle(){
   gc.rest=(gcRestMode()+1)%3;gc.showCur=false;
@@ -11689,7 +11690,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v143.05',APP_DATE='01.12.2026';
+var APP_VERSION='v143.06',APP_DATE='01.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
