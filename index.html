@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v143.05 | Claude | 02.12.2026 | Убрана кнопка «Рабочая зона» из ⚙: вид всегда вписывается по рабочей зоне (как при «вкл»). Откат: ветка backup-v143-04.
   v143.04 | Claude | 02.12.2026 | B14/B15: вместо 💡, «Все» и ◐ одна кнопка «Остальные» (Скрыть/Серым/Цветом; текущий = чип инструмента; «Скрыть» на остановке — только модель); G0 запоминается (по умолчанию выкл), быстрые ходы пунктиром и только у текущего чипа, время показа от G0 не зависит; серый каркас габарита убран; B16: горизонт фона всегда ровный; B11: инструмент и круг диаметра перпендикулярны оси A/B (по шпинделю Z); B19: цвет детали в ⚙. Откат: ветка backup-v143-03.
   v143.03 | Claude | 01.12.2026 | Ползунки «Сглаживание» 0–60° (по умолчанию 20, было 35 в коде) и «Блеск» 0–100% (70 = прежний вид) в ⚙ и на полном экране. Откат: ветка backup-v143-02.
   v143.02 | Claude | 01.12.2026 | Граница градиента фона всегда параллельна сетке (наклон из проекции нормали сетки на экран). Откат: ветка backup-v143-01.
@@ -2866,9 +2867,6 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
     </div>
     <div class="gc-settings" id="gcSettings" style="display:none">
       <div class="cnc3d-views" style="margin-top:0">
-        <button type="button" id="gcVWork" class="active" onclick="gcToggleWork()">Рабочая зона: вкл</button>
-      </div>
-      <div class="cnc3d-views">
         <button type="button" data-look="grid" class="active" onclick="gcLookToggle('grid')">✓ Сетка (пол)</button>
         <button type="button" data-look="env" class="active" onclick="gcLookToggle('env')">✓ Окружение</button>
         <button type="button" data-look="shadow" class="active" onclick="gcLookToggle('shadow')">✓ Тени</button>
@@ -9663,7 +9661,6 @@ function gcJump(idx){
   gc.progress=gc.total>0?P[idx].t/gc.total:0;gc.stepIdx=idx;gc.last=0;gc.showCur=true;gcPlayLabel();gcDraw();
   var cv=document.getElementById('gcCanvas');if(cv&&cv.scrollIntoView)cv.scrollIntoView({block:'center',behavior:'smooth'});
 }
-function gcToggleWork(){gc.fitWork=!gc.fitWork;var el=document.getElementById('gcVWork');if(el){el.classList.toggle('active',gc.fitWork);el.textContent='Рабочая зона: '+(gc.fitWork?'вкл':'выкл');}gcDraw();}
 function gcToggleRapids(){
   gc.showRapids=!gc.showRapids;
   try{localStorage.setItem('cncGcG0',gc.showRapids?'1':'0');}catch(e){}
@@ -11692,7 +11689,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v143.04',APP_DATE='01.12.2026';
+var APP_VERSION='v143.05',APP_DATE='01.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
