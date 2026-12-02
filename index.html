@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v144.00 | Claude | 02.12.2026 | Оформление без изменения функций: новая палитра (графит + один голубой акцент), два уровня поверхностей вместо градиентов и стекла, единые радиусы и сетка отступов, спокойные второстепенные кнопки, моноширинные цифры. Анимации: мягкое появление экрана, отклик на нажатие, единые переходы 120–220 мс, уважение prefers-reduced-motion. Уведомления вместо alert: типы (info/success/warn/error), стек до трёх, полоса времени, закрытие нажатием. Откат: ветка backup-v143-08.
   v143.08 | Claude | 02.12.2026 | Линии горизонта убраны (не понравились). Сброс вида на Solex по фото пользователя: ось A горизонтально, +X вправо, Z вверх, взгляд спереди сверху под 30° (в v143.07 было +X влево, сверху 15° — не то). Откат: ветка backup-v143-07.
   v143.07 | Claude | 02.12.2026 | B16: фон снова вращается вместе с сеткой на полный оборот, плавно (в v143.04 стал всегда ровным — это было не то). B10/B12: «Линии горизонта» (⚙, по умолчанию вкл) — тонкие линии вдали по X и Y в горизонтальной плоскости станка, не вращаются с осью A. B13: на Solex сетка ложится на плоскость торца (если отмечена). B20: сброс вида на Solex — сверху, +X влево, наклон 15°. Откат: ветка backup-v143-06.
   v143.06 | Claude | 02.12.2026 | У кнопки «Остальные» убрана подпись «Ост.»: на кнопке только Скрыть/Серым/Цветом. Откат: ветка backup-v143-05.
@@ -996,8 +997,7 @@ button:disabled { opacity: .42; cursor: not-allowed; transform: none; }
   .btn:hover { filter: brightness(1.08); }
 }
 @media (min-width: 600px) {
-  body { margin: 22px auto; min-height: calc(100dvh - 44px); border: 1px solid rgba(185, 210, 239, .12); border-radius: 30px; overflow: hidden; box-shadow: 0 24px 80px rgba(0,0,0,.38); }
-  .screen { min-height: calc(100dvh - 44px); }
+  body { margin: 22px auto; min-height: calc(100dvh - 44px); border: 1px solid rgba(185, 210, 239, .12); border-radius: 30px; overflow: hidden; box-shadow: 0 24px 80px rgba(0,0,0,.38); }  .screen { min-height: calc(100dvh - 44px); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
@@ -1896,6 +1896,197 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
 .cloud-management-item{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;padding:13px 14px;margin:0 0 8px;border:1px solid var(--line,#303238);border-radius:12px;background:var(--card,#151619);color:var(--text,#f3f3f3);text-align:left}
 .cloud-management-item strong{font-size:.96rem;font-weight:600}
 .cloud-management-item small{font-size:.78rem;color:var(--muted,#92959c);line-height:1.35}
+
+/* ══════════ v144.00: визуальный слой «современный» ══════════
+   Только оформление: палитра, типографика, радиусы, состояния, анимации,
+   всплывающие уведомления. Расчёты и логика станка не менялись. */
+
+:root{
+  --bg:#0A0C0F;
+  --surface:#111418; --surface-2:#171B21; --surface-3:#1E242B;
+  --card:#111418; --card2:#171B21; --card3:#1E242B;
+  --line:#232A33; --border:#232A33; --input:#0E1116;
+  --text:#F4F6F8; --muted:#9AA4B2;
+  --accent:#3E9BF0; --accent-dark:#2F86D8;
+  --accent-soft:rgba(62,155,240,.14); --accent-line:rgba(62,155,240,.45);
+  --on-accent:#06121D;
+  --success:#4FBF8B; --error:#E5675F; --warn:#E2A93B;
+  --steel-1:#F4F6F8; --steel-2:#B7C0CC; --steel-3:#8A94A3; --steel-glow:#3E9BF0;
+  --r:16px; --r-sm:12px;
+}
+
+html, body { background:#0A0C0F !important; }
+body{
+  background:radial-gradient(130% 55% at 50% -12%, rgba(62,155,240,.10), rgba(62,155,240,0) 62%), #0A0C0F !important;
+  font-variant-numeric:tabular-nums;
+  letter-spacing:-.011em;
+}
+body::before{display:none !important}
+::selection{background:rgba(62,155,240,.30);color:#fff}
+
+/* ── поверхности: два уровня вместо градиентов и стекла ── */
+.card,.point-card,.menu-btn,.op-btn,.ren-cycle-option,.prog-folder,.file-row,
+.help-details,.machine-row,.comment-panel,.cloud-management-item,.parts-setup,
+.parts-row,.bug-item,.ct-item,.ct-head,.gc-zero-card button,.cloud-pick-list button{
+  background:var(--surface) !important;
+  background-image:none !important;
+  border:1px solid var(--line) !important;
+  box-shadow:none !important;
+  -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+}
+.card{border-radius:18px !important;padding:16px}
+.point-card{border-radius:16px !important;padding:14px}
+.file-row{border-radius:14px !important;padding:12px 14px}
+.help-details{border-radius:14px !important}
+
+/* ── главное меню и плитки действий ── */
+.menu-btn{
+  min-height:68px; padding:13px 14px; gap:14px; margin-bottom:10px;
+  border-radius:16px !important; font-size:1rem; font-weight:600; color:var(--text);
+}
+.menu-btn::after{opacity:.3}
+.menu-btn .icon-box,.op-btn .icon-box,.ren-cycle-option .icon-box{
+  background:var(--surface-2) !important; background-image:none !important;
+  border:1px solid var(--line) !important; border-radius:12px !important;
+  box-shadow:none !important; color:var(--accent) !important;
+}
+.menu-btn .icon-box{width:44px;height:44px}
+.menu-btn .icon-box svg{width:22px;height:22px;filter:none !important}
+.op-btn,.ren-cycle-option{min-height:104px;border-radius:16px !important;padding:14px 10px;gap:8px}
+.op-btn .icon-box,.ren-cycle-option .icon-box{width:46px;height:46px}
+.op-btn .icon-box svg,.ren-cycle-option .icon-box svg{width:26px;height:26px;filter:none !important}
+
+/* ── типографика ── */
+header h1,.brand h1{font-size:1.62rem;font-weight:700;letter-spacing:-.035em;line-height:1.15;text-shadow:none !important}
+header p{color:var(--muted);font-size:.88rem;margin-top:5px}
+.section-title{color:var(--muted);font-size:.72rem;font-weight:600;letter-spacing:.1em}
+.section-title::after{background:var(--line) !important}
+label{color:var(--muted);font-size:.78rem;font-weight:500}
+.subtle-note,.hint{color:var(--muted)}
+.op-name,.point-card .ptitle,.back{color:var(--accent) !important}
+.result-box{
+  background:var(--input) !important; border:1px solid var(--line) !important;
+  border-radius:14px !important; color:#BBD4EC; box-shadow:none !important;
+}
+.app-ver{opacity:.6}
+
+/* ── кнопки: одна главная, остальные спокойные ── */
+.btn{
+  background:var(--accent) !important; color:var(--on-accent) !important;
+  border:0 !important; border-radius:14px !important; min-height:50px;
+  padding:0 18px; font-size:1rem; font-weight:650; letter-spacing:0;
+  box-shadow:none !important; background-image:none !important;
+}
+.btn:active{background:var(--accent-dark) !important;transform:scale(.985)}
+.btn-secondary{background:transparent !important;color:var(--text) !important;border:1px solid var(--line) !important}
+.btn-secondary:active{background:var(--surface-2) !important}
+.btn-add{background:transparent !important;border:1px dashed var(--accent-line) !important;color:var(--accent) !important}
+.sign-btn{background:var(--surface-2) !important;border:1px solid var(--line) !important;color:var(--accent) !important;border-radius:12px !important}
+.sign-btn:active{background:var(--accent-soft) !important}
+
+.mode-choice,.mini-op,.cloud-extra button,.gc-zero-grid button,.gc-zero-card button,
+.cloud-tabs button,.gc-ed-tabs button,.sgn button{
+  background:var(--surface-2) !important; border:1px solid var(--line) !important;
+  color:var(--text) !important; border-radius:12px !important; box-shadow:none !important;
+  background-image:none !important;
+}
+.mode-choice.active,.mini-op.active,.gc-zero-row .gc-zero-side.active,.gc-zero-more.active,
+.cloud-tabs button.on,.gc-ed-source-actions button.on,.gc-wcs button.sel,.gc-ed-tabs button.sel{
+  background:var(--accent-soft) !important; border-color:var(--accent-line) !important; color:var(--accent) !important;
+}
+.gc-zero-card .primary,.gc-zero-card button.go,.gc-zero-card .gc-primary,.sgn button.on{
+  background:var(--accent) !important; color:var(--on-accent) !important; border-color:transparent !important;
+}
+/* ── поля ввода ── */
+select,input[type="text"],input[type="number"],input[type="search"],textarea,
+.ios-large-input,.ios-large-select,.mill-point-input,.cloud-pick-search{
+  background-color:var(--input) !important; border:1px solid var(--line) !important;
+  border-radius:12px !important; color:var(--text) !important; box-shadow:none !important;
+}
+select:focus,input:focus,textarea:focus,.ios-large-input:focus,.ios-large-select:focus,.mill-point-input:focus{
+  border-color:var(--accent) !important; box-shadow:0 0 0 3px var(--accent-soft) !important; outline:none !important;
+}
+.ios-large-select,.point-card select.mill-point-input{
+  background-image:linear-gradient(45deg,transparent 50%,#9AA4B2 50%),linear-gradient(135deg,#9AA4B2 50%,transparent 50%) !important;
+  background-position:calc(100% - 22px) 50%,calc(100% - 16px) 50% !important;
+  background-size:6px 6px,6px 6px !important; background-repeat:no-repeat !important;
+}
+
+/* ── шторки, окна, меню ── */
+.sheet-backdrop{background:rgba(4,6,9,.66);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.sheet{background:var(--surface) !important;border:1px solid var(--line) !important;border-bottom:0 !important;
+  border-radius:22px 22px 0 0 !important;box-shadow:0 -18px 48px rgba(0,0,0,.5) !important}
+.sheet-grab{background:var(--surface-3);width:38px;height:4px}
+.gc-zero-sheet{background:rgba(4,6,9,.7) !important}
+.gc-zero-card,.bug-card,.cloud-setup-card,.dlg,.nc-ask-box{
+  background:var(--surface) !important;border:1px solid var(--line) !important;
+  border-radius:20px !important;box-shadow:0 24px 60px rgba(0,0,0,.55) !important;
+}
+.gc-ed-menu{background:var(--surface) !important;border:1px solid var(--line) !important}
+.hist-btn,.bug-fab,.parts-refresh{background:var(--surface-2) !important;border:1px solid var(--line) !important;color:var(--muted) !important}
+.hist-btn.has,.bug-fab.has{color:var(--accent) !important;border-color:var(--accent-line) !important;background:var(--accent-soft) !important}
+#gcFsDock{background:rgba(17,20,24,.78) !important;border:1px solid var(--line) !important;border-radius:20px !important}
+
+/* ── состояния и движение ── */
+.btn,.btn-secondary,.btn-add,.menu-btn,.op-btn,.mini-op,.mode-choice,.back,.sign-btn,
+.card,.input,select,textarea,.cloud-extra button,.gc-zero-card button,.hist-btn,.bug-fab{
+  transition:background-color .16s ease,border-color .16s ease,color .16s ease,
+             transform .12s ease,box-shadow .16s ease,opacity .16s ease;
+}
+.menu-btn:active,.op-btn:active,.mini-op:active,.mode-choice:active,.back:active{
+  transform:scale(.985);background:var(--surface-2) !important;
+}
+button:focus-visible,a:focus-visible,[role="button"]:focus-visible{
+  outline:2px solid var(--accent);outline-offset:2px;border-radius:inherit;
+}
+.screen.active{animation:cncScreenIn .22s cubic-bezier(.2,.7,.3,1) both}
+@keyframes cncScreenIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.sheet-backdrop{transition:opacity .2s ease}
+
+/* ── аккуратные полосы прокрутки ── */
+*{scrollbar-width:thin;scrollbar-color:#2A323C transparent}
+::-webkit-scrollbar{width:7px;height:7px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#2A323C;border-radius:99px}
+::-webkit-scrollbar-thumb:hover{background:#354050}
+
+/* ── всплывающие уведомления ── */
+.gc-toast{display:none !important}
+.cnc-toasts{
+  position:fixed;left:0;right:0;top:calc(10px + env(safe-area-inset-top));
+  z-index:4000;display:flex;flex-direction:column;align-items:center;gap:8px;
+  padding:0 14px;pointer-events:none;
+}
+.cnc-toast{
+  position:relative;display:flex;align-items:flex-start;gap:10px;
+  width:100%;max-width:430px;padding:12px 14px 14px;overflow:hidden;
+  border-radius:14px;background:rgba(17,20,24,.97);
+  border:1px solid var(--line);color:var(--text);
+  font-size:.86rem;line-height:1.4;letter-spacing:-.005em;
+  box-shadow:0 14px 34px rgba(0,0,0,.5);
+  opacity:0;transform:translateY(-10px) scale(.98);pointer-events:auto;
+  transition:opacity .18s ease,transform .24s cubic-bezier(.2,.8,.3,1);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+}
+.cnc-toast.on{opacity:1;transform:none}
+.cnc-toast.out{opacity:0;transform:translateY(-8px) scale(.98)}
+.cnc-toast-ic{flex:none;width:18px;height:18px;margin-top:1px;color:var(--accent)}
+.cnc-toast-ic svg{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cnc-toast-tx{flex:1;min-width:0;overflow-wrap:anywhere}
+.cnc-toast.is-success .cnc-toast-ic{color:var(--success)}
+.cnc-toast.is-warn .cnc-toast-ic{color:var(--warn)}
+.cnc-toast.is-error .cnc-toast-ic{color:var(--error)}
+.cnc-toast.is-error{border-color:rgba(229,103,95,.45)}
+.cnc-toast-bar{position:absolute;left:0;bottom:0;height:2px;width:100%;transform-origin:left;
+  background:var(--accent);opacity:.55;animation:cncToastBar var(--d,4s) linear forwards}
+.cnc-toast.is-success .cnc-toast-bar{background:var(--success)}
+.cnc-toast.is-warn .cnc-toast-bar{background:var(--warn)}
+.cnc-toast.is-error .cnc-toast-bar{background:var(--error)}
+@keyframes cncToastBar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){
+  .cnc-toast{transition:none}
+  .cnc-toast-bar{animation:none;opacity:0}
+}
 </style>
 </head>
 <body>
@@ -2804,8 +2995,7 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
       <canvas id="gcCanvas" aria-label="Траектория инструмента по G-коду"></canvas>
       <div class="gc-wiz-bar" id="gcWizBar" style="display:none">
         <div class="gc-wiz-txt" id="gcWizTxt"></div>
-        <div class="gc-wiz-btns">
-          <button type="button" onclick="gcWizBack()">← Назад</button>
+        <div class="gc-wiz-btns">          <button type="button" onclick="gcWizBack()">← Назад</button>
           <button type="button" onclick="gcWizSkip()">Пропустить</button>
           <button type="button" id="gcWizSkipAllBtn" onclick="gcWizSkipAll()">Пропустить всё</button>
           <button type="button" onclick="gcWizCancel()">Отмена</button>
@@ -3480,7 +3670,7 @@ function openDrawingDb() {
 async function addDrawings() {
   var input=document.getElementById('drawingFiles');
   var files=Array.from(input.files||[]);
-  if(!files.length){ alert('Сначала выберите файлы.'); return; }
+  if(!files.length){ try{gcToast('Сначала выберите файлы.',3500,'warn');}catch(e){} return; }
   var nDraw=0,nProg=0,nMod=0;
   try {
     var db=await openDrawingDb();
@@ -3538,8 +3728,8 @@ async function addDrawings() {
     input.value='';
     await renderDrawings();
     try{progRender();modelLibRender();}catch(e){}
-    alert('Добавлено: чертежей '+nDraw+', программ '+nProg+', моделей '+nMod);
-  } catch(e) { alert('Не удалось сохранить файлы. Проверьте доступное место в браузере.'); }
+    try{gcToast('Добавлено: чертежей '+nDraw+', программ '+nProg+', моделей '+nMod,4000,'success');}catch(e){}
+  } catch(e) { try{gcToast('Не удалось сохранить файлы. Проверьте доступное место в браузере.',7000,'error');}catch(_){} }
 }
 
 /* CNC Helper Cloud API integration */
@@ -3804,8 +3994,7 @@ async function partsLoad(){
     cncParts=parts;
     cncPartsCards=cards;
     cncPartsLoaded=true;
-    partsCacheWrite(archived);
-    if(curScreen()==='partScreen'&&cncPart&&!cncPartQueue.length&&!cncPartDrainRunning){
+    partsCacheWrite(archived);    if(curScreen()==='partScreen'&&cncPart&&!cncPartQueue.length&&!cncPartDrainRunning){
       var fresh=partsCacheFindCard(cncPart.id);
       if(fresh){cncPart=JSON.parse(JSON.stringify(fresh));cncPartRemote=JSON.parse(JSON.stringify(fresh));partRender();}
     }
@@ -4804,8 +4993,7 @@ function partRender(){
   var nameForm=document.createElement('div');
   var links=document.createElement('div');links.className='parts-links';
   var renamePartBtn=partsButton('Переименовать деталь','parts-small',function(){
-    partsInputForm(nameForm,cncPart.name,'Название детали','Сохранить',function(v){return partChange({type:'rename',name:v});});
-  });renamePartBtn.disabled=!partsCanWrite();links.appendChild(renamePartBtn);
+    partsInputForm(nameForm,cncPart.name,'Название детали','Сохранить',function(v){return partChange({type:'rename',name:v});});  });renamePartBtn.disabled=!partsCanWrite();links.appendChild(renamePartBtn);
   var deletePartBtn=partsButton('Удалить деталь','parts-small parts-danger',partDelete);deletePartBtn.disabled=!partsCanWrite();links.appendChild(deletePartBtn);
   body.appendChild(links);body.appendChild(nameForm);
   removed.forEach(function(setup){
@@ -4959,7 +5147,7 @@ async function cloudSyncAll(){
   }
   await cloudRefresh();
   cloudStatus('Обновлено: '+done+(failed.length?' · не удалось: '+failed.length:''),failed.length>0);
-  if(failed.length)alert('Не удалось обновить:\n'+failed.join('\n'));
+  if(failed.length)try{gcToast('Не удалось обновить: '+failed.join(', '),8000,'error');}catch(e){}
 }
 async function cloudRefresh(){
   if(!cloudReady())return;
@@ -5804,8 +5992,7 @@ async function cloudTidyRun(ops){
       var r=await cloudApiRun('applyTidy',[part.map(function(o){return {type:o.type,id:o.id,name:o.name,newName:o.newName,keepId:o.keepId};})]);
       if(!r||!Array.isArray(r.results)||r.results.length!==part.length)throw new Error('Облако не вернуло отчёт.');
       r.results.forEach(function(x,i){rep.items.push({status:x.status,reason:x.reason||'',text:cloudTidyText(part[i])});});
-    }catch(error){failed=cloudErrorText(error,'Связь прервалась.');break;}
-    done+=part.length;
+    }catch(error){failed=cloudErrorText(error,'Связь прервалась.');break;}    done+=part.length;
     cloudTidySave(rep);
   }
   cloudTidying=false;
@@ -6804,8 +6991,7 @@ function generateDrill() {
   if ([dDepth, dq, drpm, dfeed].some(function (v) { return v === null; })) return fail('Проверьте поля сверления');
   if (dDepth === 0 || dq <= 0 || drpm <= 0 || dfeed <= 0) return fail('Глубина, шаг Q, обороты и подача должны быть больше 0');
 
-  var lines = [];
-  if (drillCenter) {
+  var lines = [];  if (drillCenter) {
     var ct = document.getElementById('dc_t').value.trim();
     var cDepth = millNumber('dc_depth'), crpm = millNumber('dc_rpm'), cfeed = millNumber('dc_feed');
     if (!/^\d+$/.test(ct)) return fail('Укажите номер инструмента центровки');
@@ -7804,8 +7990,7 @@ function gcStlParse(buf){
     return v;
   }
   var txt=new TextDecoder('latin1').decode(buf),re=/vertex\s+(\S+)\s+(\S+)\s+(\S+)/g,m,arr=[];
-  while((m=re.exec(txt))){arr.push(+m[1],+m[2],+m[3]);}
-  arr.length-=arr.length%9;
+  while((m=re.exec(txt))){arr.push(+m[1],+m[2],+m[3]);}  arr.length-=arr.length%9;
   return Float32Array.from(arr);
 }
 function gcStlEdges(v){
@@ -8804,8 +8989,7 @@ function gcMTab(){
   return gc._mTab;
 }
 function gcMKey(){var t=gcMTab();return t?('T'+t):gc.key;}
-function gcMdlStash(){
-  var id=gc._mTab;if(!id)return;
+function gcMdlStash(){  var id=gc._mTab;if(!id)return;
   if(gc.model)gc.tabMdl[id]={m:gc.model,lib:gc.libId||null};else delete gc.tabMdl[id];
 }
 function gcMdlPurge(fl){
@@ -9804,8 +9988,7 @@ function gcSafeTop(){
   if(gcSafeTopPx!==null)return gcSafeTopPx;
   var v=0;
   try{var d=document.createElement('div');d.style.cssText='position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;padding-top:env(safe-area-inset-top)';document.body.appendChild(d);v=parseFloat(getComputedStyle(d).paddingTop)||0;document.body.removeChild(d);}catch(e){}
-  gcSafeTopPx=v;return v;
-}
+  gcSafeTopPx=v;return v;}
 function gcDraw(){
   var cv=document.getElementById('gcCanvas');if(!cv)return;
   var rect=cv.getBoundingClientRect();if(!rect.width)return;
@@ -10804,8 +10987,7 @@ function gcEdTlOpen(){
   var fl=gc.files,ta=document.getElementById('gcEdTa'),f=document.getElementById('gcEdFound');
   if(!fl||fl.length<2){f.textContent='Нужна вторая вкладка с программой';return;}
   fl[gc.edTab||0].text=ta.value;
-  var ref=gc.act||0,others=[],i;
-  for(i=0;i<fl.length;i++)if(i!==ref)others.push(i);
+  var ref=gc.act||0,others=[],i;  for(i=0;i<fl.length;i++)if(i!==ref)others.push(i);
   var tgt=(gc.edTab!==ref&&others.indexOf(gc.edTab)>=0)?gc.edTab:others[0];
   gc._edTl={ref:ref,tgt:tgt};
   gcEdTlScan();
@@ -11397,7 +11579,7 @@ function gcWizRebind(){
 function gcModelZero(step){
   gc.wiz=false;
   gcActZeroClose();
-  if(!gc.model){alert('Сначала загрузите модель');return;}
+  if(!gc.model){try{gcToast('Сначала загрузите модель',4000,'warn');}catch(e){}return;}
   if(step==='reset'){try{gcAlReset();}catch(e){}gcDraw();return;}
   try{gcPickStart(step);}catch(e){console&&console.warn(e);}
 }
@@ -11425,12 +11607,50 @@ document.addEventListener('click',function(e){
 });
 
 
-function gcToast(msg,ms){
-  var t=document.getElementById('gcToast');
-  if(!t){t=document.createElement('div');t.id='gcToast';t.className='gc-toast';document.body.appendChild(t);}
-  t.textContent=msg||'';t.classList.add('on');
-  clearTimeout(gc._toastT);
-  gc._toastT=setTimeout(function(){t.classList.remove('on');},ms||30000);
+// v144.00: всплывающие уведомления — типы, стек до трёх, прогресс, закрытие нажатием.
+var CNC_TOAST_ICONS={
+  info:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>',
+  success:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.4l2.4 2.4 4.6-4.8"/></svg>',
+  warn:'<svg viewBox="0 0 24 24"><path d="M12 4.6l8 14H4z"/><path d="M12 10v4"/><path d="M12 17h.01"/></svg>',
+  error:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6"/><path d="M15 9l-6 6"/></svg>'
+};
+function gcToastType(msg){
+  if(/не удал|ошиб|не настро|нет доступа|сбой/i.test(msg))return 'error';
+  if(/скопир|добавл|готово|загружено|возвращено|в корзине|очищен|сохран|завершён|обновлен|отправлен/i.test(msg))return 'success';
+  if(/дождись|сначала|нет записей|внимание|выберите|пустой|пуст/i.test(msg))return 'warn';
+  return 'info';
+}
+function gcToast(msg,ms,type){
+  msg=msg==null?'':String(msg);
+  var wrap=document.getElementById('cncToasts');
+  if(!msg){ if(wrap)wrap.innerHTML=''; return; }
+  if(!wrap){
+    wrap=document.createElement('div');wrap.id='cncToasts';wrap.className='cnc-toasts';
+    wrap.setAttribute('role','status');wrap.setAttribute('aria-live','polite');
+    document.body.appendChild(wrap);
+  }
+  var last=wrap.lastElementChild;
+  if(last&&last.dataset.msg===msg&&last.classList.contains('on')){ // не плодить дубли
+    return;
+  }
+  type=type||gcToastType(msg);
+  var dur=Math.max(1200,Number(ms)||4000);
+  var el=document.createElement('div');
+  el.className='cnc-toast is-'+type;el.dataset.msg=msg;
+  el.innerHTML='<span class="cnc-toast-ic">'+(CNC_TOAST_ICONS[type]||CNC_TOAST_ICONS.info)+'</span>'+
+               '<span class="cnc-toast-tx"></span><span class="cnc-toast-bar" style="--d:'+dur+'ms"></span>';
+  el.querySelector('.cnc-toast-tx').textContent=msg;
+  wrap.appendChild(el);
+  while(wrap.children.length>2)wrap.removeChild(wrap.firstChild);
+  requestAnimationFrame(function(){el.classList.add('on');});
+  var tm=setTimeout(hide,dur);
+  function hide(){
+    clearTimeout(tm);
+    if(!el.parentNode)return;
+    el.classList.remove('on');el.classList.add('out');
+    setTimeout(function(){el.parentNode&&el.parentNode.removeChild(el);},240);
+  }
+  el.addEventListener('click',hide);
 }
 function gcViewerSubUpdate(){
   var el=document.getElementById('viewerSub');if(!el)return;
@@ -11707,7 +11927,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v143.08',APP_DATE='01.12.2026';
+var APP_VERSION='v144.00',APP_DATE='02.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
@@ -11766,8 +11986,7 @@ function bugAdd(){
   var a=bugLoad(),c=bugOpenCtx||bugCapture();
   a.push({id:bugNextId(),type:bugCurType,text:txt,screen:c.screen,ctx:c.ctx,err:c.err,ua:c.ua,vp:c.vp,ts:Date.now(),ver:APP_VERSION});
   if(bugSave(a)){t.value='';try{gcToast('Записано: '+a[a.length-1].id,2500);}catch(e){}}
-  bugRender();
-}
+  bugRender();}
 function bugDel(id){bugSave(bugLoad().filter(function(x){return x.id!==id;}));bugRender();}
 function bugClearAll(){if(!bugLoad().length)return;if(!confirm('Очистить все записи?'))return;bugSave([]);bugRender();}
 function bugRender(){
@@ -11830,5 +12049,6 @@ if('serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js').catch(function(){});
 }
 </script>
+
 </body>
 </html>
