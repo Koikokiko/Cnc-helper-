@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v144.01 | Claude | 02.12.2026 | B18: проходы, закрытые моделью, не показываются (точный способ): Babylon рисует карту глубины модели (RenderTargetTexture, половина разрешения, кодировка в RG), точки траектории на 2D-слое сверяются с ней; допуск 1%, поэтому проходы по самой поверхности видны. ⚙ → «Скрывать за моделью» (по умолчанию вкл; при прозрачности > 0 не действует). При ошибке WebGL тихо отключается (проходы как раньше). Перенесено на v144.00 без изменения оформления. Откат: ветка backup-v144-00.
   v144.00 | Claude | 02.12.2026 | Оформление без изменения функций: новая палитра (графит + один голубой акцент), два уровня поверхностей вместо градиентов и стекла, единые радиусы и сетка отступов, спокойные второстепенные кнопки, моноширинные цифры. Анимации: мягкое появление экрана, отклик на нажатие, единые переходы 120–220 мс, уважение prefers-reduced-motion. Уведомления вместо alert: типы (info/success/warn/error), стек до трёх, полоса времени, закрытие нажатием. Откат: ветка backup-v143-08.
   v143.08 | Claude | 02.12.2026 | Линии горизонта убраны (не понравились). Сброс вида на Solex по фото пользователя: ось A горизонтально, +X вправо, Z вверх, взгляд спереди сверху под 30° (в v143.07 было +X влево, сверху 15° — не то). Откат: ветка backup-v143-07.
   v143.07 | Claude | 02.12.2026 | B16: фон снова вращается вместе с сеткой на полный оборот, плавно (в v143.04 стал всегда ровным — это было не то). B10/B12: «Линии горизонта» (⚙, по умолчанию вкл) — тонкие линии вдали по X и Y в горизонтальной плоскости станка, не вращаются с осью A. B13: на Solex сетка ложится на плоскость торца (если отмечена). B20: сброс вида на Solex — сверху, +X влево, наклон 15°. Откат: ветка backup-v143-06.
@@ -3065,7 +3066,7 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{
         <button type="button" data-look="shadow" class="active" onclick="gcLookToggle('shadow')">✓ Тени</button>
       </div>
       <div class="cnc3d-views"><button type="button" data-light="soft" onclick="gcLightSet('soft')">Мягкое</button><button type="button" data-light="shop" onclick="gcLightSet('shop')">Цех</button><button type="button" data-light="contrast" onclick="gcLightSet('contrast')">Контраст</button></div>
-      <div class="cnc3d-views"><button type="button" data-look="edges" onclick="gcLookToggle('edges')">Рёбра</button></div>
+      <div class="cnc3d-views"><button type="button" data-look="edges" onclick="gcLookToggle('edges')">Рёбра</button><button type="button" data-look="occ" class="active" onclick="gcLookToggle('occ')">✓ Скрывать за моделью</button></div>
       <label class="gc-alpha-row"><span class="gc-rng-name">Прозрачность</span><input class="gc-rng gc-alpha" type="range" min="0" max="90" step="1" value="0" aria-label="Прозрачность детали" oninput="gcAlphaSet(this.value)"><span class="gc-alpha-val">0%</span></label>
       <label class="gc-alpha-row"><span class="gc-rng-name">Сглаживание</span><input class="gc-rng gc-sm" type="range" min="0" max="60" step="1" value="20" aria-label="Сглаживание поверхностей" oninput="gcRngText(this,'°')" onchange="gcSmoothSet(this.value)"><span class="gc-rng-val">20°</span></label>
       <label class="gc-alpha-row"><span class="gc-rng-name">Блеск</span><input class="gc-rng gc-gl" type="range" min="0" max="100" step="1" value="70" aria-label="Блеск металла" oninput="gcGlossSet(this.value)"><span class="gc-rng-val">70%</span></label>
@@ -8678,8 +8679,8 @@ function gcCenterPx(){var c=document.getElementById('gcCanvas'),W=c.clientWidth,
 // ---------- вид, свет, переключатели ----------
 function gcLook(){
   if(!gc.look){
-    var o={grid:true,env:true,shadow:true,light:'soft',edges:false,alpha:0,smooth:20,gloss:70,color:0};
-    try{var j=JSON.parse(localStorage.getItem('cncGcLook')||'null');if(j&&typeof j==='object'){['grid','env','shadow','edges'].forEach(function(k){if(typeof j[k]==='boolean')o[k]=j[k];});if(GC_LIGHTS[j.light])o.light=j.light;if(j.alpha>=0&&j.alpha<=90)o.alpha=+j.alpha;if(Number.isInteger(j.color)&&j.color>=0&&j.color<GC_PART_COLORS.length)o.color=j.color;if(typeof j.smooth==='number'&&j.smooth>=0&&j.smooth<=60)o.smooth=j.smooth;if(typeof j.gloss==='number'&&j.gloss>=0&&j.gloss<=100)o.gloss=j.gloss;}}catch(e){}
+    var o={grid:true,env:true,shadow:true,light:'soft',edges:false,alpha:0,smooth:20,gloss:70,color:0,occ:true};
+    try{var j=JSON.parse(localStorage.getItem('cncGcLook')||'null');if(j&&typeof j==='object'){['grid','env','shadow','edges','occ'].forEach(function(k){if(typeof j[k]==='boolean')o[k]=j[k];});if(GC_LIGHTS[j.light])o.light=j.light;if(j.alpha>=0&&j.alpha<=90)o.alpha=+j.alpha;if(Number.isInteger(j.color)&&j.color>=0&&j.color<GC_PART_COLORS.length)o.color=j.color;if(typeof j.smooth==='number'&&j.smooth>=0&&j.smooth<=60)o.smooth=j.smooth;if(typeof j.gloss==='number'&&j.gloss>=0&&j.gloss<=100)o.gloss=j.gloss;}}catch(e){}
     gc.look=o;
   }
   return gc.look;
@@ -8693,7 +8694,7 @@ function gcSmoothSet(v){gcLook().smooth=Math.max(0,Math.min(60,+v||0));gcLookSav
 function gcColorSet(i){gcLook().color=Math.max(0,Math.min(GC_PART_COLORS.length-1,i|0));gcLookSave();}
 function gcGlossSet(v){gcLook().gloss=Math.max(0,Math.min(100,+v||0));gcLookSave();}
 function gcLookUi(){
-  var L=gcLook(),nm={grid:'Сетка (пол)',env:'Окружение',shadow:'Тени',edges:'Рёбра'};
+  var L=gcLook(),nm={grid:'Сетка (пол)',env:'Окружение',shadow:'Тени',edges:'Рёбра',occ:'Скрывать за моделью'};
   Object.keys(nm).forEach(function(k){
     document.querySelectorAll('[data-look="'+k+'"]').forEach(function(el){el.classList.toggle('active',!!L[k]);el.textContent=(L[k]?'✓ ':'')+nm[k];});
   });
@@ -8841,6 +8842,53 @@ function gcModelList(){
   out.push(m.xf);return out;
 }
 function gcSolidOk(){var m=gc.model;return !!(m&&m.tri&&m.tri.length&&m.tri.length/9<=GC_BJS_MAX_TRI);}
+// Глубина модели: те же экранные оси, что у траектории (мир Babylon = k·R·(p−c)), поэтому z мира = k·(глубина точки).
+// Кодируется в RG (16 бит), A=1 там, где есть модель. Траектория на 2D-слое сверяется с этой картой.
+var GC_ZR=240;
+function gcDepthEnsure(tw,th){
+  var B=gcB.B,scene=gcB.scene;
+  if(!gcB.dmat){
+    B.Effect.ShadersStore.gcDepthVertexShader='precision highp float;attribute vec3 position;uniform mat4 world;uniform mat4 worldViewProjection;varying float vZ;void main(){vec4 wp=world*vec4(position,1.0);vZ=wp.z;gl_Position=worldViewProjection*vec4(position,1.0);}';
+    B.Effect.ShadersStore.gcDepthFragmentShader='precision highp float;uniform float uZr;varying float vZ;void main(){float v=clamp(vZ/(2.0*uZr)+0.5,0.0,1.0)*255.0;float hi=floor(v);gl_FragColor=vec4(hi/255.0,v-hi,0.0,1.0);}';
+    var dm=new B.ShaderMaterial('gcDepthMat',scene,'gcDepth',{attributes:['position'],uniforms:['world','worldViewProjection','uZr']});
+    dm.backFaceCulling=false;dm.setFloat('uZr',GC_ZR);gcB.dmat=dm;
+  }
+  if(!gcB.rtt){
+    var rt=new B.RenderTargetTexture('gcDepthRT',{width:tw,height:th},scene,{generateMipMaps:false,generateDepthBuffer:true,type:B.Constants.TEXTURETYPE_UNSIGNED_BYTE});
+    rt.clearColor=new B.Color4(0,0,0,0);rt.refreshRate=B.RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+    scene.customRenderTargets.push(rt);gcB.rtt=rt;
+  }else if(gcB.rttW!==tw||gcB.rttH!==th){gcB.rtt.resize({width:tw,height:th});}
+  gcB.rttW=tw;gcB.rttH=th;
+}
+function gcDepthPrepare(meshes,pw,ph){
+  gcB.depthWant=null;gcB.depthStale=false;
+  var L=gcLook();if(!L.occ||L.alpha>0||!meshes.length||gcB.occErr){gcB.depth=null;return;}
+  // чтение карты глубины заставляет ждать видеокарту, поэтому не чаще раза в ~70 мс; между чтениями остаётся прежняя карта, затем дорисовка
+  var now=performance.now();
+  if(gcB.depth&&gcB.depthT&&now-gcB.depthT<70){
+    gcB.depthStale=true;
+    if(!gcB.depthTm)gcB.depthTm=setTimeout(function(){gcB.depthTm=0;gcB.sig='';gcDraw();},90);
+    return;
+  }
+  var tw=Math.max(16,Math.round(pw/2)),th=Math.max(16,Math.round(ph/2));
+  try{
+    gcDepthEnsure(tw,th);
+    gcB.rtt.renderList=meshes;
+    meshes.forEach(function(x){gcB.rtt.setMaterialForRendering(x,gcB.dmat);});
+    gcB.rtt.resetRefreshCounter();
+    gcB.depthWant={tw:tw,th:th};
+  }catch(e){gcB.occErr=true;gcB.depth=null;(window.__bugErr||[]).push('3D глубина: '+(e&&e.message||e));}
+}
+function gcDepthRead(k){
+  var w=gcB.depthWant;if(!w){if(!gcB.depthStale)gcB.depth=null;return;}
+  try{
+    var gl=gcB.engine._gl,buf=(gcB.depth&&gcB.depth.buf&&gcB.depth.buf.length===w.tw*w.th*4)?gcB.depth.buf:new Uint8Array(w.tw*w.th*4);
+    gcB.engine.bindFramebuffer(gcB.rtt.renderTarget);
+    gl.readPixels(0,0,w.tw,w.th,gl.RGBA,gl.UNSIGNED_BYTE,buf);
+    gcB.engine.unBindFramebuffer(gcB.rtt.renderTarget);
+    gcB.depth={buf:buf,tw:w.tw,th:w.th,k:k};gcB.depthT=performance.now();
+  }catch(e){gcB.occErr=true;gcB.depth=null;(window.__bugErr||[]).push('3D глубина: '+(e&&e.message||e));}
+}
 function gcBjsRender(P){
   var cv=document.getElementById('gcBg'),top=document.getElementById('gcCanvas');if(!cv||!top)return;
   if(gcB.state!=='ready'){cv.style.display='none';top.classList.remove('gc-bjs');return;}
@@ -8849,7 +8897,7 @@ function gcBjsRender(P){
   cv.classList.toggle('flat',!L.env);top.classList.add('gc-bjs');
   var q=Math.min(window.devicePixelRatio||1,1.5),pw=Math.round(W*q),ph=Math.round(H*q);
   var aff=list.map(function(xf){return gcModelAffine(xf,P);}),br=gcModelBr()*2;
-  var sig=[pw,ph,R.join(),P.ox,P.oy,P.scale,P.D,P.k,P.c.join(),P.grid.A.join(),P.grid.t.join(),P.home.join(),br,L.light,L.grid,L.env,L.shadow,L.edges,L.alpha,L.smooth,L.gloss,L.color,P.persp,aff.map(function(a){return a.A.join()+a.t.join();}).join(';'),m&&m.tri.length].join('|');
+  var sig=[pw,ph,R.join(),P.ox,P.oy,P.scale,P.D,P.k,P.c.join(),P.grid.A.join(),P.grid.t.join(),P.home.join(),br,L.light,L.grid,L.env,L.shadow,L.edges,L.alpha,L.smooth,L.gloss,L.color,L.occ,P.persp,aff.map(function(a){return a.A.join()+a.t.join();}).join(';'),m&&m.tri.length].join('|');
   if(sig===gcB.sig&&gcB.mref===(m&&m.tri))return;
   if(gcB.engine.getRenderWidth()!==pw||gcB.engine.getRenderHeight()!==ph)gcB.engine.setSize(pw,ph);
   // камера: проекция задана матрицей и совпадает с проекцией 2D-слоя
@@ -8876,6 +8924,8 @@ function gcBjsRender(P){
     var e=gcBModel(m,list.length);if(L.edges)gcBEdges(e,m);
     aff.forEach(function(a,i){var mesh=e.meshes[i];mesh.setEnabled(true);mesh.visibility=1-L.alpha/100;place(mesh,a.A,a.t);if(e.edges)e.edges[i].setEnabled(!!L.edges);});
   }
+  var dm=[];gcB.models.forEach(function(e){e.meshes.forEach(function(x){if(x.isEnabled())dm.push(x);});});
+  gcDepthPrepare(dm,pw,ph);
   gcB.grid.setEnabled(!!L.grid);place(gcB.grid,P.grid.A,P.grid.t);
   var skyOn=!!L.env&&P.persp;gcB.sky.setEnabled(skyOn);
   if(skyOn){var tn=Math.tan(GC_FOV/2);// граница градиента (горизонт) всегда ровная по экрану, при вращении не наклоняется
@@ -8890,6 +8940,7 @@ function gcBjsRender(P){
     var up=gcB.skyUp||[0,1];gcB.skyMat.setVector3('uUp',new B.Vector3(up[0],up[1],0));gcB.skyMat.setVector2('uTan',new B.Vector2(tn*W/H,tn));}
   cv.classList.toggle('iso',P.persp);
   gcB.engine.beginFrame();gcB.scene.render();gcB.engine.endFrame();
+  gcDepthRead(P.k);
   gcB.mref=m&&m.tri;
   // шейдеры и окружение готовятся не мгновенно — дорисовываем, пока сцена не готова (не дольше 15 с)
   var now=performance.now(),again=false;
@@ -10058,6 +10109,10 @@ function gcDraw(){
     ctx.strokeStyle=a[2];ctx.fillStyle=a[2];ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(o[0],o[1]);ctx.lineTo(e[0],e[1]);ctx.stroke();
     ctx.font='bold 11px -apple-system, sans-serif';ctx.fillText(a[0],e[0]+3,e[1]-3);
   });
+  var SPZ=function(x,y,z){
+    var X=x,Y=y,Z=z;if(liveA){var r3=gcRotPt(axL3,cL,sL,x,y,z,ayL,azL);X=r3[0];Y=r3[1];Z=r3[2];}
+    var q=view3(X,Y,Z),w=persp?Math.max(.15,(D-q[2])/D):1;return [ox+q[0]*scale/w,oy-q[1]*scale/w,q[2]];
+  };
   gc.lastSP=SP;
   gc.lastDepth=function(x,y,z){
     if(liveA){var r3=gcRotPt(axL3,cL,sL,x,y,z,ayL,azL);x=r3[0];y=r3[1];z=r3[2];}
@@ -10068,6 +10123,17 @@ function gcDraw(){
   gcGroupMeta();
   var curSeq=gc._seqAt&&gc._seqAt.length?gc._seqAt[Math.min(upto,gc._seqAt.length-1)]:0,fadeOn=(gc.toolFilter==null);
   var restM=gc.modelOnly?0:gcRestMode();
+  // точка закрыта моделью, если на экране в этом месте поверхность модели ближе к зрителю (допуск 1% — проходы по самой поверхности остаются видны)
+  var DB=gcB.depth,occ=null;
+  if(DB&&gcB.state==='ready'&&gcLook().occ&&!gc.modelOnly){
+    var dbk=DB.k,dbe=GC_ZR*.01;
+    occ=function(sx,sy,qz){
+      var tx=Math.floor(sx/W*DB.tw),ty=DB.th-1-Math.floor(sy/H*DB.th);
+      if(tx<0||ty<0||tx>=DB.tw||ty>=DB.th)return true;
+      var o=(ty*DB.tw+tx)*4;if(DB.buf[o+3]<128)return true;
+      return qz*dbk>=((DB.buf[o]*255+DB.buf[o+1])/65025-.5)*2*GC_ZR-dbe;
+    };
+  }
   // «Скрыть» + программа не идёт: только модель (без проходов, инструмента и замечаний)
   var hideIdle=!gc.modelOnly&&!gc.playing&&!gc.showCur&&(restM===0||gc.wiz);
   var ro=gc._runOf||[],curRun=ro.length?(ro[Math.min(curSeq,ro.length-1)]||0):0;
@@ -10093,8 +10159,14 @@ function gcDraw(){
       var end=traveled?Math.min(g.b,upto):g.b;
       ctx.globalAlpha=a0;ctx.setLineDash(dash||[]);
       ctx.beginPath();
+      if(occ){
+        var pen=false;
+        for(var i=g.a;i<=end;i++){var q=SPZ(P[i].x,P[i].y,P[i].z);if(!occ(q[0],q[1],q[2])){pen=false;continue;}if(!pen){ctx.moveTo(q[0],q[1]);pen=true;}else ctx.lineTo(q[0],q[1]);}
+        if(pen&&traveled&&isCur&&g.b>=upto&&upto<P.length-1&&g.a<=upto){var qz=SPZ(cur.x,cur.y,cur.z);if(occ(qz[0],qz[1],qz[2]))ctx.lineTo(qz[0],qz[1]);}
+      }else{
       for(var i=g.a;i<=end;i++){var q=SP(P[i].x,P[i].y,P[i].z);if(i===g.a)ctx.moveTo(q[0],q[1]);else ctx.lineTo(q[0],q[1]);}
       if(traveled&&isCur&&g.b>=upto&&upto<P.length-1&&g.a<=upto){var qc=SP(cur.x,cur.y,cur.z);ctx.lineTo(qc[0],qc[1]);}
+      }
       ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.stroke();
     });
     });
@@ -11927,7 +11999,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v144.00',APP_DATE='02.12.2026';
+var APP_VERSION='v144.01',APP_DATE='02.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
