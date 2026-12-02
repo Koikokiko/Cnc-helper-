@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v143.07 | Claude | 02.12.2026 | B16: фон снова вращается вместе с сеткой на полный оборот, плавно (в v143.04 стал всегда ровным — это было не то). B10/B12: «Линии горизонта» (⚙, по умолчанию вкл) — тонкие линии вдали по X и Y в горизонтальной плоскости станка, не вращаются с осью A. B13: на Solex сетка ложится на плоскость торца (если отмечена). B20: сброс вида на Solex — сверху, +X влево, наклон 15°. Откат: ветка backup-v143-06.
   v143.06 | Claude | 02.12.2026 | У кнопки «Остальные» убрана подпись «Ост.»: на кнопке только Скрыть/Серым/Цветом. Откат: ветка backup-v143-05.
   v143.05 | Claude | 02.12.2026 | Убрана кнопка «Рабочая зона» из ⚙: вид всегда вписывается по рабочей зоне (как при «вкл»). Откат: ветка backup-v143-04.
   v143.04 | Claude | 02.12.2026 | B14/B15: вместо 💡, «Все» и ◐ одна кнопка «Остальные» (Скрыть/Серым/Цветом; текущий = чип инструмента; «Скрыть» на остановке — только модель); G0 запоминается (по умолчанию выкл), быстрые ходы пунктиром и только у текущего чипа, время показа от G0 не зависит; серый каркас габарита убран; B16: горизонт фона всегда ровный; B11: инструмент и круг диаметра перпендикулярны оси A/B (по шпинделю Z); B19: цвет детали в ⚙. Откат: ветка backup-v143-03.
@@ -2873,7 +2874,7 @@ div.parts-row{display:flex;justify-content:space-between;align-items:center;gap:
         <button type="button" data-look="shadow" class="active" onclick="gcLookToggle('shadow')">✓ Тени</button>
       </div>
       <div class="cnc3d-views"><button type="button" data-light="soft" onclick="gcLightSet('soft')">Мягкое</button><button type="button" data-light="shop" onclick="gcLightSet('shop')">Цех</button><button type="button" data-light="contrast" onclick="gcLightSet('contrast')">Контраст</button></div>
-      <div class="cnc3d-views"><button type="button" data-look="edges" onclick="gcLookToggle('edges')">Рёбра</button></div>
+      <div class="cnc3d-views"><button type="button" data-look="edges" onclick="gcLookToggle('edges')">Рёбра</button><button type="button" data-look="hor" class="active" onclick="gcLookToggle('hor')">✓ Линии горизонта</button></div>
       <label class="gc-alpha-row"><span class="gc-rng-name">Прозрачность</span><input class="gc-rng gc-alpha" type="range" min="0" max="90" step="1" value="0" aria-label="Прозрачность детали" oninput="gcAlphaSet(this.value)"><span class="gc-alpha-val">0%</span></label>
       <label class="gc-alpha-row"><span class="gc-rng-name">Сглаживание</span><input class="gc-rng gc-sm" type="range" min="0" max="60" step="1" value="20" aria-label="Сглаживание поверхностей" oninput="gcRngText(this,'°')" onchange="gcSmoothSet(this.value)"><span class="gc-rng-val">20°</span></label>
       <label class="gc-alpha-row"><span class="gc-rng-name">Блеск</span><input class="gc-rng gc-gl" type="range" min="0" max="100" step="1" value="70" aria-label="Блеск металла" oninput="gcGlossSet(this.value)"><span class="gc-rng-val">70%</span></label>
@@ -8433,7 +8434,11 @@ function gcBaseUp(){
   return v3norm(v3sub(m.xf(h.c),m.xf([h.c[0]+n[0],h.c[1]+n[1],h.c[2]+n[2]])));
 }
 // начальный вид: сетка горизонтально, деталь стоит на ней основанием вниз
-function gcHomeR(){return gcMm3(GC_HOME,gcRotAB(gcBaseUp(),[0,0,1]));}
+function gcHomeR(){
+  // Solex (ось A вокруг X): вид сверху, +X смотрит влево, наклон 15° (ось A горизонтально)
+  if(gcAxis.ax==='X'){var t=15*Math.PI/180,c=Math.cos(t),sn=Math.sin(t);return [-1,0,0, 0,-c,sn, 0,sn,c];}
+  return gcMm3(GC_HOME,gcRotAB(gcBaseUp(),[0,0,1]));
+}
 // матрица текущего вида: объём — свободная (gc.R пуст = начальный вид), сверху и сбоку — фиксированные
 function gcViewR(){
   if(gc.animR&&gc.view==='side')return gc.animR;
@@ -8487,8 +8492,8 @@ function gcCenterPx(){var c=document.getElementById('gcCanvas'),W=c.clientWidth,
 // ---------- вид, свет, переключатели ----------
 function gcLook(){
   if(!gc.look){
-    var o={grid:true,env:true,shadow:true,light:'soft',edges:false,alpha:0,smooth:20,gloss:70,color:0};
-    try{var j=JSON.parse(localStorage.getItem('cncGcLook')||'null');if(j&&typeof j==='object'){['grid','env','shadow','edges'].forEach(function(k){if(typeof j[k]==='boolean')o[k]=j[k];});if(GC_LIGHTS[j.light])o.light=j.light;if(j.alpha>=0&&j.alpha<=90)o.alpha=+j.alpha;if(Number.isInteger(j.color)&&j.color>=0&&j.color<GC_PART_COLORS.length)o.color=j.color;if(typeof j.smooth==='number'&&j.smooth>=0&&j.smooth<=60)o.smooth=j.smooth;if(typeof j.gloss==='number'&&j.gloss>=0&&j.gloss<=100)o.gloss=j.gloss;}}catch(e){}
+    var o={grid:true,env:true,shadow:true,light:'soft',edges:false,alpha:0,smooth:20,gloss:70,color:0,hor:true};
+    try{var j=JSON.parse(localStorage.getItem('cncGcLook')||'null');if(j&&typeof j==='object'){['grid','env','shadow','edges','hor'].forEach(function(k){if(typeof j[k]==='boolean')o[k]=j[k];});if(GC_LIGHTS[j.light])o.light=j.light;if(j.alpha>=0&&j.alpha<=90)o.alpha=+j.alpha;if(Number.isInteger(j.color)&&j.color>=0&&j.color<GC_PART_COLORS.length)o.color=j.color;if(typeof j.smooth==='number'&&j.smooth>=0&&j.smooth<=60)o.smooth=j.smooth;if(typeof j.gloss==='number'&&j.gloss>=0&&j.gloss<=100)o.gloss=j.gloss;}}catch(e){}
     gc.look=o;
   }
   return gc.look;
@@ -8502,7 +8507,7 @@ function gcSmoothSet(v){gcLook().smooth=Math.max(0,Math.min(60,+v||0));gcLookSav
 function gcColorSet(i){gcLook().color=Math.max(0,Math.min(GC_PART_COLORS.length-1,i|0));gcLookSave();}
 function gcGlossSet(v){gcLook().gloss=Math.max(0,Math.min(100,+v||0));gcLookSave();}
 function gcLookUi(){
-  var L=gcLook(),nm={grid:'Сетка (пол)',env:'Окружение',shadow:'Тени',edges:'Рёбра'};
+  var L=gcLook(),nm={grid:'Сетка (пол)',env:'Окружение',shadow:'Тени',edges:'Рёбра',hor:'Линии горизонта'};
   Object.keys(nm).forEach(function(k){
     document.querySelectorAll('[data-look="'+k+'"]').forEach(function(el){el.classList.toggle('active',!!L[k]);el.textContent=(L[k]?'✓ ':'')+nm[k];});
   });
@@ -8561,6 +8566,11 @@ function gcBjsInit(){
   var sm=new B.ShaderMaterial('gcSky',scene,'gcSky',{attributes:['position'],uniforms:['uUp','uTan']});sm.backFaceCulling=false;sm.disableDepthWrite=true;sky.material=sm;sky.alwaysSelectAsActiveMesh=true;sky.isPickable=false;
   var lines=[];for(var i=-6;i<=6;i++){var g=i/6;lines.push([new B.Vector3(g,-1,0),new B.Vector3(g,1,0)],[new B.Vector3(-1,g,0),new B.Vector3(1,g,0)]);}
   var grid=B.MeshBuilder.CreateLineSystem('grid',{lines:lines},scene);grid.color=new B.Color3(.45,.51,.58);grid.alpha=.55;grid.isPickable=false;grid.alwaysSelectAsActiveMesh=true;
+  // линии горизонта: далеко от детали, в горизонтальной плоскости станка (не вращаются с осью A); по X — красноватые, по Y — зеленоватые
+  var hz=B.MeshBuilder.CreateLineSystem('hor',{lines:[[new B.Vector3(-4,3.5,0),new B.Vector3(4,3.5,0)],[new B.Vector3(-4,-3.5,0),new B.Vector3(4,-3.5,0)],[new B.Vector3(3.5,-4,0),new B.Vector3(3.5,4,0)],[new B.Vector3(-3.5,-4,0),new B.Vector3(-3.5,4,0)]],
+    colors:[[new B.Color4(.9,.5,.5,1),new B.Color4(.9,.5,.5,1)],[new B.Color4(.9,.5,.5,1),new B.Color4(.9,.5,.5,1)],[new B.Color4(.5,.85,.6,1),new B.Color4(.5,.85,.6,1)],[new B.Color4(.5,.85,.6,1),new B.Color4(.5,.85,.6,1)]]},scene);
+  hz.alpha=.45;hz.isPickable=false;hz.alwaysSelectAsActiveMesh=true;
+  gcB.hor=hz;
   gcB.B=B;gcB.engine=engine;gcB.scene=scene;gcB.cam=cam;gcB.hemi=hemi;gcB.key=key;gcB.fill=fill;gcB.shadow=shadow;gcB.mat=mat;gcB.sky=sky;gcB.skyMat=sm;gcB.grid=grid;gcB.sig='';
   engine.onContextRestoredObservable.add(function(){gcB.sig='';setTimeout(function(){gcDraw();},60);});
 }
@@ -8630,10 +8640,13 @@ function gcGridFrame(box,P){
     var d=v3dot(v3sub(bc,h.c),n),g=[bc[0]-n[0]*d,bc[1]-n[1]*d,bc[2]-n[2]*d];            // центр детали, спроецированный на основание
     C=m.xf(g);N=v3norm(v3sub(m.xf([g[0]+n[0],g[1]+n[1],g[2]+n[2]]),C));
   }
+  // Solex: сетка ложится на плоскость торца, отмеченную на первом шаге (X0), перпендикулярно оси A
+  var endG=!h&&has&&gcAxis.ax==='X'&&m.al&&m.al.end;
+  if(endG){var xs=Math.abs(B.x1)<Math.abs(B.x0)?B.x1:B.x0;C=[xs,(B.y0+B.y1)/2,(B.z0+B.z1)/2];N=[xs===B.x1?1:-1,0,0];}
   var ref=Math.abs(N[0])<0.9?[1,0,0]:[0,1,0],k=v3dot(ref,N);
   var u=v3norm([ref[0]-N[0]*k,ref[1]-N[1]*k,ref[2]-N[2]*k]),v=v3cross(N,u);
   // чуть наружу от грани, чтобы сетка не мерцала на самой поверхности
-  var gap=half*.0015*(h?1:-1);C=[C[0]+N[0]*gap,C[1]+N[1]*gap,C[2]+N[2]*gap];
+  var gap=half*.0015*((h||endG)?1:-1);C=[C[0]+N[0]*gap,C[1]+N[1]*gap,C[2]+N[2]*gap];
   var A=[u[0]*half,v[0]*half,N[0]*half, u[1]*half,v[1]*half,N[1]*half, u[2]*half,v[2]*half,N[2]*half];
   if(has){var af=gcModelAffine(function(p){return [C[0]+A[0]*p[0]+A[1]*p[1]+A[2]*p[2],C[1]+A[3]*p[0]+A[4]*p[1]+A[5]*p[2],C[2]+A[6]*p[0]+A[7]*p[1]+A[8]*p[2]];},P);return af;}
   return {A:A,t:C};
@@ -8655,7 +8668,7 @@ function gcBjsRender(P){
   cv.classList.toggle('flat',!L.env);top.classList.add('gc-bjs');
   var q=Math.min(window.devicePixelRatio||1,1.5),pw=Math.round(W*q),ph=Math.round(H*q);
   var aff=list.map(function(xf){return gcModelAffine(xf,P);}),br=gcModelBr()*2;
-  var sig=[pw,ph,R.join(),P.ox,P.oy,P.scale,P.D,P.k,P.c.join(),P.grid.A.join(),P.grid.t.join(),P.home.join(),br,L.light,L.grid,L.env,L.shadow,L.edges,L.alpha,L.smooth,L.gloss,L.color,P.persp,aff.map(function(a){return a.A.join()+a.t.join();}).join(';'),m&&m.tri.length].join('|');
+  var sig=[pw,ph,R.join(),P.ox,P.oy,P.scale,P.D,P.k,P.c.join(),P.grid.A.join(),P.grid.t.join(),P.home.join(),br,L.light,L.grid,L.env,L.shadow,L.edges,L.alpha,L.smooth,L.gloss,L.color,L.hor,P.hz.t.join(),P.hz.s,P.persp,aff.map(function(a){return a.A.join()+a.t.join();}).join(';'),m&&m.tri.length].join('|');
   if(sig===gcB.sig&&gcB.mref===(m&&m.tri))return;
   if(gcB.engine.getRenderWidth()!==pw||gcB.engine.getRenderHeight()!==ph)gcB.engine.setSize(pw,ph);
   // камера: проекция задана матрицей и совпадает с проекцией 2D-слоя
@@ -8683,9 +8696,18 @@ function gcBjsRender(P){
     aff.forEach(function(a,i){var mesh=e.meshes[i];mesh.setEnabled(true);mesh.visibility=1-L.alpha/100;place(mesh,a.A,a.t);if(e.edges)e.edges[i].setEnabled(!!L.edges);});
   }
   gcB.grid.setEnabled(!!L.grid);place(gcB.grid,P.grid.A,P.grid.t);
+  gcB.hor.setEnabled(!!L.hor);place(gcB.hor,[P.hz.s,0,0,0,P.hz.s,0,0,0,P.hz.s],P.hz.t);
   var skyOn=!!L.env&&P.persp;gcB.sky.setEnabled(skyOn);
   if(skyOn){var tn=Math.tan(GC_FOV/2);// граница градиента (горизонт) всегда ровная по экрану, при вращении не наклоняется
-    gcB.skyMat.setVector3('uUp',new B.Vector3(0,1,0));gcB.skyMat.setVector2('uTan',new B.Vector2(tn*W/H,tn));}
+    // граница градиента идёт параллельно сетке и вращается вместе с ней на полный оборот; градиент симметричен, поэтому важен только наклон линии.
+    // Когда сетка видна почти плашмя, угол плавно замирает (без рывков), а не прыгает
+    var gn=v3norm(gcMv3(R,[P.grid.A[2],P.grid.A[5],P.grid.A[8]])),gl=Math.hypot(gn[0],gn[1]),pv=gcB.skyUp||[0,1];
+    if(gl>.05){
+      var tg=[gn[0]/gl,gn[1]/gl];if(tg[0]*pv[0]+tg[1]*pv[1]<0)tg=[-tg[0],-tg[1]];
+      var w=Math.min(1,(gl-.05)/.25),sx=pv[0]*(1-w)+tg[0]*w,sy=pv[1]*(1-w)+tg[1]*w,sl=Math.hypot(sx,sy);
+      if(sl>1e-6)gcB.skyUp=[sx/sl,sy/sl];
+    }
+    var up=gcB.skyUp||[0,1];gcB.skyMat.setVector3('uUp',new B.Vector3(up[0],up[1],0));gcB.skyMat.setVector2('uTan',new B.Vector2(tn*W/H,tn));}
   cv.classList.toggle('iso',P.persp);
   gcB.engine.beginFrame();gcB.scene.render();gcB.engine.endFrame();
   gcB.mref=m&&m.tri;
@@ -9839,7 +9861,7 @@ function gcDraw(){
   ctx.save();ctx.beginPath();ctx.rect(0,padT-6,W,H-padT+6);ctx.clip();
   // фон, сетка пола и модель — на нижнем холсте Babylon
   var maxS=Math.max(bf.x1-bf.x0,bf.y1-bf.y0,bf.z1-bf.z0,1);
-  var VP={W:W,H:H,dpr:dpr,ox:ox,oy:oy,scale:scale,R:Rv,D:D,c:cen,k:120/maxS,persp:persp,liveA:liveA,home:gcHomeR()};
+  var VP={hz:{t:[cen[0],cen[1],bf.z0],s:Math.max(bf.x1-bf.x0,bf.y1-bf.y0,bf.z1-bf.z0,1)},W:W,H:H,dpr:dpr,ox:ox,oy:oy,scale:scale,R:Rv,D:D,c:cen,k:120/maxS,persp:persp,liveA:liveA,home:gcHomeR()};
   VP.grid=gcGridFrame(b,VP);
   try{gcBjsRender(VP);}catch(e){gcB.state='nogl';(window.__bugErr||[]).push('3D: '+(e&&e.message||e));var bg=document.getElementById('gcBg');if(bg)bg.style.display='none';cv.classList.remove('gc-bjs');}
   ctx.font='10px -apple-system, sans-serif';
@@ -11690,7 +11712,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v143.06',APP_DATE='01.12.2026';
+var APP_VERSION='v143.07',APP_DATE='01.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
