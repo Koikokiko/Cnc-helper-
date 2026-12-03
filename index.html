@@ -58,6 +58,8 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v144.05 | Claude | 03.12.2026 | Исправления «Обнуления» после v144.04: Z опускания по умолчанию снова −10 для X, Y, диаметров и пазов (+5 только у Z и наружных циклов); вернулась проверка точек перед генерацией (2 и более); новая программа и смена станка начинаются без старых точек. Откат: ветка backup-v144-03-2 (v144.03).
+  v144.04 | Buffy | 03.12.2026 | «Обнуление» переведено на новый пошаговый поток: меню → режим (одно измерение / много измерений / выравнивание стола) → станок (Hexagon / Renishaw / Haas) → операция → параметры → результат. Знак ±X/±Y/±Z отдельной кнопкой, минус, набранный в поле, переносится в знак; в многоизмерении кнопки ± в каждом поле точки. Строки кода и программа совпадают с одобренным прототипом, в шапке программы чипы инструментов по станку. Старые экраны обнуления оставлены в файле, но недоступны из меню.
   v144.03 | Claude | 03.12.2026 | Скрытие за моделью: проходы на самой поверхности (задняя стенка) больше не мигают — допуск глубины шире, проверка по соседним точкам буфера, гистерезис (видимое в прошлом кадре держится), одиночные «закрытые» точки внутри видимого пути игнорируются.
   v144.02 | Claude | 03.12.2026 | «Остальные → Скрыть»: пауза больше не прячет проходы (при вращении и приближении на паузе всё пропадало) — только модель показывается, когда программа не запущена (0%, после ↺). Откат: ветка backup-v144-01.
   v144.01 | Claude | 02.12.2026 | B18: проходы, закрытые моделью, не показываются (точный способ): Babylon рисует карту глубины модели (RenderTargetTexture, половина разрешения, кодировка в RG), точки траектории на 2D-слое сверяются с ней; допуск 1%, поэтому проходы по самой поверхности видны. ⚙ → «Скрывать за моделью» (по умолчанию вкл; при прозрачности > 0 не действует). При ошибке WebGL тихо отключается (проходы как раньше). Перенесено на v144.00 без изменения оформления. Откат: ветка backup-v144-00.
@@ -2091,6 +2093,29 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{
   .cnc-toast-bar{animation:none;opacity:0}
 }
 </style>
+<style>
+/* ---------- Обнуление: пошаговый поток ---------- */
+.ob-steps{display:flex;align-items:center;gap:10px;margin:0 0 12px;color:var(--muted);font-size:.72rem;font-weight:600;letter-spacing:.09em;text-transform:uppercase}
+.ob-dots{display:flex;gap:5px}
+.ob-dots i{display:block;width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.2)}
+.ob-dots i.on{background:var(--accent)}
+.ob-sgn{font-size:1.16em;font-weight:800;line-height:1;margin-right:2px;color:inherit}
+.row.ob-field{display:flex;align-items:center;gap:4px;padding:0 6px 0 3px;background:var(--card2)!important;border:1px solid var(--line);border-radius:16px;transition:border-color .16s ease}
+.row.ob-field:focus-within{border-color:var(--accent)}
+.row.ob-field input[type="text"]{flex:1;min-width:0;padding:12px 6px;background:none!important;border:0!important;border-radius:0;box-shadow:none!important}
+.row.ob-field input[type="text"]:focus{border:0!important;box-shadow:none!important;outline:none}
+.ob-sign{flex:0 0 auto;width:38px;height:38px;border:0;border-radius:11px;background:transparent;color:var(--muted);font-size:1.2rem;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;transition:background .16s ease,color .16s ease}
+.ob-sign.active{background:var(--accent-soft);color:var(--accent)}
+.ob-fixed{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:34px;height:34px;margin-left:2px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-size:1.2rem;font-weight:700}
+.ob-lock{color:var(--text);font-size:.9rem;line-height:1.5}
+.ob-lock b{color:var(--accent)}
+.ob-summary{font-size:.95rem;line-height:1.55}
+.ob-summary b{color:var(--text)}
+.ob-wcs-row{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.ob-wcs-row button{background:var(--card);border:1px solid var(--line);border-radius:14px;color:var(--text);padding:9px 14px;font-size:.86rem}
+.ob-wcs-row button.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent)}
+.menu-btn.picked{border-color:var(--accent-line);background:var(--accent-soft)}
+</style>
 </head>
 <body>
 
@@ -2359,68 +2384,90 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{
 </div>
 
 <!-- PROBE SELECT -->
+<!-- PROBE SELECT: РЕЖИМ -->
 <div class="screen" id="probeSelect">
-  <button class="back" onclick="go('home')">← Назад</button>
-  <header><h1>Обнуление</h1><p>Выберите операцию</p></header>
-  <button class="machine-row" onclick="toggleMachine()" aria-label="Сменить станок"><b class="machine-name">Hexagon</b><span class="machine-swap">⇄</span></button>
+  <button class="back" type="button" onclick="go('home')">← Назад</button>
+  <header><h1>Обнуление</h1><p>Выберите режим</p></header>
+
+  <button class="menu-btn" type="button" onclick="obStart('single')">
+    <div class="icon-box mi"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.6"/><path d="M12 7.6v7.4"/><path d="M7 19h10"/><path d="M12 15v4"/></svg></div>
+    <div><div>Обнуление щупом</div><div style="font-size:0.78rem;color:var(--muted);margin-top:2px">Одна операция: касание, диаметр, паз или выступ. Сразу готовый цикл.</div></div>
+  </button>
+
+  <button class="menu-btn" type="button" onclick="obStart('multi')">
+    <div class="icon-box mi"><svg viewBox="0 0 24 24"><circle cx="6" cy="7" r="1.8"/><circle cx="17" cy="9" r="1.8"/><circle cx="11" cy="17" r="1.8"/><path d="M7.4 8.4l7.9 .2M16.2 10.6l-4 5M9.6 15.7L6.9 9"/></svg></div>
+    <div><div>Многоцелевое обнуление</div><div style="font-size:0.78rem;color:var(--muted);margin-top:2px">Несколько точек в одну программу. Станок и щуп выбираются один раз.</div></div>
+  </button>
+
+  <button class="menu-btn" type="button" onclick="obStart('table')">
+    <div class="icon-box mi"><svg viewBox="0 0 24 24"><path d="M3 15L21 9"/><circle cx="3" cy="15" r="1.7"/><circle cx="21" cy="9" r="1.7"/><path d="M3 19h18" stroke-dasharray="2 2"/></svg></div>
+    <div><div>Выравнивание стола</div><div style="font-size:0.78rem;color:var(--muted);margin-top:2px">Угол поворота по двум точкам: на сколько и в какую сторону довернуть стол.</div></div>
+  </button>
+</div>
+
+<!-- OBNULENIE: MACHINE -->
+<div class="screen" id="obMachine">
+  <button class="back" type="button" onclick="go('probeSelect')">← Назад</button>
+  <div class="ob-steps">Шаг 1 из 4<span class="ob-dots"><i class="on"></i><i></i><i></i><i></i></span></div>
+  <header><h1>Станок</h1><p>От станка зависит вид цикла в коде</p></header>
+  <div id="obMachineList"></div>
+  <button class="btn" type="button" id="obMachineNext" onclick="obMachineNext()" disabled>Далее</button>
+  <p class="subtle-note" id="obMachineNote"></p>
+</div>
+
+<!-- OBNULENIE: OPERATION -->
+<div class="screen" id="obOp">
+  <button class="back" type="button" onclick="go('obMachine')">← Назад</button>
+  <div class="ob-steps">Шаг 2 из 4<span class="ob-dots"><i class="on"></i><i class="on"></i><i></i><i></i></span></div>
+  <header><h1>Что обнуляем</h1><p>Выберите одну операцию</p></header>
+  <p class="subtle-note" id="obOpChip"></p>
   <div class="card">
-    <div class="section-title">Обычное обнуление</div>
-    <div class="subtle-note" style="margin-bottom:12px">Выберите одну операцию для обнуления по оси, торцу или диаметру.</div>
-    <div class="section-title">Оси и торцы</div>
+    <div class="section-title">Касание</div>
     <div class="ops">
-      <button class="op-btn" onclick="selectProbe('Z')">
-        <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="24" y="4" width="16" height="9" rx="3" stroke="#cdd8e6"/><path d="M32 13v17" stroke="#cdd8e6" /><circle cx="32" cy="35" r="4" stroke="#cdd8e6" /><rect x="8" y="45" width="40" height="11" rx="2" stroke="#cdd8e6"/><path d="M54 12v24M49 31l5 5 5-5" stroke="#8fa4c0" /></svg></div>
-        Z — верх
+      <button class="op-btn" type="button" onclick="obPickOp('Z')">
+        <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="24" y="4" width="16" height="9" rx="3" stroke="#cdd8e6"/><path d="M32 13v17" stroke="#cdd8e6"/><circle cx="32" cy="35" r="4" stroke="#cdd8e6"/><rect x="8" y="45" width="40" height="11" rx="2" stroke="#cdd8e6"/><path d="M54 12v24M49 31l5 5 5-5" stroke="#8fa4c0"/></svg></div>
+        Верх детали
       </button>
-      <button class="op-btn" onclick="selectProbe('X')">
-        <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="26" width="10" height="12" rx="3" stroke="#cdd8e6"/><path d="M14 32h18" stroke="#cdd8e6" /><circle cx="37" cy="32" r="4" stroke="#cdd8e6" /><rect x="46" y="10" width="12" height="44" rx="2" stroke="#cdd8e6"/><path d="M50 20l8-8M50 32l8-8M50 44l8-8" stroke="#8fa4c0" /></svg></div>
-        X — торец
+      <button class="op-btn" type="button" onclick="obPickOp('X')">
+        <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="26" width="10" height="12" rx="3" stroke="#cdd8e6"/><path d="M14 32h18" stroke="#cdd8e6"/><circle cx="37" cy="32" r="4" stroke="#cdd8e6"/><rect x="46" y="10" width="12" height="44" rx="2" stroke="#cdd8e6"/><path d="M50 20l8-8M50 32l8-8M50 44l8-8" stroke="#8fa4c0"/></svg></div>
+        Бок детали X
       </button>
-      <button class="op-btn" onclick="selectProbe('Y')">
-        <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="24" y="4" width="16" height="9" rx="3" stroke="#cdd8e6"/><path d="M32 13v17" stroke="#cdd8e6" /><circle cx="32" cy="35" r="4" stroke="#cdd8e6" /><rect x="8" y="45" width="48" height="11" rx="2" stroke="#cdd8e6"/><path d="M16 56l9-11M28 56l9-11M40 56l9-11" stroke="#8fa4c0" /></svg></div>
-        Y — торец
+      <button class="op-btn" type="button" onclick="obPickOp('Y')">
+        <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="24" y="4" width="16" height="9" rx="3" stroke="#cdd8e6"/><path d="M32 13v17" stroke="#cdd8e6"/><circle cx="32" cy="35" r="4" stroke="#cdd8e6"/><rect x="8" y="45" width="48" height="11" rx="2" stroke="#cdd8e6"/><path d="M16 56l9-11M28 56l9-11M40 56l9-11" stroke="#8fa4c0"/></svg></div>
+        Бок детали Y
       </button>
     </div>
     <div class="section-title" style="margin-top:18px">Диаметры</div>
     <div class="ops">
-      <button class="op-btn" onclick="selectProbe('D')">
-        <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="26" width="48" height="30" rx="3" stroke="#cdd8e6"/><circle cx="32" cy="43" r="10" stroke="#8fa4c0" /><path d="M32 5v22" stroke="#cdd8e6" /><circle cx="32" cy="32" r="3" stroke="#cdd8e6" fill="#cdd8e6"/></svg></div>
-        Внутренний диаметр
+      <button class="op-btn" type="button" onclick="obPickOp('D')">
+        <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="26" width="48" height="30" rx="3" stroke="#cdd8e6"/><circle cx="32" cy="43" r="10" stroke="#8fa4c0"/><path d="M32 5v22" stroke="#cdd8e6"/><circle cx="32" cy="32" r="3" stroke="#cdd8e6" fill="#cdd8e6"/></svg></div>
+        Отверстие
       </button>
-      <button class="op-btn" onclick="selectProbe('D-')">
-        <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="48" width="48" height="9" rx="2" stroke="#cdd8e6"/><rect x="20" y="30" width="24" height="18" rx="2" stroke="#cdd8e6"/><path d="M32 5v16" stroke="#cdd8e6" /><circle cx="32" cy="25" r="4" stroke="#cdd8e6" /></svg></div>
-        Наружный диаметр
+      <button class="op-btn" type="button" onclick="obPickOp('D-')">
+        <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="48" width="48" height="9" rx="2" stroke="#cdd8e6"/><rect x="20" y="30" width="24" height="18" rx="2" stroke="#cdd8e6"/><path d="M32 5v16" stroke="#cdd8e6"/><circle cx="32" cy="25" r="4" stroke="#cdd8e6"/></svg></div>
+        Бобышка
       </button>
     </div>
-    <div id="cycles_select">
-      <div class="section-title" id="cycles_title" style="margin-top:18px">Циклы Hexagon</div>
-      <div class="ops">
-        <button class="op-btn" onclick="openProbeCycle('M4')">
-          <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 13h15v14h16V13h15v38H9z"/></svg></div>
-          Паз
-        </button>
-        <button class="op-btn" onclick="openProbeCycle('M5')">
-          <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 25h15V13h16v12h15v26H9z"/></svg></div>
-          Выступ
-        </button>
-      </div>
-    </div>
-  </div>
-  <div class="card">
-    <div class="section-title">Многоцелевое обнуление</div>
-    <div class="subtle-note" style="margin-bottom:12px">Отдельный режим: добавление нескольких точек и операций в одну программу.</div>
+    <div class="section-title" style="margin-top:18px">Паз и выступ</div>
     <div class="ops">
-      <button class="op-btn" onclick="startProgram()">
-        <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="24" y="5" width="16" height="10" rx="3" stroke="#cdd8e6"/><path d="M32 15v20" stroke="#cdd8e6" /><circle cx="32" cy="41" r="5" stroke="#cdd8e6" /><rect x="10" y="50" width="44" height="8" rx="2" stroke="#8fa4c0"/></svg></div>
-        Подход щупа по точкам
+      <button class="op-btn" type="button" onclick="obPickOp('M4X')">
+        <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 13h15v14h16V13h15v38H9z"/></svg></div>
+        Паз по X
+      </button>
+      <button class="op-btn" type="button" onclick="obPickOp('M4Y')">
+        <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 9h14v15h14V9h14v46H13z"/></svg></div>
+        Паз по Y
+      </button>
+      <button class="op-btn" type="button" onclick="obPickOp('M5X')">
+        <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 25h15V13h16v12h15v26H9z"/></svg></div>
+        Выступ по X
+      </button>
+      <button class="op-btn" type="button" onclick="obPickOp('M5Y')">
+        <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M25 9h14v15h12v16H13V24h12z"/></svg></div>
+        Выступ по Y
       </button>
     </div>
   </div>
-
-  <button class="menu-btn" onclick="gcTblOpen()">
-    <div class="icon-box mi"><svg viewBox="0 0 24 24"><path d="M3 15L21 9"/><circle cx="3" cy="15" r="1.6"/><circle cx="21" cy="9" r="1.6"/><path d="M3 19h18" stroke-dasharray="2 2"/></svg></div>
-    <div><div>Выравнивание стола</div><div style="font-size:0.78rem;color:var(--muted);margin-top:2px">Угол поворота по двум точкам</div></div>
-  </button>
 </div>
 
 <!-- RENISHAW CYCLE AXIS -->
@@ -2456,88 +2503,77 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{
 
 <!-- PROBE PARAMS -->
 <div class="screen" id="probeParams">
-  <button class="back" onclick="go('probeSelect')">← Назад</button>
-  <div class="op-name" id="probeTitle">Z — верх заготовки</div>
+  <button class="back" type="button" onclick="go('obOp')">← Назад</button>
+  <div class="ob-steps">Шаг 3 из 4<span class="ob-dots"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span></div>
+  <header><h1 id="obTitle">Верх детали</h1><p id="obSub">Только то, что нужно для этой операции</p></header>
   <div class="card">
-    <div class="field">
-      <label>Система координат</label>
-      <select id="p_wcs">
-        <option value="1">G54</option><option value="2">G55</option>
-        <option value="3">G56</option><option value="4">G57</option>
-        <option value="5">G58</option><option value="6">G59</option>
-      </select>
-    </div>
-    <div class="field" id="p_val_field">
-      <label id="p_val_label">Значение</label>
-      <div class="row" id="p_value_row">
-        <button class="sign-btn" id="p_sign" onclick="toggleSign('p')">−</button>
-        <input type="text" id="p_val" value="10" inputmode="decimal">
-      </div>
-      <div id="p_dir_choices" class="grid2" style="display:none;gap:10px">
-        <button type="button" class="mode-choice" id="p_dir_plus" onclick="setProbeDirection(false)">+X</button>
-        <button type="button" class="mode-choice" id="p_dir_minus" onclick="setProbeDirection(true)">−X</button>
-      </div>
-      <div class="subtle-note" id="p_dir_note" style="display:none"></div>
-    </div>
-    <p class="subtle-note" id="p_z_note" style="display:none">Z: касание сверху вниз (A-3). Значение не требуется.</p>
-    <div class="field" id="p_w_field" style="display:none">
-      <label>Отпуск зонда за деталь, мм</label>
-      <input type="text" id="p_w" value="10" inputmode="decimal" placeholder="Например, 10">
-    </div>
+    <div class="section-title">Куда записать</div>
+    <select id="ob_wcs" onchange="obSetWcs(this.value)"></select>
+    <p class="subtle-note" id="ob_wcsNote"></p>
   </div>
-  <button class="btn" onclick="genProbe()">Сгенерировать</button>
-  <div class="hint" id="p_msg"></div>
+  <div class="card" id="obParamBox"></div>
+  <button class="btn" type="button" onclick="obGoResult()">Далее — код</button>
+  <div class="hint" id="obMsg"></div>
 </div>
 
 <!-- PROBE RESULT -->
 <div class="screen" id="probeResult">
-  <button class="back" onclick="backFromProbeResult()">← Изменить</button>
-  <header><h1>Готовый код</h1></header>
-  <div class="result-box single" id="p_out">G65 P9103 A91 W1 Z-10</div>
-  <button class="btn" onclick="copyText('p_out','p_msg3')">Скопировать</button>
-  <button class="btn btn-secondary" onclick="sendNC('p_out')">Отправить в NC</button>
-  <button class="btn btn-secondary" onclick="addToEditor('p_out','p_msg3')">Добавить в редактор</button>
-  <button class="btn btn-secondary" onclick="go('home')">В меню</button>
+  <button class="back" type="button" onclick="go('probeParams')">← Изменить</button>
+  <div class="ob-steps">Шаг 4 из 4<span class="ob-dots"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></div>
+  <header><h1>Готовый код</h1><p>Проверьте, что собрано то, что нужно</p></header>
+  <div class="card"><div class="ob-summary" id="obSummary"></div></div>
+  <div class="result-box single" id="p_out"></div>
+  <button class="btn" type="button" onclick="copyText('p_out','p_msg3')">Скопировать</button>
+  <button class="btn btn-secondary" type="button" onclick="sendNC('p_out')">Отправить в NC</button>
+  <button class="btn btn-secondary" type="button" onclick="addToEditor('p_out','p_msg3')">Добавить в редактор</button>
+  <div class="ob-wcs-row" id="obWcsRow"></div>
+  <p class="subtle-note">То же самое на другой системе координат — одним нажатием, остальное не меняется.</p>
+  <button class="btn btn-secondary" type="button" onclick="obReset()">Новое обнуление</button>
   <div class="hint" id="p_msg3"></div>
 </div>
 
 <!-- PROGRAM: HEADER -->
 <div class="screen" id="progHeader">
-  <button class="back" onclick="go('home')">← Назад</button>
-  <header><h1>Подход щупа</h1><p>Шапка программы</p></header>
-  <button class="machine-row" onclick="toggleMachine()" aria-label="Сменить станок"><b class="machine-name">Hexagon</b><span class="machine-swap">⇄</span></button>
+  <button class="back" type="button" onclick="go('obMachine')">← Назад</button>
+  <div class="ob-steps">Шаг 2 из 4<span class="ob-dots"><i class="on"></i><i class="on"></i><i></i><i></i></span></div>
+  <header><h1>Программа</h1><p>Щуп и система координат для всей программы</p></header>
+
+  <div class="card">
+    <div class="section-title">Станок</div>
+    <div class="ob-lock" id="obProgLock"></div>
+    <p class="subtle-note">Станок выбран на первом шаге и действует на всю программу.</p>
+  </div>
 
   <div class="card">
     <div class="section-title">Инструмент</div>
     <div class="field"><label>Щуп (T)</label>
-      <input type="hidden" id="t_num" value="28">
-      <div id="tChips" class="grid2" style="grid-template-columns:repeat(4,1fr);gap:8px"></div>
+      <div id="obTChips" class="grid2" style="grid-template-columns:repeat(2,1fr)"></div>
     </div>
-    <div class="subtle-note" id="tNote">H всегда равен T. Комментарий OBNULENIE с названиями циклов добавляется автоматически.</div>
+    <div class="subtle-note" id="obTNote">H всегда равен T. Комментарий OBNULENIE с названиями операций добавляется автоматически.</div>
   </div>
 
   <div class="card">
     <div class="section-title">Система координат</div>
-    <select id="t_wcs">
-      <option value="G54">G54</option><option value="G55">G55</option>
-      <option value="G56">G56</option><option value="G57">G57</option>
-      <option value="G58">G58</option><option value="G59">G59</option>
-    </select>
+    <select id="ob_headWcs" onchange="obSetWcs(this.value)"></select>
+    <p class="subtle-note" id="obHeadWcsNote"></p>
   </div>
 
-  <button class="btn" onclick="go('progPoints')">Далее — точки →</button>
+  <button class="btn" type="button" onclick="obPointsStart()">Далее — точки</button>
 </div>
 
 <!-- PROGRAM: POINTS -->
 <div class="screen" id="progPoints">
-  <button class="back" onclick="go('progHeader')">← Назад</button>
-  <header><h1>Точки обнуления</h1><p>Добавьте одну или несколько</p></header>
+  <button class="back" type="button" onclick="go('progHeader')">← Назад</button>
+  <div class="ob-steps">Шаг 3 из 4<span class="ob-dots"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span></div>
+  <header><h1>Точки</h1><p>Одна точка — одна операция</p></header>
+
+  <div class="card"><div class="ob-lock" id="pointsLock"></div></div>
 
   <div id="pointsList"></div>
 
-  <button class="btn btn-add" onclick="addPoint()">+ Добавить точку</button>
-  <div class="hint" id="tp_warn" style="white-space:pre-line;color:#e0b24a;margin-top:12px"></div>
-  <button class="btn" id="genBtn" onclick="genClick()" style="margin-top:12px">Сгенерировать программу</button>
+  <button class="btn btn-add" type="button" onclick="addPoint()">+ Добавить точку</button>
+  <div class="hint" id="tp_warn" style="white-space:pre-line;text-align:left"></div>
+  <button class="btn" type="button" id="genBtn" onclick="genClick()" style="margin-top:12px">Сгенерировать программу</button>
   <div class="hint" id="tp_msg"></div>
 </div>
 
@@ -6296,11 +6332,7 @@ window.addEventListener('popstate',function(e){
   go(id,true);
 });
 
-function startProgram() {
-  points = [];
-  addPoint();
-  go('progHeader');
-}
+function startProgram() { obStart('multi'); }
 
 function machineName() { return machine === 'renishaw' ? 'Renishaw' : (machine === 'haas' ? 'Haas' : 'Hexagon'); }
 function setMachine(m) {
@@ -6327,7 +6359,6 @@ function probeTSync() {
 function probeTSelect(t) {
   var el = document.getElementById('t_num'); if (!el) return;
   el.value = t;
-  if (PROBE_T[t].indexOf(machine) < 0) setMachine(PROBE_T[t][0]);   // T сам переключает станок
   probeTSync();
 }
 // Haas: к G54–G59 добавляются G154 P1–P99 (в строке цикла W154.01–W154.99); у других станков их нет
@@ -6561,271 +6592,562 @@ function genProbe() {
   go('probeResult');
 }
 
-function addPoint() {
-  var id = Date.now() + Math.random();
-  var l = points.length ? points[points.length - 1] : null;   // новая точка берёт движение предыдущей
-  points.push({ id: id, op: 'Z', x: '0', y: '0', xNeg: false, yNeg: false, val: '10', valNeg: true, w: '10', edgeDepth: '10',
-    app: l ? l.app : '50', work: l ? l.work : '5', workNeg: l ? l.workNeg : false,
-    drop: l ? l.drop : '10', dropNeg: l ? l.dropNeg : true, feed: l ? l.feed : '500', safe: l ? l.safe : '200' });
-  renderPoints();
+/* ==================== Обнуление: пошаговый поток ==================== */
+var OB = { flow: 'single', machine: null, t: '28', op: 'Z', val: '', neg: false, depth: '', wcs: 'G54', code: '' };
+var OB_CYCLE = { hexagon: 'G65 P9103', renishaw: 'G65 P9901', haas: 'G65 P9995' };
+var OB_OPS = {
+  'Z': { title: 'Верх детали', group: 'Касание' },
+  'X': { title: 'Бок детали X', group: 'Касание' },
+  'Y': { title: 'Бок детали Y', group: 'Касание' },
+  'D': { title: 'Отверстие', group: 'Диаметры' },
+  'D-': { title: 'Бобышка', group: 'Диаметры' },
+  'M4X': { title: 'Паз по X', group: 'Паз и выступ' },
+  'M4Y': { title: 'Паз по Y', group: 'Паз и выступ' },
+  'M5X': { title: 'Выступ по X', group: 'Паз и выступ' },
+  'M5Y': { title: 'Выступ по Y', group: 'Паз и выступ' }
+};
+
+function obEl(id) { return document.getElementById(id); }
+function obNum(raw) {
+  var r = String(raw == null ? '' : raw).trim().replace(/[\u2212\u2013\u2014]/g, '-').replace(',', '.');
+  if (r === '' || r === '-' || !isFinite(Number(r))) return null;
+  return Number(r);
+}
+function obHasNeg(raw) { return /^\s*[\u2212\u2013\u2014\-]/.test(String(raw == null ? '' : raw)); }
+function obIsDiam(op) { return op === 'D' || op === 'D-'; }
+function obIsCycle(op) { return /^M[45][XY]$/.test(op); }
+function obFixedNeg(m, op) { return m !== 'renishaw' && op === 'Z'; }
+function obNeedValue(m, op) { return !(m === 'renishaw' && (op === 'Z' || op === 'X' || op === 'Y')); }
+function obNeedDepth(op) { return op === 'D-' || /^M5[XY]$/.test(op); }
+function obNeedDir(m, op) {
+  if (m === 'renishaw') return op === 'X' || op === 'Y';
+  if (m === 'haas') return op === 'Z' || op === 'X' || op === 'Y';
+  return op === 'X' || op === 'Y';
+}
+function obWNum(wcs) {
+  var m = /^G154P(\d+)$/.exec(wcs);
+  if (m) return '154.' + ('0' + m[1]).slice(-2);
+  return { 'G54': '1', 'G55': '2', 'G56': '3', 'G57': '4', 'G58': '5', 'G59': '6' }[wcs] || '1';
+}
+function obWcsOptions(m) {
+  var h = '<option value="G54">G54</option><option value="G55">G55</option><option value="G56">G56</option><option value="G57">G57</option><option value="G58">G58</option><option value="G59">G59</option>';
+  if (m === 'haas') {
+    h += '<optgroup label="G154 P1–P99">';
+    for (var i = 1; i <= 99; i++) h += '<option value="G154P' + i + '">G154 P' + i + '</option>';
+    h += '</optgroup>';
+  }
+  return h;
+}
+function obWcsOk(m, wcs) {
+  if (/^G154P/.test(wcs)) return m === 'haas';
+  return /^G5[4-9]$/.test(wcs);
+}
+function obWcsNote(m) {
+  return m === 'haas' ? 'У Haas кроме G54–G59 доступны G154 P1–P99.' : 'Система координат, в которую станок запишет ноль.';
 }
 
+/* ---------- знаки ---------- */
+function obSignBtn(f, neg) {
+  return '<button type="button" class="ob-sign' + (neg ? ' active' : '') + '" data-ob-sign="' + f + '" aria-label="Сменить знак">' + (neg ? '−' : '+') + '</button>';
+}
+function obMarkNeg(o, f) {
+  if (f === 'val') o.neg = true;
+  else if (f === 'x') o.xNeg = true;
+  else if (f === 'y') o.yNeg = true;
+  else if (f === 'start') o.startNeg = true;
+}
+function obPaintSign(c) {
+  if (!c || !c.card || !c.obj) return;
+  var list = c.card.querySelectorAll('[data-ob-sign]');
+  for (var i = 0; i < list.length; i++) {
+    var b = list[i], f = b.getAttribute('data-ob-sign');
+    var neg = (f === 'x') ? !!c.obj.xNeg : (f === 'y') ? !!c.obj.yNeg : !!c.obj.startNeg;
+    b.classList.toggle('active', neg);
+    b.textContent = neg ? '−' : '+';
+  }
+}
+function obSyncDir(c) {
+  if (!c || !c.card || !c.obj) return;
+  var list = c.card.querySelectorAll('[data-ob-dir]');
+  for (var i = 0; i < list.length; i++) {
+    list[i].classList.toggle('active', (list[i].getAttribute('data-ob-dir') === '1') === !!c.obj.neg);
+  }
+}
+function obCtx(el) {
+  var card = el && el.closest ? el.closest('[data-pt]') : null;
+  if (card) return { obj: pointById(card.getAttribute('data-pt')), card: card };
+  return { obj: OB, card: obEl('obParamBox') };
+}
+
+/* ---------- шаг 1: станок ---------- */
+function obStart(flow) {
+  OB.flow = flow;
+  if (flow === 'table') { gcTblOpen(); return; }
+  if (flow === 'multi') points = [];
+  OB.machine = null;
+  var last = null; try { last = localStorage.getItem('cnc_machine'); } catch (e) {}
+  var list = [['hexagon', 'Hexagon', 'G65 P9103'], ['renishaw', 'Renishaw', 'G65 P9901'], ['haas', 'Haas', 'G65 P9995']];
+  obEl('obMachineList').innerHTML = list.map(function (m) {
+    return '<button class="menu-btn" type="button" data-machine="' + m[0] + '" onclick="obPickMachine(\'' + m[0] + '\')">'
+      + '<div class="icon-box mi"><svg viewBox="0 0 24 24"><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 14V8h10v6"/><path d="M12 8V4"/><circle cx="12" cy="4" r="1.4"/></svg></div>'
+      + '<div><div>' + m[1] + '</div><div style="font-size:0.78rem;color:var(--muted);margin-top:2px">Цикл ' + m[2] + (last === m[0] ? ' · прошлый раз' : '') + '</div></div></button>';
+  }).join('');
+  obEl('obMachineNext').disabled = true;
+  obEl('obMachineNote').textContent = 'Станок выбирается один раз и действует на всё, что будет дальше.';
+  go('obMachine');
+}
+function obPickMachine(m) {
+  OB.machine = m;
+  setMachine(m);
+  document.querySelectorAll('#obMachineList [data-machine]').forEach(function (b) {
+    b.classList.toggle('picked', b.getAttribute('data-machine') === m);
+  });
+  obEl('obMachineNext').disabled = false;
+  obEl('obMachineNote').textContent = 'Выбран ' + machineName() + '. Если станок не тот — нажмите на другой, пока не ушли дальше.';
+}
+function obMachineNext() {
+  if (!OB.machine) return;
+  if (OB.flow === 'multi' && OB.pointsMachine !== OB.machine) { points = []; OB.pointsMachine = OB.machine; }
+  if (OB.flow === 'multi') { obProgHeadRender(); go('progHeader'); }
+  else { obOpRender(); go('obOp'); }
+}
+
+/* ---------- шаг 2: операция ---------- */
+function obOpRender() {
+  var chip = obEl('obOpChip');
+  if (chip) chip.textContent = machineName() + ' · цикл ' + OB_CYCLE[OB.machine];
+}
+function obPickOp(op) {
+  OB.op = op;
+  OB.val = '';
+  OB.neg = obFixedNeg(OB.machine, op);
+  OB.depth = '';
+  obParamsRender();
+  go('probeParams');
+}
+
+/* ---------- шаг 3: параметры ---------- */
+function obValueLabel(m, op) {
+  if (op === 'D') return 'Внутренний диаметр, мм';
+  if (op === 'D-') return 'Наружный диаметр, мм';
+  if (obIsCycle(op)) return 'Размер паза / выступа, мм';
+  if (op === 'Z') return m === 'haas' ? 'Расстояние касания по Z, мм' : 'Значение по Z, мм';
+  return m === 'haas' ? 'Расстояние касания, мм' : 'Значение по ' + op + ', мм';
+}
+function obValuePlaceholder(m, op) {
+  if (op === 'D') return 'Например, 20';
+  if (op === 'D-') return 'Например, 40';
+  if (obIsCycle(op)) return 'Например, 100';
+  return 'Например, 10';
+}
+function obControlsHtml(m, op, o) {
+  var h = '';
+  if (!obNeedValue(m, op) && !obNeedDir(m, op)) {
+    return '<p class="subtle-note" style="margin:0">Значение не нужно: цикл сам опускает щуп сверху вниз (A-3).</p>';
+  }
+  if (obNeedValue(m, op)) {
+    h += '<div class="field"><label>' + obValueLabel(m, op) + '</label><div class="row ob-field' + (obFixedNeg(m, op) ? ' fixed' : '') + '">';
+    if (obFixedNeg(m, op)) h += '<span class="ob-fixed">−</span>';
+    h += '<input type="text" inputmode="decimal" data-ob-f="val" value="' + esc(o.val) + '" placeholder="' + obValuePlaceholder(m, op) + '">';
+    h += '</div>';
+    if (obNeedDir(m, op) && !obFixedNeg(m, op)) {
+      h += '<div class="grid2" style="margin-top:10px">'
+        + '<button type="button" class="mode-choice' + (o.neg ? '' : ' active') + '" data-ob-dir="0"><b class="ob-sgn">+</b>' + op + '</button>'
+        + '<button type="button" class="mode-choice' + (o.neg ? ' active' : '') + '" data-ob-dir="1"><b class="ob-sgn">−</b>' + op + '</button>'
+        + '</div><p class="subtle-note">С какой стороны щуп подходит к детали. Минус можно набрать прямо в поле числа.</p>';
+    }
+    h += '</div>';
+  } else {
+    h += '<div class="field"><label>С какой стороны подъезжает щуп</label><div class="grid2">'
+      + '<button type="button" class="mode-choice' + (o.neg ? '' : ' active') + '" data-ob-dir="0"><b class="ob-sgn">+</b>' + op + '</button>'
+      + '<button type="button" class="mode-choice' + (o.neg ? ' active' : '') + '" data-ob-dir="1"><b class="ob-sgn">−</b>' + op + '</button>'
+      + '</div><p class="subtle-note">Значение не нужно: Renishaw сам едет до касания, важен только знак направления.</p></div>';
+  }
+  if (obNeedDepth(op)) {
+    h += '<div class="field"><label>' + (op === 'D-' ? 'Отпуск зонда за деталь, мм' : 'Отпуск зонда за край, мм') + '</label>'
+      + '<input type="text" inputmode="decimal" data-ob-f="depth" value="' + esc(o.depth) + '" placeholder="Например, 10">'
+      + '<p class="subtle-note">Насколько цикл отведёт щуп за край, чтобы он не задел деталь.</p></div>';
+  }
+  return h;
+}
+function obCheck(m, op, o) {
+  if (obNeedValue(m, op)) {
+    var v = obNum(o.val);
+    if (v === null) return obIsDiam(op) ? 'Укажите диаметр' : 'Укажите число';
+    var mag = Math.abs(v), neg = !!o.neg || v < 0;
+    if ((obIsDiam(op) || obIsCycle(op)) && mag === 0) return obIsDiam(op) ? 'Диаметр должен быть больше нуля' : 'Размер должен быть больше нуля';
+    if (op === 'Z' && m !== 'renishaw' && (!neg || mag === 0)) return 'Для Z значение должно быть отрицательным — касание сверху вниз';
+  }
+  if (obNeedDepth(op)) {
+    var d = obNum(o.depth);
+    if (d === null || Math.abs(d) === 0) return 'Укажите отпуск зонда — больше нуля';
+  }
+  return null;
+}
+function obParamsRender() {
+  var m = OB.machine, op = OB.op;
+  obEl('obTitle').textContent = OB_OPS[op].title;
+  obEl('obSub').textContent = machineName() + ' · ' + OB_OPS[op].group + ' · ' + OB_CYCLE[m];
+  var sel = obEl('ob_wcs');
+  sel.innerHTML = obWcsOptions(m);
+  if (!obWcsOk(m, OB.wcs)) OB.wcs = 'G54';
+  sel.value = OB.wcs;
+  obEl('ob_wcsNote').textContent = obWcsNote(m);
+  obEl('obParamBox').innerHTML = '<div class="section-title">' + OB_OPS[op].title + '</div>' + obControlsHtml(m, op, OB);
+  obEl('obMsg').textContent = '';
+  obEl('obMsg').className = 'hint';
+}
+function obSetWcs(v) {
+  OB.wcs = v;
+  try { localStorage.setItem('cnc_ob_wcs', v); } catch (e) {}
+  var a = obEl('ob_wcs'); if (a && a.value !== v) a.value = v;
+  var b = obEl('ob_headWcs'); if (b && b.value !== v) b.value = v;
+  var n = obEl('ob_wcsNote'); if (n) n.textContent = obWcsNote(OB.machine);
+  var n2 = obEl('obHeadWcsNote'); if (n2) n2.textContent = obWcsNote(OB.machine);
+  if (obEl('obSummary') && OB.code) obRenderResult();
+}
+
+/* ---------- шаг 4: результат ---------- */
+function obSizeText(m, op, o) {
+  var v = obNum(o.val);
+  if (obIsDiam(op)) return 'Ø' + Math.abs(v) + ' ' + (op === 'D' ? 'внутренний' : 'наружный');
+  if (obIsCycle(op)) return 'размер ' + Math.abs(v) + ' мм' + (obNeedDepth(op) ? ', отпуск ' + Math.abs(obNum(o.depth)) + ' мм' : '');
+  var neg = !!o.neg || (v !== null && v < 0);
+  if (op === 'Z') return m === 'renishaw' ? 'касание сверху' : 'Z' + (neg ? '−' : '') + Math.abs(v);
+  if (v === null) return op + (neg ? '−' : '+') + ' (до касания)';
+  return op + (neg ? '−' : '+') + Math.abs(v);
+}
+function obSingleCode(m, op, w, val, neg, depth) {
+  var diam = obIsDiam(op), cycle = obIsCycle(op);
+  if (m === 'haas') return haasLine(op, w, (diam || cycle) ? Math.abs(val) : val, depth) + ';';
+  if (m === 'renishaw') return renLine(op, w, neg, Math.abs(val), depth);
+  if (cycle) return hexCycleLine(op, w, Math.abs(val), depth);
+  return 'G65 P9103 A91 W' + w + ' ' + hexTokens(op, val, depth).join(' ') + ';';
+}
+function obGoResult() {
+  var err = obCheck(OB.machine, OB.op, OB);
+  var msg = obEl('obMsg');
+  if (err) {
+    msg.textContent = err;
+    msg.className = 'hint error';
+    obEl('obParamBox').querySelectorAll('input').forEach(function (i) { i.classList.remove('error'); });
+    var bad = obEl('obParamBox').querySelector('[data-ob-f="val"]') || obEl('obParamBox').querySelector('[data-ob-f="depth"]');
+    if (bad) bad.classList.add('error');
+    return;
+  }
+  msg.textContent = '';
+  msg.className = 'hint';
+  obRenderResult();
+  pushHistory('code', machineName() + ': ' + OB_OPS[OB.op].title, OB.code);
+  go('probeResult');
+}
+function obRenderResult() {
+  var m = OB.machine, op = OB.op, w = obWNum(OB.wcs);
+  var num = obNeedValue(m, op) ? obNum(OB.val) : null;
+  var depth = obNeedDepth(op) ? obNum(OB.depth) : null;
+  if (depth !== null) depth = Math.abs(depth);
+  var signed = (num === null) ? null : ((OB.neg || num < 0) ? -Math.abs(num) : Math.abs(num));
+  OB.code = obSingleCode(m, op, w, signed, !!OB.neg, depth);
+  obEl('obSummary').innerHTML = '<b>' + machineName() + '</b> · ' + OB.wcs + ' · <b>' + OB_OPS[op].title + '</b><br>'
+    + obSizeText(m, op, OB) + '<br>'
+    + '<span style="color:var(--muted);font-size:.82rem">Цикл ' + OB_CYCLE[m] + '</span>';
+  obEl('p_out').innerText = OB.code;
+  obEl('obWcsRow').innerHTML = ['G54', 'G55', 'G56', 'G57', 'G58', 'G59'].map(function (x) {
+    return '<button type="button" class="' + (x === OB.wcs ? 'on' : '') + '" onclick="obSetWcs(\'' + x + '\')">' + x + '</button>';
+  }).join('');
+  obEl('p_msg3').innerText = '';
+}
+function obReset() {
+  OB.op = 'Z'; OB.val = ''; OB.neg = false; OB.depth = '';
+  obOpRender();
+  go('obOp');
+}
+
+/* ---------- многоцелевое: шапка ---------- */
+function obProgHeadRender() {
+  var m = OB.machine;
+  var lock = obEl('obProgLock');
+  if (lock) lock.innerHTML = 'Станок: <b>' + machineName() + '</b> — выбран на первом шаге.';
+  var ts = ['20', '28', '30', '50'].filter(function (t) { return PROBE_T[t] && PROBE_T[t].indexOf(m) >= 0; });
+  if (ts.indexOf(OB.t) < 0) OB.t = ts[0];
+  var box = obEl('obTChips');
+  if (box) box.innerHTML = ts.map(function (t) {
+    return '<button type="button" class="mode-choice' + (OB.t === t ? ' active' : '') + '" onclick="obPickT(\'' + t + '\')">T' + t + '</button>';
+  }).join('');
+  var sel = obEl('ob_headWcs');
+  if (sel) {
+    sel.innerHTML = obWcsOptions(m);
+    if (!obWcsOk(m, OB.wcs)) OB.wcs = 'G54';
+    sel.value = OB.wcs;
+  }
+  var note = obEl('obHeadWcsNote');
+  if (note) note.textContent = obWcsNote(m);
+}
+function obPickT(t) {
+  OB.t = t;
+  try { localStorage.setItem('cnc_probe_t', t); } catch (e) {}
+  obProgHeadRender();
+}
+function obPointsStart() {
+  if (!points.length) addPoint();
+  renderPoints();
+  obEl('tp_msg').textContent = '';
+  go('progPoints');
+}
+
+/* ---------- многоцелевое: точки ---------- */
+function pointById(id) {
+  for (var i = 0; i < points.length; i++) if (points[i].id === id) return points[i];
+  return null;
+}
+function obZUp(op) { return op === 'Z' || obNeedDepth(op); }
+function addPoint() {
+  var l = points.length ? points[points.length - 1] : null;
+  // Z опускания: у Z и наружных циклов своё значение (+5), у остальных своё (−10)
+  var up = ['5', false], low = ['10', true];
+  if (l) {
+    var cur = [l.start, l.startNeg], other = [l.alt, l.altNeg];
+    up = obZUp(l.op) ? cur : other;
+    low = obZUp(l.op) ? other : cur;
+  }
+  points.push({
+    id: 'p' + Date.now() + Math.random().toString(16).slice(2),
+    op: 'Z', val: '', neg: obFixedNeg(machine, 'Z'), depth: '10',
+    x: '0', y: '0', xNeg: false, yNeg: false,
+    app: l ? l.app : '50', start: up[0], startNeg: up[1], alt: low[0], altNeg: low[1],
+    feed: l ? l.feed : '500', safe: l ? l.safe : '200'
+  });
+  renderPoints();
+}
 function removePoint(id) {
   if (points.length <= 1) return;
-  points = points.filter(p => p.id !== id);
+  points = points.filter(function (p) { return p.id !== id; });
   renderPoints();
 }
-
 function setPointOp(id, op) {
-  var pt = points.find(p => p.id === id);
-  if (!pt) return;
-  pt.op = op;
-  pt.valNeg = (op === 'Z');
-  pt.val = (op === 'D' || op === 'D-' || /^M[45][XY]$/.test(op)) ? '' : '10';
-  pt.w = '10';
-  if (!pt.edgeDepth) pt.edgeDepth = '10';
+  var p = pointById(id); if (!p) return;
+  if (obZUp(p.op) !== obZUp(op)) {
+    var s = p.start, sn = p.startNeg;
+    p.start = p.alt; p.startNeg = p.altNeg; p.alt = s; p.altNeg = sn;
+  }
+  p.op = op; p.val = ''; p.neg = obFixedNeg(machine, op);
   renderPoints();
 }
-
 function updatePoint(id, field, value) {
-  var pt = points.find(p => p.id === id);
-  if (pt) pt[field] = value;
+  var p = pointById(id); if (!p) return;
+  p[field] = value;
   ptCheckLive();
   progUnconfirm();
 }
-// Проверка при вводе: красные поля и строка с причиной в карточке точки
-function ptCheckLive() {
-  var host = document.getElementById('pointsList'); if (!host) return;
-  host.querySelectorAll('input.error').forEach(function (e) { e.classList.remove('error'); });
-  host.querySelectorAll('.pt-err').forEach(function (e) { e.remove(); });
-  points.forEach(function (pt) {
-    var card = host.querySelector('[data-card="' + pt.id + '"]'); if (!card) return;
-    var bad = {}, msg = '';
-    function mark(f, m) { bad[f] = 1; if (!msg) msg = m; }
-    var diam = (pt.op === 'D' || pt.op === 'D-'), cycle = /^M[45][XY]$/.test(pt.op);
-    var ext = (pt.op === 'D-' || /^M5[XY]$/.test(pt.op)), startF = (pt.op === 'Z' || ext) ? 'work' : 'drop';
-    var v = parseNum(pt.val);
-    if ((diam || cycle) && (v === null || v <= 0)) mark('val', diam ? 'Укажите диаметр' : 'Укажите размер');
-    if (pt.op === 'Z' && machine !== 'renishaw' && v !== null && !pt.valNeg) mark('val', 'Для Z нужно отрицательное значение (кнопка −)');
-    if (ext) { var d = parseNum(/^M5[XY]$/.test(pt.op) ? pt.edgeDepth : pt.w); if (d === null || d <= 0) mark(/^M5[XY]$/.test(pt.op) ? 'edgeDepth' : 'w', 'Укажите отпуск зонда'); }
-    var a = parseNum(pt.app), z = parseNum(pt[startF]), f = parseNum(pt.feed), sf = parseNum(pt.safe);
-    if (a === null) mark('app', 'Укажите Z подхода');
-    if (z === null) mark(startF, 'Укажите Z ' + (ext ? 'начала цикла' : (pt.op === 'Z' ? 'начала подачи' : 'опускания')));
-    if (f === null || f <= 0) mark('feed', 'Подача должна быть больше 0');
-    if (sf === null) mark('safe', 'Укажите безопасную Z');
-    if (a !== null && z !== null) {
-      var zs = Math.abs(z) * ((startF === 'work' ? pt.workNeg : pt.dropNeg) ? -1 : 1);
-      if (!(a > zs)) { mark('app', 'Z подхода (' + dot(a) + ') должна быть выше Z подачи (' + dot(zs) + ')'); mark(startF, ''); }
-    }
-    Object.keys(bad).forEach(function (k) { var i = card.querySelector('input[data-f="' + k + '"]'); if (i) i.classList.add('error'); });
-    if (msg) { var h = document.createElement('div'); h.className = 'hint error pt-err'; h.textContent = msg; card.appendChild(h); }
-  });
-}
-// Перед генерацией двух и более точек — напоминание проверить X, Y, Z
 var progChecked = false;
 function progUnconfirm() {
   progChecked = false;
-  var b = document.getElementById('genBtn'); if (b) b.textContent = 'Сгенерировать программу';
-  var w = document.getElementById('tp_warn'); if (w) w.textContent = '';
+  var b = obEl('genBtn'); if (b) b.textContent = 'Сгенерировать программу';
+  var w = obEl('tp_warn'); if (w) w.textContent = '';
+  var m = obEl('tp_msg');
+  if (m && m.classList.contains('error')) { m.textContent = ''; m.className = 'hint'; }
 }
-function genClick() {
-  if (points.length < 2 || progChecked) { progChecked = false; genProgram(); progUnconfirm(); return; }
-  var rows = points.map(function (pt, i) {
-    var ext = (pt.op === 'D-' || /^M5[XY]$/.test(pt.op)), zf = (pt.op === 'Z' || ext) ? pt.work : pt.drop, zn = (pt.op === 'Z' || ext) ? pt.workNeg : pt.dropNeg;
-    return 'Точка ' + (i + 1) + ' (' + pt.op + '): X' + (pt.xNeg ? '-' : '') + pt.x + ' Y' + (pt.yNeg ? '-' : '') + pt.y + ' · подход Z' + pt.app + ' → Z' + (zn ? '-' : '') + zf + ' F' + pt.feed;
-  });
-  var w = document.getElementById('tp_warn');
-  w.textContent = 'Точек: ' + points.length + '. Проверьте X, Y и Z каждой точки перед генерацией:\n' + rows.join('\n');
-  progChecked = true;
-  document.getElementById('genBtn').textContent = 'Проверил — сгенерировать';
-  document.getElementById('tp_msg').textContent = '';
-}
-
-function togglePointSign(id, field) {
-  var pt = points.find(p => p.id === id);
-  if (!pt) return;
-  pt[field] = !pt[field];
-  renderPoints();
-  uiSignPop(document.querySelector('.sign-btn[onclick="togglePointSign(' + id + ",'" + field + '\')"]'));
-}
-
-function setPointDirection(id, neg) {
-  var pt = points.find(p => p.id === id);
-  if (!pt) return;
-  pt.valNeg = !!neg;
-  renderPoints();
-}
-
 function renderPoints() {
-  var list = document.getElementById('pointsList');
-  list.innerHTML = '';
-  var ren = machine === 'renishaw';
-
-  points.forEach(function(pt, idx) {
-    var diam = (pt.op === 'D' || pt.op === 'D-');
-    var cycle = /^M[45][XY]$/.test(pt.op);
-    var boss = /^M5[XY]$/.test(pt.op);
-    var sg = pt.valNeg ? '−' : '+';
-    var block;
-    if (diam) {
-      block = `<div class="field"><label>Диаметр, мм</label><input type="text" value="${esc(pt.val)}" inputmode="decimal" placeholder="${pt.op === 'D' ? 'Укажите внутренний диаметр' : 'Укажите наружный диаметр'}" oninput="updatePoint(${pt.id},'val',this.value)" data-pt="${pt.id}" data-f="val"></div>`;
-    } else if (ren && pt.op === 'Z') {
-      block = '<p class="subtle-note" style="margin-bottom:6px">Z: касание сверху вниз (A-3). Значение и опуск за край не требуются.</p>';
-    } else if (ren && (pt.op === 'X' || pt.op === 'Y')) {
-      block = `<div class="field"><label>Направление касания</label><div class="grid2"><button type="button" class="mode-choice ${pt.valNeg ? '' : 'active'}" onclick="setPointDirection(${pt.id},false)">+${pt.op}</button><button type="button" class="mode-choice ${pt.valNeg ? 'active' : ''}" onclick="setPointDirection(${pt.id},true)">−${pt.op}</button></div></div>`;
-    } else if (cycle) {
-      block = `<p class="subtle-note" style="margin-bottom:6px">${pt.op==='M4X'?'Паз по X':pt.op==='M4Y'?'Паз по Y':pt.op==='M5X'?'Выступ по X':'Выступ по Y'}. Укажите размер.</p><div class="field"><label>Размер паза / выступа, мм</label><input type="text" value="${esc(pt.val)}" inputmode="decimal" placeholder="Например, 100" oninput="updatePoint(${pt.id},'val',this.value)" data-pt="${pt.id}" data-f="val"></div>`;
-    } else if (ren) {
-      block = `<div class="field"><label>Диаметр, мм</label><input type="text" value="${esc(pt.val)}" inputmode="decimal" placeholder="Укажите диаметр" oninput="updatePoint(${pt.id},'val',this.value)" data-pt="${pt.id}" data-f="val"></div>`;
-    } else {
-      block = `<div class="field"><label>Значение зонда</label><div class="row"><button class="sign-btn" onclick="togglePointSign(${pt.id},'valNeg')">${sg}</button><input type="text" value="${esc(pt.val)}" inputmode="decimal" placeholder="Например, 10" oninput="updatePoint(${pt.id},'val',this.value)" data-pt="${pt.id}" data-f="val"></div></div>`;
-    }
-    if (!pt.edgeDepth) pt.edgeDepth = '10';
-    if (pt.drop === undefined) { pt.drop = '10'; pt.dropNeg = true; pt.workNeg = false; }
-    // параметр цикла: отпуск зонда за край / за деталь (только выступ и наружный диаметр)
-    if (boss) {
-      block += `<div class="field"><label>Отпуск зонда за край, мм</label><input type="text" value="${esc(pt.edgeDepth)}" inputmode="decimal" placeholder="10" oninput="updatePoint(${pt.id},'edgeDepth',this.value)" data-pt="${pt.id}" data-f="edgeDepth"></div>`;
-    } else if (pt.op === 'D-') {
-      block += `<div class="field"><label>Отпуск зонда за деталь, мм</label><input type="text" value="${esc(pt.w)}" inputmode="decimal" placeholder="10" oninput="updatePoint(${pt.id},'w',this.value)" data-pt="${pt.id}" data-f="w"></div>`;
-    }
-    var ext = boss || pt.op === 'D-';   // наружные: опускание делает сам цикл, щуп стоит над деталью
-    var isZ = pt.op === 'Z' || ext;
-    var dField = isZ ? 'work' : 'drop', dNegField = isZ ? 'workNeg' : 'dropNeg';
-    var dNeg = isZ ? pt.workNeg : pt.dropNeg;
-    var depthLabel = ext ? 'Z начала цикла (над деталью)' : (pt.op === 'Z' ? 'Z касания: старт подачи' : 'Z опускания на подаче');
-    var depthField = `<div class="field"><label>${depthLabel}</label><div class="row"><button class="sign-btn" onclick="togglePointSign(${pt.id},'${dNegField}')">${dNeg ? '−' : '+'}</button><input type="text" value="${esc(pt[dField])}" inputmode="decimal" oninput="updatePoint(${pt.id},'${dField}',this.value)" data-pt="${pt.id}" data-f="${dField}"></div></div>`;
-    if (ext) block += '<p class="subtle-note" style="margin:6px 0 0">Наружный контур: щуп стоит над деталью, вниз за край опускается сам цикл (отпуск выше). Z начала цикла должна быть выше верха детали.</p>';
-    block += `<div class="pt-motion"><div class="pt-motion-title">Движение по точке</div><div class="grid2">
-      <div class="field"><label>Z подхода (быстро)</label><input type="text" value="${esc(pt.app)}" inputmode="decimal" oninput="updatePoint(${pt.id},'app',this.value)" data-pt="${pt.id}" data-f="app"></div>
-      ${depthField}
-      <div class="field"><label>Подача опускания F</label><input type="text" value="${esc(pt.feed)}" inputmode="decimal" oninput="updatePoint(${pt.id},'feed',this.value)" data-pt="${pt.id}" data-f="feed"></div>
-      <div class="field"><label>Безопасная Z после цикла</label><input type="text" value="${esc(pt.safe)}" inputmode="decimal" oninput="updatePoint(${pt.id},'safe',this.value)" data-pt="${pt.id}" data-f="safe"></div>
-    </div></div>`;
-    var card = document.createElement('div');
-    card.className = 'point-card';
-    card.setAttribute('data-card', pt.id);
-    card.innerHTML = `
-      <div class="ptitle">Точка ${idx + 1}</div>
-      ${points.length > 1 ? '<button class="del" onclick="removePoint(' + pt.id + ')">✕</button>' : ''}
-      <div class="mini-ops">
-        <button class="mini-op ${pt.op==='Z'?'active':''}" onclick="setPointOp(${pt.id},'Z')">Z</button>
-        <button class="mini-op ${pt.op==='X'?'active':''}" onclick="setPointOp(${pt.id},'X')">X</button>
-        <button class="mini-op ${pt.op==='Y'?'active':''}" onclick="setPointOp(${pt.id},'Y')">Y</button>
-        <button class="mini-op mini-ico ${pt.op==='D'?'active':''}" aria-label="Внутренний диаметр" onclick="setPointOp(${pt.id},'D')">${ICON_D}</button>
-        <button class="mini-op mini-ico ${pt.op==='D-'?'active':''}" aria-label="Наружный диаметр" onclick="setPointOp(${pt.id},'D-')">${ICON_DM}</button>
-        <div class="mini-cycle-group"><span>Паз</span><button class="mini-op ${pt.op==='M4X'?'active':''}" onclick="setPointOp(${pt.id},'M4X')">X</button><button class="mini-op ${pt.op==='M4Y'?'active':''}" onclick="setPointOp(${pt.id},'M4Y')">Y</button></div><div class="mini-cycle-group"><span>Выступ</span><button class="mini-op ${pt.op==='M5X'?'active':''}" onclick="setPointOp(${pt.id},'M5X')">X</button><button class="mini-op ${pt.op==='M5Y'?'active':''}" onclick="setPointOp(${pt.id},'M5Y')">Y</button></div>
-      </div>
-      <div class="grid2">
-        <div class="field">
-          <label>X</label>
-          <div class="row">
-            <button class="sign-btn" onclick="togglePointSign(${pt.id},'xNeg')">${pt.xNeg?'−':'+'}</button>
-            <input type="text" value="${esc(pt.x)}" inputmode="decimal" oninput="updatePoint(${pt.id},'x',this.value)" data-pt="${pt.id}" data-f="x">
-          </div>
-        </div>
-        <div class="field">
-          <label>Y</label>
-          <div class="row">
-            <button class="sign-btn" onclick="togglePointSign(${pt.id},'yNeg')">${pt.yNeg?'−':'+'}</button>
-            <input type="text" value="${esc(pt.y)}" inputmode="decimal" oninput="updatePoint(${pt.id},'y',this.value)" data-pt="${pt.id}" data-f="y">
-          </div>
-        </div>
-      </div>
-      ${block}
-    `;
-    list.appendChild(card);
-  });
+  var host = obEl('pointsList');
+  if (!host) return;
+  var m = OB.machine;
+  var lock = obEl('pointsLock');
+  if (lock) lock.innerHTML = 'Станок: <b>' + machineName() + '</b> · щуп T' + OB.t + ' · ' + OB.wcs + '. Все точки — для этого станка; сменить его можно только начав новую программу.';
+  host.innerHTML = points.map(function (p, i) {
+    var ops = ['Z', 'X', 'Y', 'D', 'D-', 'M4X', 'M4Y', 'M5X', 'M5Y'];
+    var mini = '<button class="mini-op ' + (p.op === 'Z' ? 'active' : '') + '" type="button" onclick="setPointOp(\'' + p.id + '\',\'Z\')">Z</button>'
+      + '<button class="mini-op ' + (p.op === 'X' ? 'active' : '') + '" type="button" onclick="setPointOp(\'' + p.id + '\',\'X\')">X</button>'
+      + '<button class="mini-op ' + (p.op === 'Y' ? 'active' : '') + '" type="button" onclick="setPointOp(\'' + p.id + '\',\'Y\')">Y</button>'
+      + '<button class="mini-op mini-ico ' + (p.op === 'D' ? 'active' : '') + '" type="button" aria-label="Внутренний диаметр" onclick="setPointOp(\'' + p.id + '\',\'D\')">' + ICON_D + '</button>'
+      + '<button class="mini-op mini-ico ' + (p.op === 'D-' ? 'active' : '') + '" type="button" aria-label="Наружный диаметр" onclick="setPointOp(\'' + p.id + '\',\'D-\')">' + ICON_DM + '</button>'
+      + '<div class="mini-cycle-group"><span>Паз</span><button class="mini-op ' + (p.op === 'M4X' ? 'active' : '') + '" type="button" onclick="setPointOp(\'' + p.id + '\',\'M4X\')">X</button><button class="mini-op ' + (p.op === 'M4Y' ? 'active' : '') + '" type="button" onclick="setPointOp(\'' + p.id + '\',\'M4Y\')">Y</button></div>'
+      + '<div class="mini-cycle-group"><span>Выступ</span><button class="mini-op ' + (p.op === 'M5X' ? 'active' : '') + '" type="button" onclick="setPointOp(\'' + p.id + '\',\'M5X\')">X</button><button class="mini-op ' + (p.op === 'M5Y' ? 'active' : '') + '" type="button" onclick="setPointOp(\'' + p.id + '\',\'M5Y\')">Y</button></div>';
+    return '<div class="point-card" data-pt="' + p.id + '">'
+      + '<div class="ptitle">Точка ' + (i + 1) + '</div>'
+      + (points.length > 1 ? '<button class="del" type="button" aria-label="Удалить точку" onclick="removePoint(\'' + p.id + '\')">✕</button>' : '')
+      + '<div class="mini-ops">' + mini + '</div>'
+      + '<div class="grid2">'
+        + '<div class="field"><label>X, мм</label><div class="row ob-field">' + obSignBtn('x', p.xNeg) + '<input type="text" inputmode="decimal" data-ob-f="x" value="' + esc(p.x) + '"></div></div>'
+        + '<div class="field"><label>Y, мм</label><div class="row ob-field">' + obSignBtn('y', p.yNeg) + '<input type="text" inputmode="decimal" data-ob-f="y" value="' + esc(p.y) + '"></div></div>'
+      + '</div>'
+      + obControlsHtml(m, p.op, p)
+      + '<div class="grid2" style="margin-top:12px">'
+        + '<div class="field"><label>Z подхода</label><input type="text" inputmode="decimal" data-ob-f="app" value="' + esc(p.app) + '"></div>'
+        + '<div class="field"><label>Z опускания</label><div class="row ob-field">' + obSignBtn('start', p.startNeg) + '<input type="text" inputmode="decimal" data-ob-f="start" value="' + esc(p.start) + '"></div></div>'
+      + '</div>'
+      + '<p class="subtle-note">Минус перед числом в X, Y или Z опускания — координата отрицательная.</p>'
+      + '<div class="grid2">'
+        + '<div class="field"><label>Подача F</label><input type="text" inputmode="decimal" data-ob-f="feed" value="' + esc(p.feed) + '"></div>'
+        + '<div class="field"><label>Безопасная Z</label><input type="text" inputmode="decimal" data-ob-f="safe" value="' + esc(p.safe) + '"></div>'
+      + '</div>'
+      + '</div>';
+  }).join('');
   ptCheckLive();
   progUnconfirm();
 }
+function ptCheckLive() {
+  var host = obEl('pointsList'); if (!host) return;
+  host.querySelectorAll('input.error').forEach(function (e) { e.classList.remove('error'); });
+  host.querySelectorAll('.pt-err').forEach(function (e) { e.remove(); });
+  points.forEach(function (p) {
+    var card = host.querySelector('[data-pt="' + p.id + '"]'); if (!card) return;
+    var err = obCheck(OB.machine, p.op, p);
+    if (err) {
+      var f = obNeedDepth(p.op) && !obNum(p.depth) ? 'depth' : 'val';
+      var i = card.querySelector('input[data-ob-f="' + f + '"]');
+      if (i) i.classList.add('error');
+    }
+    var a = obNum(p.app), z = obNum(p.start), f2 = obNum(p.feed), s = obNum(p.safe);
+    function mark(field, text) {
+      var inp = card.querySelector('input[data-ob-f="' + field + '"]');
+      if (inp) inp.classList.add('error');
+      var h = document.createElement('div');
+      h.className = 'hint error pt-err';
+      h.textContent = text;
+      card.appendChild(h);
+    }
+    if (a === null) mark('app', 'Укажите Z подхода');
+    if (z === null) mark('start', 'Укажите Z опускания');
+    if (f2 === null || f2 <= 0) mark('feed', 'Подача должна быть больше 0');
+    if (s === null) mark('safe', 'Укажите безопасную Z');
+    if (a !== null && z !== null) {
+      var zs = (p.startNeg || z < 0) ? -Math.abs(z) : Math.abs(z);
+      if (!(a > zs)) mark('app', 'Z подхода (' + dot(a) + ') должна быть выше Z опускания (' + dot(zs) + ')');
+    }
+  });
+}
 
+/* ---------- многоцелевое: программа ---------- */
+function genClick() {
+  if (points.length < 2 || progChecked) { genProgram(); progUnconfirm(); return; }
+  function sg(raw, neg) { var r = String(raw).trim().replace(/^[\u2212\u2013\u2014\-]\s*/, ''); return (neg || obHasNeg(raw) ? '-' : '') + r; }
+  var rows = points.map(function (p, i) {
+    return 'Точка ' + (i + 1) + ' (' + OB_OPS[p.op].title + '): X' + sg(p.x, p.xNeg) + ' Y' + sg(p.y, p.yNeg) + ' · подход Z' + p.app + ' → Z' + sg(p.start, p.startNeg) + ' F' + p.feed;
+  });
+  obEl('tp_msg').textContent = '';
+  obEl('tp_msg').className = 'hint';
+  obEl('tp_warn').textContent = 'Точек: ' + points.length + '. Проверьте X, Y и Z каждой точки перед генерацией:\n' + rows.join('\n');
+  progChecked = true;
+  obEl('genBtn').textContent = 'Проверил — сгенерировать';
+}
 function genProgram() {
-  var msg = document.getElementById('tp_msg');
+  var msg = obEl('tp_msg');
   msg.className = 'hint';
-  msg.innerText = '';
-  function fail(text) { msg.innerText = text; msg.classList.add('error'); return false; }
+  msg.textContent = '';
+  function fail(t) { msg.textContent = t; msg.className = 'hint error'; return; }
+  if (!points.length) return fail('Добавьте хотя бы одну точку');
 
-  if (points.length === 0) return fail('Добавьте хотя бы одну точку');
-
-  var ren = machine === 'renishaw', haas = machine === 'haas';
-  var t = document.getElementById('t_num').value.trim() || '28';   // H всегда равен T
-  var wcs = document.getElementById('t_wcs').value;
-  var wNum = {'G54':'1','G55':'2','G56':'3','G57':'4','G58':'5','G59':'6'}[wcs] || '1';
-  var m154 = /^G154P(\d+)$/.exec(wcs); if (m154) wNum = '154.' + ('0' + m154[1]).slice(-2);   // Haas: G154 P1–P99 → W154.01–W154.99
-  var zeroNames = { 'Z':'ZERO Z PLOSKOST', 'X':'ZERO X TOREC', 'Y':'ZERO Y TOREC', 'D':'ZERO VNUTRENNIJ DIAMETR', 'D-':'ZERO NARUZHNIJ DIAMETR', M4X:'PAZ X', M4Y:'PAZ Y', M5X:'VYSTUP X', M5Y:'VYSTUP Y' };
-  var shortNames = { 'Z':'Z', 'X':'X', 'Y':'Y', 'D':'D VNUTR', 'D-':'D NARUZH', M4X:'PAZ X', M4Y:'PAZ Y', M5X:'VYSTUP X', M5Y:'VYSTUP Y' };
+  var m = OB.machine, t = OB.t, wcs = OB.wcs, w = obWNum(wcs);
+  var zeroNames = { 'Z': 'ZERO Z PLOSKOST', 'X': 'ZERO X TOREC', 'Y': 'ZERO Y TOREC', 'D': 'ZERO VNUTRENNIJ DIAMETR', 'D-': 'ZERO NARUZHNIJ DIAMETR', M4X: 'PAZ X', M4Y: 'PAZ Y', M5X: 'VYSTUP X', M5Y: 'VYSTUP Y' };
+  var shortNames = { 'Z': 'Z', 'X': 'X', 'Y': 'Y', 'D': 'D VNUTR', 'D-': 'D NARUZH', M4X: 'PAZ X', M4Y: 'PAZ Y', M5X: 'VYSTUP X', M5Y: 'VYSTUP Y' };
   var nm = [];
-  points.forEach(function (q) { var k = shortNames[q.op]; if (nm.indexOf(k) < 0) nm.push(k); });
-  var comment = 'OBNULENIE';   // добавляем названия целиком, пока влезает в 60 знаков
+  points.forEach(function (p) { var k = shortNames[p.op]; if (nm.indexOf(k) < 0) nm.push(k); });
+  var comment = 'OBNULENIE';
   for (var ci = 0; ci < nm.length; ci++) { var cand = comment + (ci ? ', ' : ' ') + nm[ci]; if (cand.length > 60) { comment += ' ...'; break; } comment = cand; }
 
-  var firstSafe = parseNum(points[0].safe);
-  if (firstSafe === null) return fail('Точка 1: укажите безопасную Z');
+  var safe0 = obNum(points[0].safe);
+  if (safe0 === null) return fail('Точка 1: укажите безопасную Z');
 
   var lines = [];
   lines.push('T' + t + 'M06;');
   lines.push('(' + comment + ');');
   lines.push('');
   lines.push(wcs + 'G0G90;');
-  lines.push('G43Z' + dot(firstSafe) + 'H' + t + ';');
+  lines.push('G43Z' + dot(safe0) + 'H' + t + ';');
 
-  for (var idx = 0; idx < points.length; idx++) {
-    var pt = points[idx];
-    var n = 'Точка ' + (idx + 1) + ': ';
-    var diam = (pt.op === 'D' || pt.op === 'D-');
-    var cycle = /^M[45][XY]$/.test(pt.op);
-    var ext = (pt.op === 'D-' || /^M5[XY]$/.test(pt.op));   // наружные: опускание делает цикл
-    var xRaw = (pt.x + '').trim().replace(',', '.');
-    var yRaw = (pt.y + '').trim().replace(',', '.');
-    var vRaw = (pt.val + '').trim().replace(',', '.');
+  for (var i = 0; i < points.length; i++) {
+    var p = points[i], n = 'Точка ' + (i + 1) + ': ';
+    var err = obCheck(m, p.op, p);
+    if (err) return fail(n + err);
+    var diam = obIsDiam(p.op), cycle = obIsCycle(p.op);
+    var xn = obNum(p.x), yn = obNum(p.y);
+    var x = Math.abs(xn || 0), y = Math.abs(yn || 0);
+    if (p.xNeg || (xn !== null && xn < 0)) x = -x;
+    if (p.yNeg || (yn !== null && yn < 0)) y = -y;
+    var num = obNeedValue(m, p.op) ? obNum(p.val) : null;
+    var val = (num === null) ? null : Math.abs(num);
+    var signed = (val === null) ? null : ((p.neg || num < 0) ? -val : val);
+    var depth = obNeedDepth(p.op) ? obNum(p.depth) : null;
+    if (depth !== null) depth = Math.abs(depth);
 
-    var x = (isNaN(Number(xRaw)) ? 0 : Math.abs(Number(xRaw)));
-    var y = (isNaN(Number(yRaw)) ? 0 : Math.abs(Number(yRaw)));
-    var val = (isNaN(Number(vRaw)) ? 0 : Math.abs(Number(vRaw)));
-    if (pt.xNeg) x = -x;
-    if (pt.yNeg) y = -y;
-    if (pt.valNeg) val = -val;
-
-    if ((diam || cycle) && (vRaw === '' || !(Math.abs(Number(vRaw)) > 0))) return fail(n + (cycle ? 'укажите размер паза / выступа' : 'укажите диаметр'));
-    var depth = null;
-    if (ext) {
-      depth = parseNum(/^M5[XY]$/.test(pt.op) ? pt.edgeDepth : pt.w);
-      if (depth === null || depth <= 0) return fail(n + 'укажите отпуск зонда за деталь / край');
-    }
-    if (!ren && pt.op === 'Z' && val >= 0) return fail(n + 'для Z нужно отрицательное значение');
-
-    // движение: у каждой точки своё
-    var vApp = parseNum(pt.app); if (vApp === null) return fail(n + 'укажите Z подхода');
-    var vFeed = parseNum(pt.feed); if (vFeed === null || vFeed <= 0) return fail(n + 'подача должна быть больше 0');
-    var vSafe = parseNum(pt.safe); if (vSafe === null) return fail(n + 'укажите безопасную Z');
-    var startZ = (pt.op === 'Z' || ext) ? pt.work : pt.drop;
-    var startNeg = (pt.op === 'Z' || ext) ? pt.workNeg : pt.dropNeg;
-    var vZ = parseNum(startZ); if (vZ === null) return fail(n + (ext ? 'укажите Z начала цикла' : 'укажите Z опускания'));
-    vZ = Math.abs(vZ); if (startNeg) vZ = -vZ;
-    if (!(vApp > vZ)) return fail(n + 'Z подхода (' + dot(vApp) + ') должна быть выше ' + ((pt.op === 'Z' || ext) ? 'Z начала подачи' : 'Z опускания') + ' (' + dot(vZ) + ')');
+    var app = obNum(p.app), feed = obNum(p.feed), safe = obNum(p.safe), z = obNum(p.start);
+    if (app === null) return fail(n + 'укажите Z подхода');
+    if (feed === null || feed <= 0) return fail(n + 'подача должна быть больше 0');
+    if (safe === null) return fail(n + 'укажите безопасную Z');
+    if (z === null) return fail(n + 'укажите Z опускания');
+    z = (p.startNeg || z < 0) ? -Math.abs(z) : Math.abs(z);
+    if (!(app > z)) return fail(n + 'Z подхода (' + dot(app) + ') должна быть выше Z опускания (' + dot(z) + ')');
 
     var probe;
-    if (haas) probe = haasLine(pt.op, wNum, (diam || cycle) ? Math.abs(val) : val, depth) + ';';
-    else if (ren) probe = renLine(pt.op, wNum, pt.valNeg, Math.abs(val), depth);
-    else if (cycle) probe = hexCycleLine(pt.op, wNum, Math.abs(val), depth);
-    else probe = 'G65P9103A91W' + wNum + hexTokens(pt.op, val, depth).join('') + ';';
+    if (m === 'haas') probe = haasLine(p.op, w, (diam || cycle) ? val : signed, depth) + ';';
+    else if (m === 'renishaw') probe = renLine(p.op, w, p.neg, val, depth);
+    else if (cycle) probe = hexCycleLine(p.op, w, val, depth);
+    else probe = 'G65 P9103 A91 W' + w + ' ' + hexTokens(p.op, signed, depth).join(' ') + ';';
 
     lines.push('X' + dot(x) + 'Y' + dot(y) + ';');
-    lines.push('Z' + dot(vApp) + ';');
-    lines.push('G1Z' + dot(vZ) + 'F' + dot(vFeed) + ';');
+    lines.push('Z' + dot(app) + ';');
+    lines.push('G1Z' + dot(z) + 'F' + dot(feed) + ';');
     lines.push(probe);
-    lines.push('G0Z' + dot(vSafe) + ';');
-    lines.push('(' + zeroNames[pt.op] + ');');
+    lines.push('G0Z' + dot(safe) + ';');
+    lines.push('(' + zeroNames[p.op] + ');');
   }
-
   lines.push('M0;');
 
-  document.getElementById('prog_out').innerText = lines.join('\n');
-  document.getElementById('prog_msg').innerText = '';
-  pushHistory('code', 'Подход щупа (' + machineName() + '): ' + points.length + ' т.', lines.join('\n'));
+  var code = lines.join('\n');
+  OB.code = code;
+  obEl('prog_out').innerText = code;
+  obEl('prog_msg').innerText = '';
+  pushHistory('code', 'Подход щупа (' + machineName() + '): ' + points.length + ' т.', code);
   go('progResult');
 }
 
+/* ---------- ввод и знаки в новых экранах ---------- */
+document.addEventListener('input', function (e) {
+  var f = e.target.getAttribute && e.target.getAttribute('data-ob-f');
+  if (!f) return;
+  var c = obCtx(e.target);
+  if (!c.obj) return;
+  c.obj[f] = e.target.value;
+  if (obHasNeg(e.target.value)) { obMarkNeg(c.obj, f); obPaintSign(c); }
+  if (f === 'val') obSyncDir(c);
+  if (c.obj !== OB) { ptCheckLive(); progUnconfirm(); }
+});
+/* минус, набранный в поле, переносим в знак, а в поле оставляем число */
+document.addEventListener('focusout', function (e) {
+  var el = e.target;
+  if (!el || !el.getAttribute) return;
+  var f = el.getAttribute('data-ob-f');
+  if (!f) return;
+  if (!obHasNeg(el.value)) return;
+  var c = obCtx(el);
+  if (!c.obj) return;
+  el.value = String(el.value).replace(/^\s*[\u2212\u2013\u2014\-]\s*/, '');
+  c.obj[f] = el.value;
+  obMarkNeg(c.obj, f);
+  if (f === 'val') obSyncDir(c);
+  obPaintSign(c);
+});
+document.addEventListener('click', function (e) {
+  var s = e.target.closest ? e.target.closest('[data-ob-sign]') : null;
+  if (s) {
+    var cs = obCtx(s);
+    if (!cs.obj) return;
+    var fs = s.getAttribute('data-ob-sign');
+    if (fs === 'x') cs.obj.xNeg = !cs.obj.xNeg;
+    else if (fs === 'y') cs.obj.yNeg = !cs.obj.yNeg;
+    else if (fs === 'start') cs.obj.startNeg = !cs.obj.startNeg;
+    obPaintSign(cs);
+    if (cs.obj !== OB) { ptCheckLive(); progUnconfirm(); }
+    return;
+  }
+  var b = e.target.closest ? e.target.closest('[data-ob-dir]') : null;
+  if (!b) return;
+  var c = obCtx(b);
+  if (!c.obj) return;
+  c.obj.neg = b.getAttribute('data-ob-dir') === '1';
+  if (c.card && c.card.id === 'obParamBox') obParamsRender();
+  else renderPoints();
+});
 
 // ===== Торцевание =====
 var faceOrigin = 'TR';
@@ -12009,9 +12331,9 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v144.03',APP_DATE='03.12.2026';
+var APP_VERSION='v144.05',APP_DATE='03.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
-var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
+var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
 function bugSave(a){try{localStorage.setItem(BUG_KEY,JSON.stringify(a));return true;}catch(e){try{gcToast('Не удалось сохранить запись',4000);}catch(_){}return false;}}
 function bugNextId(){var n=0;try{n=+localStorage.getItem(BUG_N)||0;}catch(e){}n++;try{localStorage.setItem(BUG_N,String(n));}catch(e){}return 'B'+n;}
