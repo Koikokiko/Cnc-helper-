@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v144.03 | Claude | 03.12.2026 | Скрытие за моделью: проходы на самой поверхности (задняя стенка) больше не мигают — допуск глубины шире, проверка по соседним точкам буфера, гистерезис (видимое в прошлом кадре держится), одиночные «закрытые» точки внутри видимого пути игнорируются.
   v144.02 | Claude | 03.12.2026 | «Остальные → Скрыть»: пауза больше не прячет проходы (при вращении и приближении на паузе всё пропадало) — только модель показывается, когда программа не запущена (0%, после ↺). Откат: ветка backup-v144-01.
   v144.01 | Claude | 02.12.2026 | B18: проходы, закрытые моделью, не показываются (точный способ): Babylon рисует карту глубины модели (RenderTargetTexture, половина разрешения, кодировка в RG), точки траектории на 2D-слое сверяются с ней; допуск 1%, поэтому проходы по самой поверхности видны. ⚙ → «Скрывать за моделью» (по умолчанию вкл; при прозрачности > 0 не действует). При ошибке WebGL тихо отключается (проходы как раньше). Перенесено на v144.00 без изменения оформления. Откат: ветка backup-v144-00.
   v144.00 | Claude | 02.12.2026 | Оформление без изменения функций: новая палитра (графит + один голубой акцент), два уровня поверхностей вместо градиентов и стекла, единые радиусы и сетка отступов, спокойные второстепенные кнопки, моноширинные цифры. Анимации: мягкое появление экрана, отклик на нажатие, единые переходы 120–220 мс, уважение prefers-reduced-motion. Уведомления вместо alert: типы (info/success/warn/error), стек до трёх, полоса времени, закрытие нажатием. Откат: ветка backup-v143-08.
@@ -10127,12 +10128,16 @@ function gcDraw(){
   // точка закрыта моделью, если на экране в этом месте поверхность модели ближе к зрителю (допуск 1% — проходы по самой поверхности остаются видны)
   var DB=gcB.depth,occ=null;
   if(DB&&gcB.state==='ready'&&gcLook().occ&&!gc.modelOnly){
-    var dbk=DB.k,dbe=GC_ZR*.01;
-    occ=function(sx,sy,qz){
-      var tx=Math.floor(sx/W*DB.tw),ty=DB.th-1-Math.floor(sy/H*DB.th);
-      if(tx<0||ty<0||tx>=DB.tw||ty>=DB.th)return true;
-      var o=(ty*DB.tw+tx)*4;if(DB.buf[o+3]<128)return true;
-      return qz*dbk>=((DB.buf[o]*255+DB.buf[o+1])/65025-.5)*2*GC_ZR-dbe;
+    var dbk=DB.k,dbe=GC_ZR*.012,dbuf=DB.buf,dtw=DB.tw,dth=DB.th;
+    var dz=function(tx,ty){if(tx<0||ty<0||tx>=dtw||ty>=dth)return null;var o=(ty*dtw+tx)*4;if(dbuf[o+3]<128)return null;return ((dbuf[o]*255+dbuf[o+1])/65025-.5)*2*GC_ZR;};
+    // видна, если не глубже поверхности в этой точке или в любом из 8 соседних текселей (края/наклон), допуск шире для точек, которые были видны в прошлом кадре (гистерезис)
+    occ=function(sx,sy,qz,pv){
+      var tx=Math.floor(sx/W*dtw),ty=dth-1-Math.floor(sy/H*dth);
+      if(tx<0||ty<0||tx>=dtw||ty>=dth)return true;
+      var z=qz*dbk,tol=pv?dbe*2.5:dbe,d=dz(tx,ty);
+      if(d===null||z>=d-tol)return true;
+      for(var dy=-1;dy<=1;dy++)for(var dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;var e=dz(tx+dx,ty+dy);if(e===null||z>=e-tol)return true;}
+      return false;
     };
   }
   // «Скрыть» + программа не запущена (0%): только модель (без проходов, инструмента и замечаний); на паузе виден текущий чип
@@ -10161,9 +10166,13 @@ function gcDraw(){
       ctx.globalAlpha=a0;ctx.setLineDash(dash||[]);
       ctx.beginPath();
       if(occ){
-        var pen=false;
-        for(var i=g.a;i<=end;i++){var q=SPZ(P[i].x,P[i].y,P[i].z);if(!occ(q[0],q[1],q[2])){pen=false;continue;}if(!pen){ctx.moveTo(q[0],q[1]);pen=true;}else ctx.lineTo(q[0],q[1]);}
-        if(pen&&traveled&&isCur&&g.b>=upto&&upto<P.length-1&&g.a<=upto){var qz=SPZ(cur.x,cur.y,cur.z);if(occ(qz[0],qz[1],qz[2]))ctx.lineTo(qz[0],qz[1]);}
+        var pen=false,n=P.length;
+        if(!gcB.vis||gcB.vis.length!==n){gcB.vis=new Uint8Array(n);gcB.vv=new Uint8Array(n);gcB.qx=new Float32Array(n);gcB.qy=new Float32Array(n);}
+        var VS=gcB.vis,VV=gcB.vv,QX=gcB.qx,QY=gcB.qy;
+        for(var i=g.a;i<=end;i++){var q=SPZ(P[i].x,P[i].y,P[i].z);QX[i]=q[0];QY[i]=q[1];VV[i]=occ(q[0],q[1],q[2],VS[i])?1:0;}
+        for(var i=g.a+1;i<end;i++){if(!VV[i]&&VV[i-1]&&VV[i+1])VV[i]=1;}   // одиночный «закрытый» между видимыми — шум
+        for(var i=g.a;i<=end;i++){VS[i]=VV[i];if(!VV[i]){pen=false;continue;}if(!pen){ctx.moveTo(QX[i],QY[i]);pen=true;}else ctx.lineTo(QX[i],QY[i]);}
+        if(pen&&traveled&&isCur&&g.b>=upto&&upto<P.length-1&&g.a<=upto){var qz=SPZ(cur.x,cur.y,cur.z);if(occ(qz[0],qz[1],qz[2],1))ctx.lineTo(qz[0],qz[1]);}
       }else{
       for(var i=g.a;i<=end;i++){var q=SP(P[i].x,P[i].y,P[i].z);if(i===g.a)ctx.moveTo(q[0],q[1]);else ctx.lineTo(q[0],q[1]);}
       if(traveled&&isCur&&g.b>=upto&&upto<P.length-1&&g.a<=upto){var qc=SP(cur.x,cur.y,cur.z);ctx.lineTo(qc[0],qc[1]);}
@@ -12000,7 +12009,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v144.02',APP_DATE='02.12.2026';
+var APP_VERSION='v144.03',APP_DATE='03.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
