@@ -8587,7 +8587,7 @@ function gcAlignComputeH(m){
   if(h.z)tb[2]=-Rp(h.z.c)[2];
   if(h.d&&h.d.c){
     // v142.31 (B2): отверстие вдоль оси вращения (XZ) — его центр становится центром оси «X Z» (центр вращения станка), а не просто нулём
-    var qd=Rp(h.d.c),dp=h.dp||'XZ',rcd=(dp==='XZ')?gcRotCenter3():[0,0,0];
+    var qd=Rp(h.d.c),dp=h.dp||'XZ',rcd=(dp==='XZ'&&!gcModelIs3YT(m))?gcRotCenter3():[0,0,0];
     if(dp.indexOf('X')>=0)tb[0]=rcd[0]-qd[0];if(dp.indexOf('Y')>=0)tb[1]=-qd[1];if(dp.indexOf('Z')>=0)tb[2]=rcd[2]-qd[2];
   }
   m.Rb=R;m.tb=tb;
@@ -8630,8 +8630,8 @@ function gcZeroHBuild(){
   };
   g.innerHTML=row('hy','y','Y — плоскость (основание)','fy')+row('hx','x','X — плоскость','fx')+row('hz','z','Z — плоскость','fz')
     +row('hd','d','Центр отверстия ('+dp+')','fd')
-    +(is3?'':'<button type="button" class="gc-zero-more" onclick="gcHPair()">Оси отверстия: '+dp+' · сменить</button>'
-    +row('hr','r','Разворот — плоскость '+(gcAxis.letter||'A')+'0','fr')
+    +'<button type="button" class="gc-zero-more" onclick="gcHPair()">Оси отверстия: '+dp+' · сменить</button>'
+    +(is3?'':row('hr','r','Разворот — плоскость '+(gcAxis.letter||'A')+'0','fr')
     +'<button type="button" class="gc-zero-more'+(h.c?' active':'')+'" onclick="gcHCenter()">'+(h.c?'✓ ':'')+'XZ от центра вращения</button>');
 }
 function gcPickAtH(cx,cy){
@@ -12020,7 +12020,7 @@ function gcWizSkip(){if(gc.wiz&&gc.pick){gcWizNext(gc.pick);gcAlUi();gcDraw();}}
 function gcWizBack(){
   if(!gc.wiz)return;var sq=gcWizSeq(),i=sq.indexOf(gc.pick);
   if(i>0){var al=gc.model.al=gc.model.al||{};gc.pick=sq[i-1];
-    if(gcAxis.ax==='Y'){var hb=al.h=al.h||{};hb[GC_HKEY[gc.pick]]=null;}
+    if(gcModelUsesH(gc.model)){var hb=al.h=al.h||{};hb[GC_HKEY[gc.pick]]=null;}
     else{if(gc.pick==='ax')al.ax=null;if(gc.pick==='end')al.end=null;if(gc.pick==='l1'){al.l1=null;al.l2=null;}}
     gc.pickMsg='';gcModelTx();gcModelSaveParams();}
   gcAlUi();gcDraw();
