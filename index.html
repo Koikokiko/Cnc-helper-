@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v144.06 | Claude | 04.12.2026 | Многоцелевое обнуление: у «Z подхода» и «Безопасной Z» кнопка знака +/− (набранный минус больше не пропадает); безопасная Z в списке проверки точек. Откат: ветка backup-v144-05.
   v144.05 | Claude | 03.12.2026 | Исправления «Обнуления» после v144.04: Z опускания по умолчанию снова −10 для X, Y, диаметров и пазов (+5 только у Z и наружных циклов); вернулась проверка точек перед генерацией (2 и более); новая программа и смена станка начинаются без старых точек. Откат: ветка backup-v144-03-2 (v144.03).
   v144.04 | Buffy | 03.12.2026 | «Обнуление» переведено на новый пошаговый поток: меню → режим (одно измерение / много измерений / выравнивание стола) → станок (Hexagon / Renishaw / Haas) → операция → параметры → результат. Знак ±X/±Y/±Z отдельной кнопкой, минус, набранный в поле, переносится в знак; в многоизмерении кнопки ± в каждом поле точки. Строки кода и программа совпадают с одобренным прототипом, в шапке программы чипы инструментов по станку. Старые экраны обнуления оставлены в файле, но недоступны из меню.
   v144.03 | Claude | 03.12.2026 | Скрытие за моделью: проходы на самой поверхности (задняя стенка) больше не мигают — допуск глубины шире, проверка по соседним точкам буфера, гистерезис (видимое в прошлом кадре держится), одиночные «закрытые» точки внутри видимого пути игнорируются.
@@ -6655,13 +6656,15 @@ function obMarkNeg(o, f) {
   else if (f === 'x') o.xNeg = true;
   else if (f === 'y') o.yNeg = true;
   else if (f === 'start') o.startNeg = true;
+  else if (f === 'app') o.appNeg = true;
+  else if (f === 'safe') o.safeNeg = true;
 }
 function obPaintSign(c) {
   if (!c || !c.card || !c.obj) return;
   var list = c.card.querySelectorAll('[data-ob-sign]');
   for (var i = 0; i < list.length; i++) {
     var b = list[i], f = b.getAttribute('data-ob-sign');
-    var neg = (f === 'x') ? !!c.obj.xNeg : (f === 'y') ? !!c.obj.yNeg : !!c.obj.startNeg;
+    var neg = !!c.obj[f + 'Neg'];
     b.classList.toggle('active', neg);
     b.textContent = neg ? '−' : '+';
   }
@@ -6672,6 +6675,19 @@ function obSyncDir(c) {
   for (var i = 0; i < list.length; i++) {
     list[i].classList.toggle('active', (list[i].getAttribute('data-ob-dir') === '1') === !!c.obj.neg);
   }
+}
+// число со знаком: кнопка «−» или минус, набранный в поле
+function obSigned(raw, neg) {
+  var n = obNum(raw);
+  if (n === null) return null;
+  return (neg || n < 0) ? -Math.abs(n) : Math.abs(n);
+}
+// нажатие на кнопку знака главнее минуса, оставшегося в поле
+function obStripMinus(c, f) {
+  if (!obHasNeg(c.obj[f])) return;
+  c.obj[f] = String(c.obj[f]).replace(/^\s*[\u2212\u2013\u2014\-]\s*/, '');
+  var i = c.card && c.card.querySelector('[data-ob-f="' + f + '"]');
+  if (i) i.value = c.obj[f];
 }
 function obCtx(el) {
   var card = el && el.closest ? el.closest('[data-pt]') : null;
@@ -6914,8 +6930,8 @@ function addPoint() {
     id: 'p' + Date.now() + Math.random().toString(16).slice(2),
     op: 'Z', val: '', neg: obFixedNeg(machine, 'Z'), depth: '10',
     x: '0', y: '0', xNeg: false, yNeg: false,
-    app: l ? l.app : '50', start: up[0], startNeg: up[1], alt: low[0], altNeg: low[1],
-    feed: l ? l.feed : '500', safe: l ? l.safe : '200'
+    app: l ? l.app : '50', appNeg: l ? !!l.appNeg : false, start: up[0], startNeg: up[1], alt: low[0], altNeg: low[1],
+    feed: l ? l.feed : '500', safe: l ? l.safe : '200', safeNeg: l ? !!l.safeNeg : false
   });
   renderPoints();
 }
@@ -6972,13 +6988,13 @@ function renderPoints() {
       + '</div>'
       + obControlsHtml(m, p.op, p)
       + '<div class="grid2" style="margin-top:12px">'
-        + '<div class="field"><label>Z подхода</label><input type="text" inputmode="decimal" data-ob-f="app" value="' + esc(p.app) + '"></div>'
+        + '<div class="field"><label>Z подхода</label><div class="row ob-field">' + obSignBtn('app', p.appNeg) + '<input type="text" inputmode="decimal" data-ob-f="app" value="' + esc(p.app) + '"></div></div>'
         + '<div class="field"><label>Z опускания</label><div class="row ob-field">' + obSignBtn('start', p.startNeg) + '<input type="text" inputmode="decimal" data-ob-f="start" value="' + esc(p.start) + '"></div></div>'
       + '</div>'
-      + '<p class="subtle-note">Минус перед числом в X, Y или Z опускания — координата отрицательная.</p>'
+      + '<p class="subtle-note">Знак «−» слева в поле — координата отрицательная.</p>'
       + '<div class="grid2">'
         + '<div class="field"><label>Подача F</label><input type="text" inputmode="decimal" data-ob-f="feed" value="' + esc(p.feed) + '"></div>'
-        + '<div class="field"><label>Безопасная Z</label><input type="text" inputmode="decimal" data-ob-f="safe" value="' + esc(p.safe) + '"></div>'
+        + '<div class="field"><label>Безопасная Z</label><div class="row ob-field">' + obSignBtn('safe', p.safeNeg) + '<input type="text" inputmode="decimal" data-ob-f="safe" value="' + esc(p.safe) + '"></div></div>'
       + '</div>'
       + '</div>';
   }).join('');
@@ -6997,7 +7013,7 @@ function ptCheckLive() {
       var i = card.querySelector('input[data-ob-f="' + f + '"]');
       if (i) i.classList.add('error');
     }
-    var a = obNum(p.app), z = obNum(p.start), f2 = obNum(p.feed), s = obNum(p.safe);
+    var a = obSigned(p.app, p.appNeg), z = obNum(p.start), f2 = obNum(p.feed), s = obNum(p.safe);
     function mark(field, text) {
       var inp = card.querySelector('input[data-ob-f="' + field + '"]');
       if (inp) inp.classList.add('error');
@@ -7022,7 +7038,7 @@ function genClick() {
   if (points.length < 2 || progChecked) { genProgram(); progUnconfirm(); return; }
   function sg(raw, neg) { var r = String(raw).trim().replace(/^[\u2212\u2013\u2014\-]\s*/, ''); return (neg || obHasNeg(raw) ? '-' : '') + r; }
   var rows = points.map(function (p, i) {
-    return 'Точка ' + (i + 1) + ' (' + OB_OPS[p.op].title + '): X' + sg(p.x, p.xNeg) + ' Y' + sg(p.y, p.yNeg) + ' · подход Z' + p.app + ' → Z' + sg(p.start, p.startNeg) + ' F' + p.feed;
+    return 'Точка ' + (i + 1) + ' (' + OB_OPS[p.op].title + '): X' + sg(p.x, p.xNeg) + ' Y' + sg(p.y, p.yNeg) + ' · подход Z' + sg(p.app, p.appNeg) + ' → Z' + sg(p.start, p.startNeg) + ' F' + p.feed + ' · безоп. Z' + sg(p.safe, p.safeNeg);
   });
   obEl('tp_msg').textContent = '';
   obEl('tp_msg').className = 'hint';
@@ -7045,7 +7061,7 @@ function genProgram() {
   var comment = 'OBNULENIE';
   for (var ci = 0; ci < nm.length; ci++) { var cand = comment + (ci ? ', ' : ' ') + nm[ci]; if (cand.length > 60) { comment += ' ...'; break; } comment = cand; }
 
-  var safe0 = obNum(points[0].safe);
+  var safe0 = obSigned(points[0].safe, points[0].safeNeg);
   if (safe0 === null) return fail('Точка 1: укажите безопасную Z');
 
   var lines = [];
@@ -7070,7 +7086,7 @@ function genProgram() {
     var depth = obNeedDepth(p.op) ? obNum(p.depth) : null;
     if (depth !== null) depth = Math.abs(depth);
 
-    var app = obNum(p.app), feed = obNum(p.feed), safe = obNum(p.safe), z = obNum(p.start);
+    var app = obSigned(p.app, p.appNeg), feed = obNum(p.feed), safe = obSigned(p.safe, p.safeNeg), z = obNum(p.start);
     if (app === null) return fail(n + 'укажите Z подхода');
     if (feed === null || feed <= 0) return fail(n + 'подача должна быть больше 0');
     if (safe === null) return fail(n + 'укажите безопасную Z');
@@ -7118,6 +7134,8 @@ document.addEventListener('focusout', function (e) {
   if (!el || !el.getAttribute) return;
   var f = el.getAttribute('data-ob-f');
   if (!f) return;
+  // минус переносится в кнопку только там, где она есть
+  if (['val', 'x', 'y', 'start', 'app', 'safe'].indexOf(f) < 0) return;
   if (!obHasNeg(el.value)) return;
   var c = obCtx(el);
   if (!c.obj) return;
@@ -7133,9 +7151,8 @@ document.addEventListener('click', function (e) {
     var cs = obCtx(s);
     if (!cs.obj) return;
     var fs = s.getAttribute('data-ob-sign');
-    if (fs === 'x') cs.obj.xNeg = !cs.obj.xNeg;
-    else if (fs === 'y') cs.obj.yNeg = !cs.obj.yNeg;
-    else if (fs === 'start') cs.obj.startNeg = !cs.obj.startNeg;
+    obStripMinus(cs, fs);
+    cs.obj[fs + 'Neg'] = !cs.obj[fs + 'Neg'];
     obPaintSign(cs);
     if (cs.obj !== OB) { ptCheckLive(); progUnconfirm(); }
     return;
@@ -7144,6 +7161,7 @@ document.addEventListener('click', function (e) {
   if (!b) return;
   var c = obCtx(b);
   if (!c.obj) return;
+  obStripMinus(c, 'val');
   c.obj.neg = b.getAttribute('data-ob-dir') === '1';
   if (c.card && c.card.id === 'obParamBox') obParamsRender();
   else renderPoints();
@@ -12331,7 +12349,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v144.05',APP_DATE='03.12.2026';
+var APP_VERSION='v144.06',APP_DATE='04.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
