@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v145.01 | Claude Sonnet 5.5 | 05.12.2026 | Меню «Открыть программу», «Открыть модель» и списки из Local storage уезжали вниз за экран (было и в v144.07): анимация появления экрана оставляла transform. Теперь .screen.active — backwards. Стол и шпиндель: кнопки «Стол» и «Шпиндель» есть и в просмотре (и на полном экране); из-под стола и вблизи не пропадают, а бледнеют; после выбора низа и поворота дорисовываются без касания. Во время пуска вращение не рисует кадр дважды, движение шпинделя не пересчитывает карту глубины.
   v145.00 | Claude Sonnet 5.5 | 05.12.2026 | 3D Viewer: привязка модели сделана заново, старое обнуление (мастер, профили, ручные смещения) удалено. Одна панель «Обнуление»: станок №1–7, низ, разворот (грань или два отверстия), Z0, X0, Y0 касанием. Несколько операций на модель (удержание вкладки — копия, ✕ — удалить), нули G54–G59, у каждой вкладки программы своя операция; операции сохраняются с моделью. Схема стола и полупрозрачный шпиндель вокруг детали; на №6 поворотный стол справа. Старые привязки не переносятся. «Обнуление» (расчёты) и «Выравнивание стола» не менялись. Направление и центр поворотных осей проверить на станке. Копия прежней версии — ветка backup-v144-before-bind.
   v144.07 | GPT-6 | 04.12.2026 | 3D Viewer: добавлен отдельный профиль Haas 3YT без поворотных осей; привязка модели по плоскостям X/Y/Z и центру отверстия, сохранение профиля вместе с привязкой. Telegram-бот и обычное обнуление не менялись.
   v144.06 | Claude | 04.12.2026 | Многоцелевое обнуление: у «Z подхода» и «Безопасной Z» кнопка знака +/− (набранный минус больше не пропадает); безопасная Z в списке проверки точек. Откат: ветка backup-v144-05.
@@ -2087,7 +2088,7 @@ select:focus,input:focus,textarea:focus,.ios-large-input:focus,.ios-large-select
 button:focus-visible,a:focus-visible,[role="button"]:focus-visible{
   outline:2px solid var(--accent);outline-offset:2px;border-radius:inherit;
 }
-.screen.active{animation:cncScreenIn .22s cubic-bezier(.2,.7,.3,1) both}
+.screen.active{animation:cncScreenIn .22s cubic-bezier(.2,.7,.3,1) backwards}   /* не both: оставшийся transform уносил всплывающие меню вниз экрана */
 @keyframes cncScreenIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .sheet-backdrop{transition:opacity .2s ease}
 
@@ -3100,6 +3101,7 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{
       <div class="gc-fs-row gc-fs-views"><label class="gc-alpha-row"><span class="gc-rng-name">Прозрачность</span><input class="gc-rng gc-alpha" type="range" min="0" max="90" step="1" value="0" aria-label="Прозрачность детали" oninput="gcAlphaSet(this.value)"><span class="gc-alpha-val">0%</span></label></div>
       <div class="gc-fs-row gc-fs-views"><label class="gc-alpha-row"><span class="gc-rng-name">Сглаживание</span><input class="gc-rng gc-sm" type="range" min="0" max="60" step="1" value="20" aria-label="Сглаживание поверхностей" oninput="gcRngText(this,'°')" onchange="gcSmoothSet(this.value)"><span class="gc-rng-val">20°</span></label></div>
       <div class="gc-fs-row gc-fs-views"><label class="gc-alpha-row"><span class="gc-rng-name">Блеск</span><input class="gc-rng gc-gl" type="range" min="0" max="100" step="1" value="70" aria-label="Блеск металла" oninput="gcGlossSet(this.value)"><span class="gc-rng-val">70%</span></label></div>
+      <div class="gc-fs-row gc-fs-views gc-scn-row" style="display:none"><button type="button" data-scn="table" onclick="gcBLookToggle('table')">Стол</button><button type="button" data-scn="spindle" onclick="gcBLookToggle('spindle')">Шпиндель</button></div>
       <div class="gc-fs-row gc-fs-views">
         <button type="button" id="gcVG0Fs" class="active" onclick="gcToggleRapids()">G0</button>
         <button type="button" id="gcVRestFs" class="active" onclick="gcRestToggle()" title="Остальные проходы: скрыть / серым / цветом" aria-label="Остальные проходы">Цветом</button>
@@ -3123,6 +3125,7 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{
         </select>
       </div>
       <div class="gc-ctl-sel"><button type="button" data-view="iso" class="active" onclick="gcView('iso')">Объём</button><button type="button" data-view="top" onclick="gcView('top')">Сверху</button><button type="button" data-view="side" onclick="gcView('side')">Сбоку</button></div>
+      <div class="gc-ctl-views gc-scn-row" style="display:none"><button type="button" data-scn="table" onclick="gcBLookToggle('table')">Стол</button><button type="button" data-scn="spindle" onclick="gcBLookToggle('spindle')">Шпиндель</button></div>
       <div class="gc-ctl-views">
         <button type="button" id="gcVRapid" class="active" onclick="gcToggleRapids()" title="Быстрые ходы" aria-label="Быстрые ходы">G0</button>
         <button type="button" id="gcVRest" class="active" onclick="gcRestToggle()" title="Остальные проходы: скрыть / серым / цветом" aria-label="Остальные проходы">Цветом</button>
@@ -8974,7 +8977,7 @@ function gcBindRender(){
 /* ---------- стол и шпиндель вокруг детали (мм, упрощённая схема) ---------- */
 var gcBLookV=null;
 function gcBLook(){if(!gcBLookV){gcBLookV={table:true,spindle:false};try{var j=JSON.parse(localStorage.getItem('cncBindLook')||'null');if(j){gcBLookV.table=j.table!==false;gcBLookV.spindle=!!j.spindle;}}catch(e){}}return gcBLookV;}
-function gcBLookToggle(k){var l=gcBLook();l[k]=!l[k];try{localStorage.setItem('cncBindLook',JSON.stringify(l));}catch(e){}gcBindRender();gcDraw();}
+function gcBLookToggle(k){var l=gcBLook();l[k]=!l[k];try{localStorage.setItem('cncBindLook',JSON.stringify(l));}catch(e){}gcBindRender();gcBSceneUi();gcDraw();}
 // список тел сцены: {g:'fix'|'turn'|'sp', c:цвет, a:непрозрачность, box:[x0,x1,y0,y1,z0,z1]} или {rod:ось, r1, r2, from, h, at}
 function gcBSceneList(m,o){
   var mc=gcMachineOf(o.machine),tb=mc.tb,bb=m.bb,cm=gcMachById('m'+mc.n),L=[];
@@ -9055,10 +9058,19 @@ function gcBMeshes(items){   // тела одной непрозрачности
   items.forEach(function(it){var t=gcBTris(it),g=by[it.a]||(by[it.a]={p:[],c:[],i:[]}),base=g.p.length/3;Array.prototype.push.apply(g.p,t.p);Array.prototype.push.apply(g.c,t.c);t.i.forEach(function(k){g.i.push(k+base);});});
   Object.keys(by).forEach(function(a){
     var g=by[a],mesh=new B.Mesh('scn',gcB.scene),vd=new B.VertexData();vd.positions=g.p;vd.colors=g.c;vd.indices=g.i;vd.applyToMesh(mesh);
-    var mat=new B.StandardMaterial('scnMat',gcB.scene);mat.disableLighting=true;mat.emissiveColor=new B.Color3(1,1,1);mat.backFaceCulling=false;mat.alpha=+a;if(+a<1)mat.disableDepthWrite=true;
+    var mats=gcB.scnMat||(gcB.scnMat={}),mat=mats[a];   // материал один на прозрачность: шейдер готовится один раз
+    if(!mat){mat=mats[a]=new B.StandardMaterial('scnMat',gcB.scene);mat.disableLighting=true;mat.emissiveColor=new B.Color3(1,1,1);mat.backFaceCulling=false;mat.alpha=+a;if(+a<1)mat.disableDepthWrite=true;}
     mesh.material=mat;mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;mesh.hasVertexAlpha=false;out.push(mesh);
   });
   return out;
+}
+// на iPhone шейдеры готовятся не сразу — после смены сцены дорисовываем сами, не дожидаясь касания
+function gcBSceneKick(){(gcB.kicks||[]).forEach(clearTimeout);gcB.kicks=[60,200,500,1100,2200].map(function(t){return setTimeout(function(){gcB.sig='';gcB.sigBase='';gcDraw();},t);});}
+// кнопки «Стол» и «Шпиндель» в окне просмотра (видны, когда деталь привязана)
+function gcBSceneUi(){
+  var m=gc.model,o=m&&m.mode==='solid'&&m.tri&&m.tri.length?gcBindOp(m):null,show=!!(o&&o.base),l=gcBLook();
+  Array.prototype.forEach.call(document.querySelectorAll('.gc-scn-row'),function(r){r.style.display=show?'':'none';});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-scn]'),function(b){b.classList.toggle('active',!!l[b.getAttribute('data-scn')]);});
 }
 function gcBSceneState(){
   var m=gc.model,o=m&&m.mode==='solid'&&m.bb?gcBindOp(m):null,l=gcBLook();
@@ -9070,24 +9082,26 @@ function gcBScenePlace(P,place){
   var s=gcBSceneState(),cur=gcB.bscn;
   if(!s){if(cur)cur.all.forEach(function(x){x.setEnabled(false);});return;}
   if(!cur||cur.key!==s.key){
-    if(cur)cur.all.forEach(function(x){if(x.material)x.material.dispose();x.dispose();});
+    if(cur)cur.all.forEach(function(x){x.dispose();});
     var S=gcBSceneList(s.m,s.o),mc=gcMachineOf(s.o.machine);
     cur=gcB.bscn={key:s.key,floors:S.floors,fix:[],turn:[],sp:[]};
     if(s.look.table){cur.fix=gcBMeshes(S.list.filter(function(x){return x.g==='fix';}));cur.turn=gcBMeshes(S.list.filter(function(x){return x.g==='turn';}));}
     if(s.look.spindle)cur.sp=gcBMeshes(gcBSpindleList(!!mc.hor,mc.tb.w));
     cur.all=cur.fix.concat(cur.turn,cur.sp);
+    gcBSceneKick();
   }
   var I=[1,0,0,0,1,0,0,0,1],turn=gcModelAffine(function(p){return p;},P),R=P.R;
-  // смотрим из-под стола — стол не загораживает деталь
+  // смотрим из-под стола — стол становится едва заметным и не загораживает деталь
   var under=cur.floors.some(function(f){return R[6+f[0]]*(f[2]||1)<-0.03;});
-  cur.fix.forEach(function(x){x.setEnabled(!under);place(x,I,[0,0,0]);});
-  cur.turn.forEach(function(x){x.setEnabled(!under);place(x,turn.A,turn.t);});
+  cur.fix.forEach(function(x){x.setEnabled(true);x.visibility=under?.14:1;place(x,I,[0,0,0]);});
+  cur.turn.forEach(function(x){x.setEnabled(true);x.visibility=under?.14:1;place(x,turn.A,turn.t);});
   var bb=s.m.bb,mcur=gcMachineOf(s.o.machine),tip=P.tool;
   if(!tip){var ty=(bb.y0+bb.y1)/2;if(mcur.hor)ty=Math.max(ty,bb.y0+150);tip=[(bb.x0+bb.x1)/2,ty,bb.z1+60];}
-  var hide=gc.zoom>3.5;   // вблизи шпиндель не загораживает деталь
-  cur.sp.forEach(function(x){x.setEnabled(!hide);place(x,I,tip);});
+  var near=gc.zoom>3.5;   // вблизи шпиндель бледнее, чтобы не загораживать деталь
+  cur.sp.forEach(function(x){x.setEnabled(true);x.visibility=near?.4:1;place(x,I,tip);});
 }
-function gcBSceneSig(P){var s=gcBSceneState();return s?s.key+'|'+(P.tool?P.tool.join():'')+'|'+(gc.zoom>3.5):'';}
+function gcBSceneSig(){var s=gcBSceneState();return s?s.key+'|'+(gc.zoom>3.5):'';}
+function gcBToolSig(P){var s=gcBSceneState();return s&&s.look.spindle&&P.tool?P.tool.join():'';}
 // при открытой панели вид отдаляется, чтобы было видно стол и шпиндель
 function gcBViewK(H){if(!gc.binding)return 1;var s=gcBSceneState(),k=Math.max(.55,(H-gcBPanelH())/H*1.15);return k*(s?(s.look.spindle?.7:.85):1);}
 function gcBTableOn(){var s=gcBSceneState();return !!(s&&s.look.table);}
@@ -9202,7 +9216,7 @@ function gcStartInertia(){
     gc.panX+=v.panX*1.775;gc.panY+=v.panY*1.775;
     if(v.zoom){var o=gcCenterPx();gcZoomAt(gc.zoom*Math.exp(-v.zoom),o.x+gc.panX,o.y+gc.panY,gc.panX,gc.panY,gc.zoom);}
     v.a*=decay;v.b*=decay;v.roll*=decay;v.panX*=decay;v.panY*=decay;v.zoom*=decay;
-    gcDraw();
+    gcDrawMove();
     if(gcVelSum()>.0005)gc.inRaf=requestAnimationFrame(step);else{gc.inRaf=0;gcSnapView();}
   };
   gc.inRaf=requestAnimationFrame(step);
@@ -9426,8 +9440,11 @@ function gcBjsRender(P){
   cv.classList.toggle('flat',!L.env);top.classList.add('gc-bjs');
   var q=Math.min(window.devicePixelRatio||1,1.5),pw=Math.round(W*q),ph=Math.round(H*q);
   var aff=list.map(function(xf){return gcModelAffine(xf,P);}),br=gcModelBr()*2;
-  var sig=[pw,ph,R.join(),P.ox,P.oy,P.scale,P.D,P.k,P.c.join(),P.grid.A.join(),P.grid.t.join(),P.home.join(),br,L.light,L.grid,L.env,L.shadow,L.edges,L.alpha,L.smooth,L.gloss,L.color,L.occ,P.persp,aff.map(function(a){return a.A.join()+a.t.join();}).join(';'),m&&m.tri.length,gcBSceneSig(P)].join('|');
+  var sig=[pw,ph,R.join(),P.ox,P.oy,P.scale,P.D,P.k,P.c.join(),P.grid.A.join(),P.grid.t.join(),P.home.join(),br,L.light,L.grid,L.env,L.shadow,L.edges,L.alpha,L.smooth,L.gloss,L.color,L.occ,P.persp,aff.map(function(a){return a.A.join()+a.t.join();}).join(';'),m&&m.tri.length,gcBSceneSig()].join('|'),base=sig;
+  sig+='|'+gcBToolSig(P);
   if(sig===gcB.sig&&gcB.mref===(m&&m.tri))return;
+  // сдвинулся только шпиндель: деталь и вид те же, прежняя карта глубины годится
+  var toolOnly=!!gcB.sig&&base===gcB.sigBase&&gcB.mref===(m&&m.tri)&&!gcB.depthTm;
   if(gcB.engine.getRenderWidth()!==pw||gcB.engine.getRenderHeight()!==ph)gcB.engine.setSize(pw,ph);
   // камера: проекция задана матрицей и совпадает с проекцией 2D-слоя
   var s=P.scale/P.k,D=P.D*P.k,oxn=2*P.ox/W-1,oyn=1-2*P.oy/H,Mx;
@@ -9455,7 +9472,7 @@ function gcBjsRender(P){
     aff.forEach(function(a,i){var mesh=e.meshes[i];mesh.setEnabled(true);mesh.visibility=1-L.alpha/100;place(mesh,a.A,a.t);if(e.edges)e.edges[i].setEnabled(!!L.edges);});
   }
   var dm=[];gcB.models.forEach(function(e){e.meshes.forEach(function(x){if(x.isEnabled())dm.push(x);});});
-  gcDepthPrepare(dm,pw,ph);
+  if(toolOnly){gcB.depthWant=null;gcB.depthStale=true;}else gcDepthPrepare(dm,pw,ph);
   gcB.grid.setEnabled(!!L.grid&&!tableOn);place(gcB.grid,P.grid.A,P.grid.t);
   gcBScenePlace(P,place);
   var skyOn=!!L.env&&P.persp;gcB.sky.setEnabled(skyOn);
@@ -9472,6 +9489,7 @@ function gcBjsRender(P){
   cv.classList.toggle('iso',P.persp);
   gcB.engine.beginFrame();gcB.scene.render();gcB.engine.endFrame();
   gcDepthRead(P.k);
+  gcB.sigBase=base;
   gcB.mref=m&&m.tri;
   // шейдеры и окружение готовятся не мгновенно — дорисовываем, пока сцена не готова (не дольше 15 с)
   var now=performance.now(),again=false;
@@ -9742,7 +9760,7 @@ function gcModelPick(inp){
   rd.readAsArrayBuffer(f);
 }
 function gcModelUi(){
-  gcBindRender();
+  gcBindRender();gcBSceneUi();
   var q=function(id){return document.getElementById(id);},m=gc.model;
   var lbl={edges:'каркас',solid:'тело',off:'выкл'};
   if(q('gcModelOn')){q('gcModelOn').style.display=m?'':'none';q('gcModelOn').classList.toggle('active',!!(m&&m.mode!=='off'));q('gcModelOn').textContent='Модель: '+(m?lbl[m.mode]:'');}
@@ -10205,7 +10223,7 @@ function gcInit(){
         gc.vel={a:0,b:0,roll:da*.12,panX:mx*.12,panY:my*.12,zoom:-Math.log(ratio)*.12};
         gc.moved=true;
       }
-      gc.pinchDist=d;gc.pinchMid=mid;gc.pinchAng=ang;gcDraw();
+      gc.pinchDist=d;gc.pinchMid=mid;gc.pinchAng=ang;gcDrawMove();
       return;
     }
     if(!gc.drag||pts.length!==1||gc.multi)return;            // после двух пальцев один оставшийся не вращает
@@ -10216,10 +10234,10 @@ function gcInit(){
     if(gc.view==='iso'){
       gcRotateView(dx*.008,dy*.008,0);
       gc.vel={a:dx*.0018,b:dy*.0018,roll:0,panX:0,panY:0,zoom:0};
-      gcDraw();
+      gcDrawMove();
     } else {
       // плоские виды: палец двигает деталь
-      gc.panX+=dx;gc.panY+=dy;gcDraw();
+      gc.panX+=dx;gc.panY+=dy;gcDrawMove();
     }
   },{passive:false});
   function endPtr(e){
@@ -10489,6 +10507,7 @@ function gcContinueAll(){
   gc.playing=true;gcPlayLabel();gcDraw();
   gc.raf=requestAnimationFrame(gcLoop);
 }
+function gcDrawMove(){if(!gc.playing)gcDraw();}
 function gcLoop(ts){
   if(!gc.playing)return;
   if(!gc.last)gc.last=ts;
@@ -12426,7 +12445,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v145.00',APP_DATE='05.12.2026';
+var APP_VERSION='v145.01',APP_DATE='05.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
