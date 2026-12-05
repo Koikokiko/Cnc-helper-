@@ -64,7 +64,7 @@ button.main{background:#2f6ea8;border-color:#2f6ea8;font-weight:600}
   <div id="ops"></div>
   <div id="view">
     <div id="empty">Загрузите свою модель (STL или STEP) кнопкой «Модель»<br>или нажмите «Пример».</div>
-    <div id="viewbtns"><button type="button" id="spBtn" aria-pressed="false">Шпиндель</button><button type="button" id="fit">Вид сначала</button></div>
+    <div id="viewbtns"><button type="button" id="tbBtn">Стол</button><button type="button" id="spBtn">Шпиндель</button><button type="button" id="fit">Вид сначала</button></div>
   </div>
   <div id="bottom">
     <div id="msg">Тест новой привязки. Основное приложение не меняется.</div>
@@ -83,13 +83,13 @@ button.main{background:#2f6ea8;border-color:#2f6ea8;font-weight:600}
 'use strict';
 var AX=['X','Y','Z'];
 var MACH=[
- {n:1,name:'Haas EC-500/50',sub:'горизонтальный · стол B',hor:true,rot:'B',base:[0,-1,0],tr:[813,635,711]},
- {n:2,name:'Haas VF-3YT',sub:'вертикальный · 3 оси',base:[0,0,-1],tr:[1016,660,635]},
- {n:3,name:'Haas VF-3YT',sub:'вертикальный · 3 оси',base:[0,0,-1],tr:[1016,660,635]},
- {n:4,name:'Haas EC-1600ZT',sub:'горизонтальный · стол A',hor:true,rot:'A',base:[0,-1,0],tr:[1626,1270,1016]},
- {n:5,name:'Akira Seiki V2.5',sub:'вертикальный · 3 оси',base:[0,0,-1],tr:[760,445,520]},
- {n:6,name:'Akira Seiki V4.5',sub:'вертикальный · ось A вдоль X',rot:'A',base:[-1,0,0],tr:[1150,640,660]},
- {n:7,name:'Solex HM63TD',sub:'горизонтальный · стол B',hor:true,rot:'B',base:[0,-1,0],tr:[1000,850,900]}
+ {n:1,name:'Haas EC-500/50',sub:'горизонтальный · стол B',hor:true,rot:'B',base:[0,-1,0],tr:[813,635,711],tb:{w:500,d:500,grid:100}},
+ {n:2,name:'Haas VF-3YT',sub:'вертикальный · 3 оси',base:[0,0,-1],tr:[1016,660,635],tb:{w:1372,d:635,slots:5,gap:125}},
+ {n:3,name:'Haas VF-3YT',sub:'вертикальный · 3 оси',base:[0,0,-1],tr:[1016,660,635],tb:{w:1372,d:635,slots:5,gap:125}},
+ {n:4,name:'Haas EC-1600ZT',sub:'горизонтальный · стол A',hor:true,rot:'A',base:[0,-1,0],tr:[1626,1270,1016],tb:{w:1626,d:914,slots:7,gap:125,platter:400}},
+ {n:5,name:'Akira Seiki V2.5',sub:'вертикальный · 3 оси',base:[0,0,-1],tr:[760,445,520],tb:{w:910,d:400,slots:4,gap:80}},
+ {n:6,name:'Akira Seiki V4.5',sub:'вертикальный · ось A вдоль X',rot:'A',base:[-1,0,0],tr:[1150,640,660],tb:{w:1300,d:600,slots:5,gap:100}},
+ {n:7,name:'Solex HM63TD',sub:'горизонтальный · стол B',hor:true,rot:'B',base:[0,-1,0],tr:[1000,850,900],tb:{w:630,d:630,grid:100}}
 ];
 var WCS=['G54','G55','G56','G57','G58','G59'];
 var COL={base:0xc8912f,rot:0xd25fc0,z0:0xe05a5a,z1:0x37b96a,z2:0x4f93f0};
@@ -230,8 +230,8 @@ function circleNear(pl,hit,slack){
 }
 
 /* ---------- состояние ---------- */
-var S={ops:[],cur:0,row:'base',mid:false,first:null,key:'',name:'',spindle:false};
-try{S.spindle=localStorage.getItem('bindLabSpindle')==='1';}catch(e){}
+var S={ops:[],cur:0,row:'base',mid:false,first:null,key:'',name:'',spindle:false,table:true};
+try{S.spindle=localStorage.getItem('bindLabSpindle')==='1';S.table=localStorage.getItem('bindLabTable')!=='0';}catch(e){}
 function emptyZeros(){var z={};WCS.forEach(function(w){z[w]=[null,null,null];});return z;}
 function newOp(machine){return {machine:machine,base:null,rot:null,zeros:emptyZeros(),wcs:'G54'};}
 function op(){return S.ops[S.cur];}
@@ -286,16 +286,73 @@ function removeOp(i){
   if(!S.ops.length){S.row='base';save();render();if(renderer)renderer.clear();sheet('add');say('Выберите станок для новой операции.');return;}
   S.row='';S.row=nextRow();save();render();fit();say(hint());
 }
+/* ---------- схема станка вокруг детали (мм, упрощённо) ---------- */
+function std(color,op){var o={color:color,metalness:0.35,roughness:0.6};if(op<1){o.transparent=true;o.opacity=op;o.depthWrite=false;}return new THREE.MeshStandardMaterial(o);}
+function box(g,mat,x,y,z){var m=new THREE.Mesh(new THREE.BoxGeometry(x[1]-x[0],y[1]-y[0],z[1]-z[0]),mat);m.position.set((x[0]+x[1])/2,(y[0]+y[1])/2,(z[0]+z[1])/2);g.add(m);return m;}
+function rod(g,mat,axis,r1,r2,from,h,c){   // цилиндр вдоль оси axis от from длиной h
+  var m=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,h,48),mat),p=c.slice();p[axis]=from+h/2;
+  if(axis===0)m.rotation.z=-Math.PI/2;else if(axis===2)m.rotation.x=Math.PI/2;
+  m.position.set(p[0],p[1],p[2]);g.add(m);return m;
+}
+function ext(){var a=sub(G.min,G.O),b=sub(G.max,G.O);return {a:a,b:b,c:mul(add(a,b),0.5),s:sub(b,a)};}
+function spindlePos(m){   // конец инструмента и ось шпинделя (+Z)
+  var p=ext(),y=p.c[1];
+  if(m.hor)y=Math.max(y,p.a[1]+150);
+  return [p.c[0],y,p.b[2]+60];
+}
 function buildSpindle(){
-  var g=new THREE.Group(),L=M.diag,cen=mul(add(G.min,G.max),0.5),z=0;
-  var mat=new THREE.MeshStandardMaterial({color:0xcfd8e6,metalness:0.4,roughness:0.4,transparent:true,opacity:0.42,depthWrite:false});
-  function cyl(r1,r2,h){var m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,40),mat);m.rotation.x=Math.PI/2;m.position.z=z+h/2;z+=h;g.add(m);}
-  cyl(L*0.022,L*0.022,L*0.16);   // инструмент
-  cyl(L*0.075,L*0.04,L*0.11);    // оправка
-  cyl(L*0.15,L*0.15,L*0.06);     // торец шпинделя
-  cyl(L*0.12,L*0.12,L*0.30);     // корпус
-  g.position.set(cen[0]-G.O[0],cen[1]-G.O[1],G.max[2]-G.O[2]+L*0.12);
+  var m=mach(),g=new THREE.Group(),t=spindlePos(m),z=t[2],p=ext();
+  var tool=std(0xe4c46a,0.75),body=std(0xcfd8e6,0.4);
+  function part_(r1,r2,h,mat){rod(g,mat,2,r1,r2,z,h,t);z+=h;}
+  part_(8,8,90,tool);          // инструмент
+  part_(25,32,35,body);        // зажим
+  part_(45,45,45,body);        // оправка
+  part_(100,100,40,body);      // торец шпинделя
+  if(m.hor)box(g,body,[t[0]-170,t[0]+170],[t[1]-170,t[1]+170],[z,z+360]);   // бабка
+  else box(g,body,[t[0]-140,t[0]+140],[t[1]-140,p.c[1]+m.tb.d/2+90],[z,z+340]);
   return g;
+}
+function buildMachine(){
+  var m=mach(),tb=m.tb,p=ext(),c=p.c,g=new THREE.Group(),floors=[];
+  var top=std(0x6d747e,1),dark=std(0x24272b,1),iron=std(0x5a616c,1),ghost=std(0x8d97a8,0.16),t=spindlePos(m),i,j;
+  function slots(x0,x1,zc,y){for(var i=0;i<tb.slots;i++){var v=y+(i-(tb.slots-1)/2)*tb.gap;box(g,dark,[x0,x1],[v-9,v+9],[zc,zc+0.15]);}}
+  if(m.n===6){
+    var R=Math.hypot(p.s[1],p.s[2])/2,H=Math.max(170,R+40),zt=c[2]-H,face=p.a[0]-0.3,fr=Math.min(H-15,Math.max(125,R*0.8));
+    rod(g,top,0,fr,fr,face-40,40,c);                       // планшайба оси A
+    box(g,dark,[face-0.2,face],[c[1]-fr,c[1]+fr],[c[2]-5,c[2]+5]);
+    box(g,iron,[face-220,face-40],[c[1]-140,c[1]+140],[zt,c[2]+140]);   // корпус поворотного стола
+    var x0=face-300,x1=x0+tb.w;
+    box(g,top,[x0,x1],[c[1]-tb.d/2,c[1]+tb.d/2],[zt-70,zt-0.3]);slots(x0,x1,zt-0.3,c[1]);
+    box(g,iron,[x0+tb.w*0.2,x1-tb.w*0.2],[c[1]-tb.d*0.45,c[1]+tb.d*0.45],[zt-230,zt-70]);
+    box(g,ghost,[c[0]-240,c[0]+240],[c[1]+tb.d/2+90,c[1]+tb.d/2+390],[zt-300,t[2]+620]);   // стойка
+    floors=[[2,zt],[0,face]];
+  }else if(!m.hor){
+    var z=p.a[2]-0.3,xa=c[0]-tb.w/2,xb=c[0]+tb.w/2;
+    box(g,top,[xa,xb],[c[1]-tb.d/2,c[1]+tb.d/2],[z-70,z]);slots(xa,xb,z,c[1]);
+    box(g,iron,[c[0]-tb.w*0.3,c[0]+tb.w*0.3],[c[1]-tb.d*0.45,c[1]+tb.d*0.45],[z-230,z-70]);
+    box(g,ghost,[c[0]-240,c[0]+240],[c[1]+tb.d/2+90,c[1]+tb.d/2+390],[z-300,t[2]+620]);
+    floors=[[2,p.a[2]]];
+  }else{
+    var y=p.a[1]-0.3,x2=[c[0]-tb.w/2,c[0]+tb.w/2],z2=[c[2]-tb.d/2,c[2]+tb.d/2],at=[c[0],0,c[2]];
+    box(g,top,x2,[y-70,y],z2);
+    if(tb.grid){   // паллета с резьбовыми отверстиями
+      var n=Math.floor((tb.w/2-30)/tb.grid);
+      for(i=-n;i<=n;i++)for(j=-n;j<=n;j++)rod(g,dark,1,8,8,y,0.15,[c[0]+i*tb.grid,0,c[2]+j*tb.grid]);
+      rod(g,iron,1,tb.w*0.4,tb.w*0.4,y-190,120,at);        // поворотный стол B
+      box(g,iron,[c[0]-tb.w*0.6,c[0]+tb.w*0.6],[y-360,y-190],z2);
+    }else{
+      for(i=0;i<tb.slots;i++){var v=c[2]+(i-(tb.slots-1)/2)*tb.gap;box(g,dark,x2,[y,y+0.15],[v-8,v+8]);}
+      var ring=new THREE.Mesh(new THREE.RingGeometry(tb.platter-6,tb.platter,72),new THREE.MeshBasicMaterial({color:0xc9d2de,side:THREE.DoubleSide}));
+      ring.rotation.x=-Math.PI/2;ring.position.set(c[0],y+0.2,c[2]);g.add(ring);       // поворотный круг в столе
+      box(g,iron,[c[0]-tb.w*0.4,c[0]+tb.w*0.4],[y-300,y-70],z2);
+    }
+    var back=t[2]+560;
+    box(g,ghost,[c[0]-340,c[0]-180],[y-360,t[1]+520],[back,back+300]);   // стойки колонны
+    box(g,ghost,[c[0]+180,c[0]+340],[y-360,t[1]+520],[back,back+300]);
+    box(g,ghost,[c[0]-180,c[0]+180],[t[1]+380,t[1]+520],[back,back+300]);
+    floors=[[1,p.a[1]]];
+  }
+  return {g:g,floors:floors};
 }
 function solve(){
   var R=rotFn(),e=[R([1,0,0]),R([0,1,0]),R([0,0,1])];
@@ -313,13 +370,13 @@ function solve(){
 
 /* ---------- 3D ---------- */
 var view=document.getElementById('view'),renderer,scene,cam,part,over,gridObj,axesObj;
-var C={az:0.6,el:0.5,dist:400,tx:[0,0,0]};
+var C={az:0.6,el:0.5,dist:400,tx:[0,0,0]},MC=null,hemi;
 function initGL(){
   if(renderer)return true;
   try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});}catch(e){say('Не удалось запустить 3D (WebGL).',true);return false;}
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));view.insertBefore(renderer.domElement,view.firstChild);
   scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(30,1,0.1,1e6);
-  scene.add(new THREE.HemisphereLight(0xffffff,0x303236,0.85));
+  hemi=new THREE.HemisphereLight(0xffffff,0x303236,0.85);scene.add(hemi);
   var dl=new THREE.DirectionalLight(0xffffff,0.45);dl.position.set(0.4,0.6,1);cam.add(dl);scene.add(cam);
   bindGestures(renderer.domElement);
   if(window.ResizeObserver)new ResizeObserver(resize).observe(view);else window.addEventListener('resize',resize);
@@ -330,18 +387,24 @@ function up(){return S.ops.length&&mach().hor?[0,1,0]:[0,0,1];}
 function draw(){
   if(!renderer||!M||!S.ops.length)return;
   var u=up(),front=mach().hor?[0,0,1]:[0,-1,0],right=[1,0,0];
+  hemi.position.set(u[0],u[1],u[2]);
   var f=rotAround(front,u,C.az),dir=add(mul(f,Math.cos(C.el)),mul(u,Math.sin(C.el)));
   var upv=add(mul(u,Math.cos(C.el)),mul(f,-Math.sin(C.el)));
   var p=add(C.tx,mul(dir,C.dist));
   cam.position.set(p[0],p[1],p[2]);cam.up.set(upv[0],upv[1],upv[2]);cam.lookAt(C.tx[0],C.tx[1],C.tx[2]);
   cam.near=C.dist/200;cam.far=C.dist*20;cam.updateProjectionMatrix();
+  if(MC){var under=MC.floors.some(function(f){return p[f[0]]<f[1];});MC.g.visible=!under;}   // смотрим из-под стола: стол не мешает
   renderer.render(scene,cam);
 }
 function fit(){
   if(!M||!renderer||!S.ops.length)return;
-  var w=view.clientWidth,h=view.clientHeight;
-  C.dist=M.diag*2.2*Math.max(1,h/w)*(S.spindle?1.3:1);C.az=0.6;C.el=0.5;C.tx=sub(mul(add(G.min,G.max),0.5),G.O);
-  if(S.spindle){C.tx[2]+=M.diag*0.3;if(mach().hor)C.az=1.0;else C.el=0.35;}
+  var w=view.clientWidth,h=view.clientHeight,k=Math.max(1,h/w),m=mach(),p=ext(),placed=!!op().base;
+  C.dist=M.diag*2.2*k;C.az=0.6;C.el=0.5;C.tx=p.c.slice();
+  if(placed&&S.table){C.dist=Math.max(C.dist,Math.min(m.tb.w,1000)*1.25*k);C.el=0.55;}
+  if(placed&&S.spindle){
+    var t=spindlePos(m);C.dist=Math.max(C.dist*1.1,(M.diag+420)*2.1*k);
+    C.tx[2]=(p.a[2]+t[2]+250)/2;if(m.hor)C.az=1.0;else C.el=0.3;
+  }
   draw();
 }
 function geomOf(tris){
@@ -396,7 +459,7 @@ function refresh3D(){
       var a=[0,0,0],b=[0,0,0],m=pl[s],n=pl[1-s];a[k]=b[k]=level;a[m]=b[m]=cen[m]-O[m]+i*step;a[n]=cen[n]-O[n]-size;b[n]=cen[n]-O[n]+size;
       pts.push(new THREE.Vector3(a[0],a[1],a[2]),new THREE.Vector3(b[0],b[1],b[2]));
     });
-    gridObj.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x3f6a96,transparent:true,opacity:0.65})));
+    if(!S.table)gridObj.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x3f6a96,transparent:true,opacity:0.65})));
     var L=M.diag*0.38;
     [['#ff6b6b',0],['#4fd17c',1],['#62a8ff',2]].forEach(function(c){
       var q=[0,0,0];q[c[1]]=L;
@@ -404,7 +467,11 @@ function refresh3D(){
       var s=label(AX[c[1]],c[0]);s.position.set(q[0]*1.14,q[1]*1.14,q[2]*1.14);var sz=M.diag*0.09;s.scale.set(sz,sz,1);axesObj.add(s);
     });
   }
-  if(S.spindle)gridObj.add(buildSpindle());
+  MC=null;
+  if(o.base){
+    if(S.table){MC=buildMachine();gridObj.add(MC.g);}
+    if(S.spindle)gridObj.add(buildSpindle());
+  }
   draw();
 }
 function bindGestures(el){
@@ -585,8 +652,10 @@ document.getElementById('wcs').onchange=function(){
   var o=op();o.wcs=this.value;S.first=null;S.mid=false;S.row='';S.row=nextRow();save();render();say('Нули '+o.wcs+'. Низ и разворот общие для операции. '+hint());
 };
 document.getElementById('fit').onclick=function(){fit();};
-function spUi(){var b=document.getElementById('spBtn');b.className=S.spindle?'on':'';b.setAttribute('aria-pressed',S.spindle?'true':'false');}
-document.getElementById('spBtn').onclick=function(){S.spindle=!S.spindle;try{localStorage.setItem('bindLabSpindle',S.spindle?'1':'0');}catch(e){}spUi();if(M&&S.ops.length){refresh3D();fit();}};
+function spUi(){[['spBtn',S.spindle],['tbBtn',S.table]].forEach(function(q){var b=document.getElementById(q[0]);b.className=q[1]?'on':'';b.setAttribute('aria-pressed',q[1]?'true':'false');});}
+function toggle(key,store){S[key]=!S[key];try{localStorage.setItem(store,S[key]?'1':'0');}catch(e){}spUi();if(M&&S.ops.length){refresh3D();fit();}}
+document.getElementById('spBtn').onclick=function(){toggle('spindle','bindLabSpindle');};
+document.getElementById('tbBtn').onclick=function(){toggle('table','bindLabTable');};
 spUi();
 
 /* ---------- загрузка ---------- */
