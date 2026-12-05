@@ -16,11 +16,14 @@ button.main{background:#2f6ea8;border-color:#2f6ea8;font-weight:600}
 #fname{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:var(--muted)}
 .filebtn{display:flex;align-items:center;position:relative;overflow:hidden}
 .filebtn input{position:absolute;inset:0;opacity:0;font-size:100px}
-#ops{display:flex;gap:6px;overflow-x:auto;padding:0 10px 6px;flex:none}
+#ops{display:flex;gap:8px;overflow-x:auto;padding:9px 12px 6px 10px;flex:none}
+.opw{position:relative;flex:none}
+#ops .opw>.x{position:absolute;top:-10px;right:-9px;width:28px;height:28px;min-height:0;padding:0;border:0;background:transparent;display:flex;align-items:center;justify-content:center}
+.x i{width:19px;height:19px;border-radius:10px;background:#4a4d53;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;line-height:1}
 #ops button{white-space:nowrap;font-size:13px;flex:none}
 #view{flex:1;min-height:200px;position:relative;background:linear-gradient(#232529,#151618);touch-action:none}
 #view canvas{display:block;width:100%;height:100%;touch-action:none}
-#viewbtns{position:absolute;right:8px;top:8px;display:flex;gap:6px}
+#viewbtns{position:absolute;right:8px;bottom:8px;display:flex;gap:6px}
 #viewbtns button{font-size:12px;min-height:34px;background:rgba(28,29,31,.85)}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;color:var(--muted)}
 #bottom{flex:none;max-height:58%;overflow-y:auto;padding:8px 10px}
@@ -61,7 +64,7 @@ button.main{background:#2f6ea8;border-color:#2f6ea8;font-weight:600}
   <div id="ops"></div>
   <div id="view">
     <div id="empty">Загрузите свою модель (STL или STEP) кнопкой «Модель»<br>или нажмите «Пример».</div>
-    <div id="viewbtns"><button type="button" id="fit">Вид сначала</button></div>
+    <div id="viewbtns"><button type="button" id="spBtn" aria-pressed="false">Шпиндель</button><button type="button" id="fit">Вид сначала</button></div>
   </div>
   <div id="bottom">
     <div id="msg">Тест новой привязки. Основное приложение не меняется.</div>
@@ -227,20 +230,21 @@ function circleNear(pl,hit,slack){
 }
 
 /* ---------- состояние ---------- */
-var S={ops:[],cur:0,row:'base',mid:false,first:null,key:'',name:''};
+var S={ops:[],cur:0,row:'base',mid:false,first:null,key:'',name:'',spindle:false};
+try{S.spindle=localStorage.getItem('bindLabSpindle')==='1';}catch(e){}
 function emptyZeros(){var z={};WCS.forEach(function(w){z[w]=[null,null,null];});return z;}
 function newOp(machine){return {machine:machine,base:null,rot:null,zeros:emptyZeros(),wcs:'G54'};}
 function op(){return S.ops[S.cur];}
 function mach(o){return MACH[(o||op()).machine-1];}
 function save(){try{localStorage.setItem(S.key,JSON.stringify({ops:S.ops,cur:S.cur}));}catch(e){say('Не удалось сохранить привязку в браузере.',true);}}
 function baseAxis(){var d=mach().base;return d[0]?0:(d[1]?1:2);}
-function rotFn(){
-  var o=op(),d=mach().base;
+function rotFn(o){
+  o=o||op();var mc=mach(o),d=mc.base;
   if(!o.base)return function(v){return v.slice();};
   var al=alignFn(o.base.n,d),tw=0;
   if(o.rot){
     var v=al(o.rot.v),t;
-    if(o.rot.type==='face')t=mach().hor?[0,0,1]:[0,-1,0];
+    if(o.rot.type==='face')t=frontOf(mc);
     else{var i=[0,1,2].filter(function(k){return !d[k];})[0];t=[0,0,0];t[i]=1;}
     v=norm(sub(v,mul(d,dot(v,d))));
     tw=Math.atan2(dot(cross(v,t),d),dot(v,t))+o.rot.turns*Math.PI/2;
@@ -248,6 +252,51 @@ function rotFn(){
   return function(p){return rotAround(al(p),d,tw);};
 }
 var G={};   // R, box, O
+function frontOf(m){return m.hor?[0,0,1]:[0,-1,0];}
+/* копия операции на другой станок: деталь стоит на новом столе так же, нули переезжают на соответствующие оси */
+function copyOp(src,machine){
+  var o=JSON.parse(JSON.stringify(src));o.machine=machine;
+  var a=mach(src),b=mach(o);
+  var A=[a.base,frontOf(a),cross(a.base,frontOf(a))],B=[b.base,frontOf(b),cross(b.base,frontOf(b))];
+  function move(v){return add(add(mul(B[0],dot(v,A[0])),mul(B[1],dot(v,A[1]))),mul(B[2],dot(v,A[2])));}
+  if(o.base&&o.rot){
+    var Ra=rotFn(src),best=0,bs=-1e9,i;
+    for(i=0;i<4;i++){
+      o.rot.turns=i;var Rb=rotFn(o),sc=0;
+      [[1,0,0],[0,1,0],[0,0,1]].forEach(function(e){sc+=dot(Rb(e),move(Ra(e)));});
+      if(sc>bs){bs=sc;best=i;}
+    }
+    o.rot.turns=best;
+  }
+  WCS.forEach(function(w){
+    var z=[null,null,null];
+    for(var k=0;k<3;k++){
+      var e=[0,0,0];e[k]=1;var q=move(e),j=[0,1,2].filter(function(n){return Math.abs(q[n])>0.5;})[0],f=src.zeros[w][k];
+      if(f&&f.type==='rc'&&!b.rot)f=null;
+      z[j]=f?JSON.parse(JSON.stringify(f)):null;
+    }
+    o.zeros[w]=z;
+  });
+  return o;
+}
+function removeOp(i){
+  if(!confirm('Удалить операцию '+(i+1)+'?'))return;
+  S.ops.splice(i,1);if(S.cur>i||S.cur>=S.ops.length)S.cur=Math.max(0,S.cur-1);
+  S.first=null;S.mid=false;
+  if(!S.ops.length){S.row='base';save();render();if(renderer)renderer.clear();sheet('add');say('Выберите станок для новой операции.');return;}
+  S.row='';S.row=nextRow();save();render();fit();say(hint());
+}
+function buildSpindle(){
+  var g=new THREE.Group(),L=M.diag,cen=mul(add(G.min,G.max),0.5),z=0;
+  var mat=new THREE.MeshStandardMaterial({color:0xcfd8e6,metalness:0.4,roughness:0.4,transparent:true,opacity:0.42,depthWrite:false});
+  function cyl(r1,r2,h){var m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,40),mat);m.rotation.x=Math.PI/2;m.position.z=z+h/2;z+=h;g.add(m);}
+  cyl(L*0.022,L*0.022,L*0.16);   // инструмент
+  cyl(L*0.075,L*0.04,L*0.11);    // оправка
+  cyl(L*0.15,L*0.15,L*0.06);     // торец шпинделя
+  cyl(L*0.12,L*0.12,L*0.30);     // корпус
+  g.position.set(cen[0]-G.O[0],cen[1]-G.O[1],G.max[2]-G.O[2]+L*0.12);
+  return g;
+}
 function solve(){
   var R=rotFn(),e=[R([1,0,0]),R([0,1,0]),R([0,0,1])];
   function T(p){return [e[0][0]*p[0]+e[1][0]*p[1]+e[2][0]*p[2],e[0][1]*p[0]+e[1][1]*p[1]+e[2][1]*p[2],e[0][2]*p[0]+e[1][2]*p[1]+e[2][2]*p[2]];}
@@ -291,7 +340,9 @@ function draw(){
 function fit(){
   if(!M||!renderer||!S.ops.length)return;
   var w=view.clientWidth,h=view.clientHeight;
-  C.dist=M.diag*2.2*Math.max(1,h/w);C.az=0.6;C.el=0.5;C.tx=mul(add(G.min,G.max),0.5);C.tx=sub(C.tx,G.O);draw();
+  C.dist=M.diag*2.2*Math.max(1,h/w)*(S.spindle?1.3:1);C.az=0.6;C.el=0.5;C.tx=sub(mul(add(G.min,G.max),0.5),G.O);
+  if(S.spindle){C.tx[2]+=M.diag*0.3;if(mach().hor)C.az=1.0;else C.el=0.35;}
+  draw();
 }
 function geomOf(tris){
   var a=new Float32Array(tris.length*9);
@@ -312,7 +363,7 @@ function label(text,color){
   var c=document.createElement('canvas');c.width=c.height=64;var x=c.getContext('2d');x.font='bold 46px sans-serif';x.fillStyle=color;x.textAlign='center';x.textBaseline='middle';x.fillText(text,32,34);
   var s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));s.renderOrder=11;return s;
 }
-function clearGroup(g){while(g.children.length){var c=g.children[0];g.remove(c);if(c.geometry&&!c.isSprite)c.geometry.dispose();}}
+function clearGroup(g){while(g.children.length){var c=g.children[0];g.remove(c);if(c.children.length)clearGroup(c);if(c.geometry&&!c.isSprite)c.geometry.dispose();}}
 function mark(f,color){
   if(!f)return;
   if(f.type==='mid'){f.p.forEach(function(_,i){mark(f.f[i],color);});return;}
@@ -353,6 +404,7 @@ function refresh3D(){
       var s=label(AX[c[1]],c[0]);s.position.set(q[0]*1.14,q[1]*1.14,q[2]*1.14);var sz=M.diag*0.09;s.scale.set(sz,sz,1);axesObj.add(s);
     });
   }
+  if(S.spindle)gridObj.add(buildSpindle());
   draw();
 }
 function bindGestures(el){
@@ -468,8 +520,14 @@ function render(){
   document.getElementById('empty').style.display=M?'none':'';
   var ops=document.getElementById('ops');ops.innerHTML='';
   if(!has)return;
-  S.ops.forEach(function(o,i){ops.appendChild(el('button',{type:'button',className:i===S.cur?'on':'',onclick:function(){S.cur=i;S.first=null;S.mid=false;S.row='';S.row=nextRow();save();render();fit();say('Операция '+(i+1)+', своя привязка. '+hint());}},'Оп '+(i+1)+' · №'+o.machine));});
-  ops.appendChild(el('button',{type:'button',onclick:function(){sheet('add');}},'＋ операция'));
+  S.ops.forEach(function(o,i){
+    var w=el('div',{className:'opw'});
+    w.appendChild(el('button',{type:'button',className:i===S.cur?'on':'',onclick:function(){S.cur=i;S.first=null;S.mid=false;S.row='';S.row=nextRow();save();render();fit();say('Операция '+(i+1)+', своя привязка. '+hint());}},'Оп '+(i+1)+' · №'+o.machine));
+    var x=el('button',{type:'button',className:'x',ariaLabel:'Удалить операцию '+(i+1),onclick:function(){removeOp(i);}});x.appendChild(el('i',{},'✕'));w.appendChild(x);
+    ops.appendChild(w);
+  });
+  ops.appendChild(el('button',{type:'button',onclick:function(){sheet('dup');}},'⧉ копия'));
+  ops.appendChild(el('button',{type:'button',onclick:function(){sheet('add');}},'＋ новая'));
   var o=op(),m=mach(),z=o.zeros[o.wcs];
   document.getElementById('mach').textContent='№'+m.n+' '+m.name+' · '+m.sub;
   var w=document.getElementById('wcs');w.innerHTML='';WCS.forEach(function(n){w.appendChild(el('option',{value:n,selected:n===o.wcs},n+(o.zeros[n].some(Boolean)?' ✓':'')));});
@@ -508,18 +566,18 @@ function render(){
 }
 function sheet(mode){
   var s=document.getElementById('sheet'),b=document.getElementById('sheetBox');b.innerHTML='';
-  b.appendChild(el('h2',{},mode==='add'?(S.ops.length?'Новая операция: станок':'Выберите станок'):'Станок операции '+(S.cur+1)));
+  b.appendChild(el('h2',{},mode==='add'?(S.ops.length?'Новая операция: станок':'Выберите станок'):mode==='dup'?'Копия операции '+(S.cur+1)+': на какой станок':'Станок операции '+(S.cur+1)));
   MACH.forEach(function(m){
-    var x=el('button',{type:'button',className:'m'+(mode==='edit'&&op().machine===m.n?' on':''),onclick:function(){
+    var other=false,x=el('button',{type:'button',className:'m'+(mode!=='add'&&op().machine===m.n?' on':''),onclick:function(){
       if(mode==='add'){S.ops.push(newOp(m.n));S.cur=S.ops.length-1;}
+      else if(mode==='dup'){other=op().machine!==m.n;S.ops.splice(S.cur+1,0,copyOp(op(),m.n));S.cur++;}
       else if(op().machine!==m.n){if(op().base&&!confirm('Сменить станок? Привязка этой операции сбросится.'))return;S.ops[S.cur]=newOp(m.n);}
-      s.style.display='none';S.row='';S.row=nextRow();S.first=null;S.mid=false;save();render();fit();say(hint());
+      s.style.display='none';S.row='';S.row=nextRow();if(!op().base)S.row='base';S.first=null;S.mid=false;save();render();fit();say((mode==='dup'?'Копия создана'+(other?', проверьте, как деталь стоит на новом станке':'')+'. ':'')+hint());
     }});
     x.appendChild(el('b',{},'№'+m.n));var t=el('div',{},m.name);t.appendChild(el('span',{},m.sub));x.appendChild(t);b.appendChild(x);
   });
   var f=el('div',{className:'foot'});
   if(S.ops.length)f.appendChild(el('button',{type:'button',onclick:function(){s.style.display='none';}},'Закрыть'));
-  if(mode==='edit'&&S.ops.length>1)f.appendChild(el('button',{type:'button',onclick:function(){if(!confirm('Удалить операцию '+(S.cur+1)+'?'))return;S.ops.splice(S.cur,1);S.cur=0;s.style.display='none';S.row='';S.row=nextRow();save();render();fit();say(hint());}},'Удалить операцию'));
   b.appendChild(f);s.style.display='flex';
 }
 document.getElementById('mach').onclick=function(){sheet('edit');};
@@ -527,6 +585,9 @@ document.getElementById('wcs').onchange=function(){
   var o=op();o.wcs=this.value;S.first=null;S.mid=false;S.row='';S.row=nextRow();save();render();say('Нули '+o.wcs+'. Низ и разворот общие для операции. '+hint());
 };
 document.getElementById('fit').onclick=function(){fit();};
+function spUi(){var b=document.getElementById('spBtn');b.className=S.spindle?'on':'';b.setAttribute('aria-pressed',S.spindle?'true':'false');}
+document.getElementById('spBtn').onclick=function(){S.spindle=!S.spindle;try{localStorage.setItem('bindLabSpindle',S.spindle?'1':'0');}catch(e){}spUi();if(M&&S.ops.length){refresh3D();fit();}};
+spUi();
 
 /* ---------- загрузка ---------- */
 function openModel(name,pos,brep){
