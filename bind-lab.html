@@ -6,7 +6,8 @@
 <title>Привязка — тест</title>
 <style>
 :root{--bg:#121213;--card:#1c1d1f;--line:#313337;--text:#e8ecf1;--muted:#a3adba;--acc:#7fb2e5;--accbg:#1d2c3e;--ok:#4fd17c;--warn:#e6a23c}
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button,.filebtn,#top,#bottom,#sheet{touch-action:manipulation}
 html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:15px/1.3 -apple-system,BlinkMacSystemFont,sans-serif}
 #app{height:100vh;height:100dvh;max-width:560px;margin:0 auto;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 button,.filebtn{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:11px;min-height:40px;padding:0 12px;cursor:pointer}
@@ -21,6 +22,7 @@ button.main{background:#2f6ea8;border-color:#2f6ea8;font-weight:600}
 #ops .opw>.x{position:absolute;top:-10px;right:-9px;width:28px;height:28px;min-height:0;padding:0;border:0;background:transparent;display:flex;align-items:center;justify-content:center}
 .x i{width:19px;height:19px;border-radius:10px;background:#4a4d53;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;line-height:1}
 #ops button{white-space:nowrap;font-size:13px;flex:none}
+#ops button.hold{border:2px dashed var(--acc);background:#2f6ea8}
 #view{flex:1;min-height:200px;position:relative;background:linear-gradient(#232529,#151618);touch-action:none}
 #view canvas{display:block;width:100%;height:100%;touch-action:none}
 #viewbtns{position:absolute;right:8px;bottom:8px;display:flex;gap:6px}
@@ -370,7 +372,7 @@ function solve(){
 
 /* ---------- 3D ---------- */
 var view=document.getElementById('view'),renderer,scene,cam,part,over,gridObj,axesObj;
-var C={az:0.6,el:0.5,dist:400,tx:[0,0,0]},MC=null,hemi;
+var C={az:0.6,el:0.5,dist:400,tx:[0,0,0]},MC=null,SP=null,hemi;
 function initGL(){
   if(renderer)return true;
   try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});}catch(e){say('Не удалось запустить 3D (WebGL).',true);return false;}
@@ -384,16 +386,20 @@ function initGL(){
 }
 function resize(){if(!renderer)return;var w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();draw();}
 function up(){return S.ops.length&&mach().hor?[0,1,0]:[0,0,1];}
+function clampDist(d){return Math.max(M.diag*0.12,Math.min(M.diag*6+5000,d||M.diag*2.2));}
 function draw(){
   if(!renderer||!M||!S.ops.length)return;
   var u=up(),front=mach().hor?[0,0,1]:[0,-1,0],right=[1,0,0];
   hemi.position.set(u[0],u[1],u[2]);
   var f=rotAround(front,u,C.az),dir=add(mul(f,Math.cos(C.el)),mul(u,Math.sin(C.el)));
   var upv=add(mul(u,Math.cos(C.el)),mul(f,-Math.sin(C.el)));
-  var p=add(C.tx,mul(dir,C.dist));
+  C.dist=clampDist(C.dist);
+  var D=Math.max(C.dist,M.diag*2+2500),p=add(C.tx,mul(dir,D));
   cam.position.set(p[0],p[1],p[2]);cam.up.set(upv[0],upv[1],upv[2]);cam.lookAt(C.tx[0],C.tx[1],C.tx[2]);
-  cam.near=C.dist/200;cam.far=C.dist*20;cam.updateProjectionMatrix();
-  if(MC){var under=MC.floors.some(function(f){return p[f[0]]<f[1];});MC.g.visible=!under;}   // смотрим из-под стола: стол не мешает
+  cam.zoom=D/C.dist;cam.near=D/50;cam.far=D+M.diag*4+9000;cam.updateProjectionMatrix();
+  var ak=Math.min(1,C.dist/(M.diag*2.2));axesObj.scale.set(ak,ak,ak);   // оси не разрастаются при увеличении
+  if(MC){var under=MC.floors.some(function(f){return dir[f[0]]<-0.02;});MC.g.visible=!under;}   // смотрим из-под стола: стол не мешает
+  if(SP)SP.visible=C.dist>M.diag*1.2;   // вблизи шпиндель не загораживает деталь
   renderer.render(scene,cam);
 }
 function fit(){
@@ -467,10 +473,10 @@ function refresh3D(){
       var s=label(AX[c[1]],c[0]);s.position.set(q[0]*1.14,q[1]*1.14,q[2]*1.14);var sz=M.diag*0.09;s.scale.set(sz,sz,1);axesObj.add(s);
     });
   }
-  MC=null;
+  MC=null;SP=null;
   if(o.base){
     if(S.table){MC=buildMachine();gridObj.add(MC.g);}
-    if(S.spindle)gridObj.add(buildSpindle());
+    if(S.spindle){SP=buildSpindle();gridObj.add(SP);}
   }
   draw();
 }
@@ -484,13 +490,13 @@ function bindGestures(el){
       if(!moved&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<8)return;moved=true;
       C.az-=dx*0.009;C.el=Math.max(-1.55,Math.min(1.55,C.el+dy*0.009));draw();
     }else if(P.size===2){
-      var n=two();if(last){C.dist*=last.d/Math.max(n.d,1);var k=C.dist*0.0014,m=cam.matrixWorld.elements;C.tx=add(C.tx,add(mul([m[0],m[1],m[2]],-(n.x-last.x)*k),mul([m[4],m[5],m[6]],(n.y-last.y)*k)));}
+      var n=two();if(last){C.dist=clampDist(C.dist*Math.max(0.7,Math.min(1.43,last.d/Math.max(n.d,1))));var k=C.dist*0.0014,m=cam.matrixWorld.elements;C.tx=add(C.tx,add(mul([m[0],m[1],m[2]],-(n.x-last.x)*k),mul([m[4],m[5],m[6]],(n.y-last.y)*k)));}
       last=n;draw();
     }
   });
   function end(e){if(!P.has(e.pointerId))return;P.delete(e.pointerId);last=null;if(!P.size&&!moved&&e.type==='pointerup'&&Date.now()-start.t<600)tap(e.clientX,e.clientY);}
   el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
-  el.addEventListener('wheel',function(e){e.preventDefault();C.dist*=Math.exp(e.deltaY*0.001);draw();},{passive:false});
+  el.addEventListener('wheel',function(e){e.preventDefault();C.dist=clampDist(C.dist*Math.exp(e.deltaY*0.001));draw();},{passive:false});
 }
 
 /* ---------- касание ---------- */
@@ -523,7 +529,7 @@ function tap(cx,cy){
   scene.updateMatrixWorld(true);
   var h=ray.intersectObject(part.userData.mesh,false)[0];if(!h)return;
   var wp=add([h.point.x,h.point.y,h.point.z],G.O),e=G.e,hit=[dot(wp,e[0]),dot(wp,e[1]),dot(wp,e[2])];  // точка в координатах модели
-  var slack=h.distance*Math.tan(cam.fov*Math.PI/360)*2/rc.height*18;
+  var slack=h.distance*Math.tan(cam.fov*Math.PI/360)*2/cam.zoom/rc.height*18;
   var f=surfaceAt(h.faceIndex),o=op();
   if(S.row==='base'){
     if(f.type!=='plane')return say('Для низа нужна плоская грань.',true);
@@ -581,6 +587,19 @@ function feat(f){
   if(f.type==='mid')return 'середина двух граней';
   return 'центр вращения';
 }
+function select(i){S.cur=i;S.first=null;S.mid=false;S.row='';S.row=nextRow();save();render();fit();}
+/* короткое нажатие — выбрать, долгое — копия; окно открывается после отпускания пальца */
+function holdable(b,tap_,long_){
+  var t=null,held=false,x=0,y=0;
+  function stop(){clearTimeout(t);t=null;}
+  function reset(){stop();held=false;b.classList.remove('hold');}
+  b.addEventListener('pointerdown',function(e){reset();x=e.clientX;y=e.clientY;t=setTimeout(function(){held=true;b.classList.add('hold');say('Отпустите: копия операции.');if(navigator.vibrate)navigator.vibrate(20);},500);});
+  b.addEventListener('pointermove',function(e){if(Math.hypot(e.clientX-x,e.clientY-y)>10)reset();});
+  b.addEventListener('pointerup',function(){stop();if(held)setTimeout(function(){if(held){reset();long_();}},30);});
+  b.addEventListener('pointercancel',function(){reset();});
+  b.addEventListener('click',function(e){if(held){e.preventDefault();return;}tap_();});
+  b.addEventListener('contextmenu',function(e){e.preventDefault();});
+}
 function render(){
   var has=M&&S.ops.length;
   document.getElementById('panel').style.display=has?'':'none';
@@ -589,11 +608,12 @@ function render(){
   if(!has)return;
   S.ops.forEach(function(o,i){
     var w=el('div',{className:'opw'});
-    w.appendChild(el('button',{type:'button',className:i===S.cur?'on':'',onclick:function(){S.cur=i;S.first=null;S.mid=false;S.row='';S.row=nextRow();save();render();fit();say('Операция '+(i+1)+', своя привязка. '+hint());}},'Оп '+(i+1)+' · №'+o.machine));
+    var tab=el('button',{type:'button',className:i===S.cur?'on':''},'Оп '+(i+1)+' · №'+o.machine);
+    holdable(tab,function(){select(i);say('Операция '+(i+1)+', своя привязка. '+hint());},function(){select(i);sheet('dup');});
+    w.appendChild(tab);
     var x=el('button',{type:'button',className:'x',ariaLabel:'Удалить операцию '+(i+1),onclick:function(){removeOp(i);}});x.appendChild(el('i',{},'✕'));w.appendChild(x);
     ops.appendChild(w);
   });
-  ops.appendChild(el('button',{type:'button',onclick:function(){sheet('dup');}},'⧉ копия'));
   ops.appendChild(el('button',{type:'button',onclick:function(){sheet('add');}},'＋ новая'));
   var o=op(),m=mach(),z=o.zeros[o.wcs];
   document.getElementById('mach').textContent='№'+m.n+' '+m.name+' · '+m.sub;
@@ -621,6 +641,7 @@ function render(){
   }
   refresh3D();
   var info=document.getElementById('info');info.innerHTML='';
+  info.appendChild(el('div',{},'Копия операции: удерживайте её вкладку.'));
   if(o.base){
     info.appendChild(el('div',{},'Деталь от нуля '+o.wcs+', мм:'));
     var over3=[];
@@ -647,6 +668,7 @@ function sheet(mode){
   if(S.ops.length)f.appendChild(el('button',{type:'button',onclick:function(){s.style.display='none';}},'Закрыть'));
   b.appendChild(f);s.style.display='flex';
 }
+['gesturestart','gesturechange','dblclick'].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault();},{passive:false});});
 document.getElementById('mach').onclick=function(){sheet('edit');};
 document.getElementById('wcs').onchange=function(){
   var o=op();o.wcs=this.value;S.first=null;S.mid=false;S.row='';S.row=nextRow();save();render();say('Нули '+o.wcs+'. Низ и разворот общие для операции. '+hint());
