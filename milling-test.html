@@ -33,7 +33,7 @@ textarea{padding:12px;min-height:82px;resize:vertical}
 input:focus,select:focus,textarea:focus{border-color:var(--accent)}
 input::placeholder,textarea::placeholder{color:#656b75}
 select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%239297a1' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:34px}
-.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 11px}.grid2>.field{display:flex;flex-direction:column;align-self:stretch}.grid2>.field>label{min-height:58px;display:flex;align-items:flex-end}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 11px}.grid2>.field{display:flex;flex-direction:column;align-self:stretch;min-width:0}.grid2>.field>label{min-height:54px;display:flex;align-items:flex-end;line-height:1.25;white-space:normal;overflow-wrap:anywhere;word-break:normal}
 .note{font-size:12px;color:var(--muted);line-height:1.5;margin:10px 0 0}
 .note.warn{color:var(--warn)}
 .btn{width:100%;min-height:50px;border-radius:999px;border:1px solid #e8e9eb;background:#e8e9eb;color:#101114;font-size:15px;font-weight:650;padding:12px 16px;margin:8px 0 0}
@@ -58,7 +58,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 .summary{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #2b2d32;font-size:13px}.summary:last-child{border:0}.summary span{color:var(--muted)}.summary strong{text-align:right;font-weight:600}
 .status{font-size:13px;color:var(--ok);min-height:22px;margin:8px 0}
 .footer{text-align:center;color:#656a73;font-size:11px;padding:22px 0 4px}
-@media(max-width:370px){.app{padding-left:12px;padding-right:12px}.card{padding:13px}.grid2{gap:0 8px}.grid2>.field>label{min-height:64px}h1{font-size:28px}.op{padding:12px}}
+@media(max-width:370px){.app{padding-left:12px;padding-right:12px}.card{padding:13px}.grid2{gap:0 8px}.grid2>.field>label{min-height:60px}h1{font-size:28px}.op{padding:12px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -75,7 +75,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
   <div class="card">
     <div class="card-title">Инструмент</div>
     <div class="grid2">
-      <div class="field"><label for="m_t">Номер инструмента T (H будет таким же)</label><input id="m_t" type="number" min="1" step="1" value="5" inputmode="numeric"></div>
+      <div class="field"><label for="m_t">Номер инструмента T</label><input id="m_t" type="number" min="1" step="1" value="5" inputmode="numeric"></div>
       <div class="field"><label for="m_tool">Диаметр фрезы, мм</label><input id="m_tool" type="number" min=".1" step=".1" value="10" inputmode="decimal"></div>
     </div>
   </div>
@@ -124,7 +124,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
   <div class="card">
     <div class="card-title">Инструмент</div>
     <div class="grid2">
-      <div class="field"><label for="f_t">Номер инструмента T (H будет таким же)</label><input id="f_t" type="number" min="1" value="1" inputmode="numeric"></div>
+      <div class="field"><label for="f_t">Номер инструмента T</label><input id="f_t" type="number" min="1" value="1" inputmode="numeric"></div>
       <div class="field"><label for="f_tool">Диаметр фрезы, мм</label><input id="f_tool" type="number" min=".1" value="50" step=".1" inputmode="decimal"></div>
       <div class="field"><label for="f_rpm">Обороты S, об/мин</label><input id="f_rpm" type="number" min="1" value="3000" inputmode="numeric"></div>
       <div class="field"><label for="f_feed">Подача F, мм/мин</label><input id="f_feed" type="number" min="1" value="500" inputmode="numeric"></div>
@@ -165,7 +165,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
   <div class="card">
     <div class="card-title">Инструмент и режим</div>
     <div class="grid2">
-      <div class="field"><label for="d_t">Номер инструмента T (H будет таким же)</label><input id="d_t" type="number" min="1" value="3" inputmode="numeric"></div>
+      <div class="field"><label for="d_t">Номер инструмента T</label><input id="d_t" type="number" min="1" value="3" inputmode="numeric"></div>
       <div class="field"><label for="d_dia">Диаметр сверла, мм</label><input id="d_dia" type="number" min=".1" step=".1" value="10" inputmode="decimal"></div>
       <div class="field"><label for="d_rpm">Обороты S, об/мин</label><input id="d_rpm" type="number" min="1" value="1200" inputmode="numeric"></div>
       <div class="field"><label for="d_feed">Подача F, мм/мин</label><input id="d_feed" type="number" min="1" value="120" inputmode="numeric"></div>
