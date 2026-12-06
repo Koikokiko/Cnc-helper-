@@ -1,3 +1,5 @@
+Направление интерфейса (цвета, форма, решения владельца) лежит в `DESIGN.md`: читать его перед любой правкой вида.
+
 <!-- antislop:start -->
 ## antislop
 For UI, copy, people, mobile layout, code comments, or a pixel clone from a reference, read `antislop/antislop.md` (core) and then the skill for the task:
