@@ -11,26 +11,26 @@
 html{min-height:100%;background:var(--bg);-webkit-text-size-adjust:100%}
 body{margin:0;min-height:100vh;min-height:100dvh;background:#050506;color:var(--text);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,sans-serif}
 button,input,select,textarea{font:inherit}
-button{touch-action:manipulation}
+button{touch-action:manipulation;cursor:pointer}button:disabled{cursor:not-allowed}
 .app{width:min(100%,620px);min-height:100vh;min-height:100dvh;margin:0 auto;padding:0 16px calc(28px + env(safe-area-inset-bottom))}
 .topbar{height:58px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20;background:#050506ed;padding-top:env(safe-area-inset-top);backdrop-filter:blur(16px)}
-.mode-tabs{position:sticky;top:58px;z-index:19;display:flex;gap:8px;overflow-x:auto;padding:12px 0 10px;background:#050506ed;border-bottom:1px solid var(--line);backdrop-filter:blur(16px);scrollbar-width:none}.mode-tabs::-webkit-scrollbar{display:none}.chip{flex:0 0 auto;min-height:40px;padding:0 15px;border:1px solid #383b42;border-radius:999px;background:#17191d;color:#aeb3bc;font-size:13px;font-weight:600;white-space:nowrap}.chip.active{background:#e8e9eb;color:#101114;border-color:#e8e9eb}.screen .back{display:none}.screen .heading{margin-bottom:16px}
+.mode-tabs{position:sticky;top:58px;z-index:19;display:flex;gap:8px;overflow-x:auto;padding:12px 0 10px;background:#050506ed;border-bottom:1px solid var(--line);backdrop-filter:blur(16px);scrollbar-width:none}.mode-tabs::-webkit-scrollbar{display:none}.chip{flex:0 0 auto;min-height:44px;padding:0 15px;border:1px solid #626b78;border-radius:999px;background:#17191d;color:#aeb3bc;font-size:13px;font-weight:600;white-space:nowrap}.chip.active{background:#e8e9eb;color:#101114;border-color:#e8e9eb}.screen .back{display:none}.screen .heading{margin-bottom:16px}
 .brand{font-size:13px;font-weight:700;letter-spacing:.08em}.brand span{color:var(--muted);font-weight:400}
 .test-tag{font-size:11px;color:var(--warn);border:1px solid #55462b;border-radius:20px;padding:4px 9px}
 .hidden{display:none!important}
 .screen{display:none;padding:18px 0 12px}.screen.mode-visible{display:block;animation:show .16s ease-out}.screen.result-visible{display:block;animation:show .16s ease-out}.screen.mode-visible + .screen.mode-visible{padding-top:2px}
 @keyframes show{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}
 .back{border:0;background:none;color:var(--muted);padding:8px 0;margin:0 0 14px;font-size:15px;min-height:40px}
-.heading{margin:0 0 20px}.eyebrow{font:11px ui-monospace,monospace;letter-spacing:.09em;color:var(--muted);text-transform:uppercase;margin-bottom:8px}
+.heading{margin:0 0 20px}.heading h2.section-heading{font-size:24px;line-height:1.15;letter-spacing:-.03em;font-weight:650;margin:0 0 7px}.eyebrow{font:11px ui-monospace,monospace;letter-spacing:.09em;color:var(--muted);text-transform:uppercase;margin-bottom:8px}
 h1{font-size:30px;line-height:1.12;letter-spacing:-.035em;font-weight:650;margin:0 0 7px}h2{font-size:15px;font-weight:650;margin:0 0 14px}
 .lead{font-size:14px;color:var(--muted);margin:0}
 .card{background:transparent;border:1px solid #30333a;border-radius:16px;padding:16px;margin:0 0 12px}
 .card-title{font-size:13px;font-weight:650;margin:0 0 13px}
 .field{min-width:0;margin:0 0 13px}.field:last-child{margin-bottom:0}
 label{display:block;color:#b1b5bd;font-size:13px;margin:0 0 7px}
-input,select,textarea{display:block;width:100%;min-width:0;height:50px;border:1px solid #373a41;border-radius:11px;background:rgba(27,29,33,.28);color:var(--text);padding:0 13px;font-size:16px;outline:none;appearance:none;-webkit-appearance:none}
+input,select,textarea{display:block;width:100%;min-width:0;height:50px;border:1px solid #626b78;border-radius:11px;background:rgba(27,29,33,.28);color:var(--text);padding:0 13px;font-size:16px;appearance:none;-webkit-appearance:none}
 textarea{padding:12px;min-height:82px;resize:vertical}
-input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 input::placeholder,textarea::placeholder{color:#656b75}
 select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%239297a1' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:34px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 11px}.grid2>.field{display:flex;flex-direction:column;align-self:stretch;min-width:0}.grid2>.field>label{min-height:54px;display:flex;align-items:flex-end;line-height:1.25;white-space:normal;overflow-wrap:anywhere;word-break:normal}
@@ -47,9 +47,9 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 .point-head{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:9px}
 .point-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 .point .field{margin:0}.point input{min-height:48px}
-.remove{border:0;background:none;color:#b1b5bd;font-size:22px;min-width:40px;min-height:40px}
+.remove{border:1px solid #626b78;border-radius:10px;background:none;color:#b1b5bd;font-size:22px;min-width:44px;min-height:44px}
 .segment{display:grid;grid-template-columns:1fr 1fr;gap:7px}
-.segment button{min-height:44px;border:1px solid #373a41;border-radius:10px;background:#101114;color:var(--muted);font-size:14px}
+.segment button{min-height:44px;border:1px solid #626b78;border-radius:10px;background:#101114;color:var(--muted);font-size:14px}
 .segment button.active{border-color:#aab0b9;color:var(--text);background:#25282e}
 .screen-actions{padding-top:6px}
 .result-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.result-actions .btn{margin:0}
@@ -66,11 +66,11 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 <div class="app">
 <div class="topbar"><div class="brand">CNC <span>HELPER</span></div><div class="test-tag">ТЕСТОВАЯ ВЕРСИЯ</div></div>
 <nav class="mode-tabs" aria-label="Режим обработки"><button class="chip active" type="button" data-mode="hole" onclick="chooseMode('hole')">Отверстия</button><button class="chip" type="button" data-mode="face" onclick="chooseMode('face')">Плоскость</button><button class="chip" type="button" data-mode="drill" onclick="chooseMode('drill')">Сверление</button></nav>
+<main class="workspace">
 
 
 
 <section class="screen mode-visible" data-mode-panel="hole" id="millHeader">
-  <button class="back" onclick="chooseMode('hole')">← Назад</button>
   <div class="heading"><h1>Фрезеровка отверстий</h1><p class="lead">Параметры инструмента и обработки.</p></div>
   <div class="card">
     <div class="card-title">Инструмент</div>
@@ -101,8 +101,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 </section>
 
 <section class="screen mode-visible" data-mode-panel="hole" id="millPoints">
-  <button class="back" onclick="go('millHeader')">← Назад</button>
-  <div class="heading"><h1>Отверстия</h1><p class="lead">Укажите координаты и диаметр каждого отверстия.</p></div>
+  <div class="heading"><h2 class="section-heading">Отверстия</h2><p class="lead">Укажите координаты и диаметр каждого отверстия.</p></div>
   <div id="millPointList"></div>
   <button class="btn secondary" onclick="addHole()">+ Добавить отверстие</button>
   <div class="card" style="margin-top:14px">
@@ -231,6 +230,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
   <button class="btn secondary" onclick="chooseMode('hole')">В меню фрезерования</button>
 </section>
 
+</main>
 <div class="footer">CNC HELPER · ТЕСТОВАЯ ВЕТКА · ОСНОВНОЕ ПРИЛОЖЕНИЕ НЕ ИЗМЕНЕНО</div>
 </div>
 
@@ -242,7 +242,7 @@ function val(id){const n=Number($(id).value);if(!Number.isFinite(n))throw Error(
 function positive(id,label){const n=val(id);if(n<=0)throw Error('Поле «'+label+'» должно быть больше нуля.');return n}
 function go(id){const el=$(id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})}
 function chooseMode(mode){current=mode;document.querySelectorAll('[data-mode-panel]').forEach(s=>s.classList.toggle('mode-visible',s.dataset.modePanel===mode));document.querySelectorAll('[data-result-panel]').forEach(s=>s.classList.remove('result-visible'));document.querySelectorAll('.chip').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));window.scrollTo({top:0,behavior:'instant'})}
-function pointCard(type,x=0,y=0,d=30){const n=type==='hole'?++holeIndex:++drillIndex;const el=document.createElement('div');el.className='point';el.dataset.type=type;el.innerHTML='<div class="point-head"><span>'+(type==='hole'?'Отверстие ':'Точка ')+n+'</span><button class="remove" type="button" aria-label="Удалить">×</button></div><div class="point-grid"><div class="field"><label>X, мм</label><input type="number" step=".001" value="'+x+'" data-x inputmode="decimal"></div><div class="field"><label>Y, мм</label><input type="number" step=".001" value="'+y+'" data-y inputmode="decimal"></div>'+(type==='hole'?'<div class="field" style="grid-column:1/-1"><label>Диаметр отверстия, мм</label><input type="number" min=".1" step=".1" value="'+d+'" data-d inputmode="decimal"></div>':'')+'</div>';el.querySelector('.remove').onclick=()=>{const parent=el.parentElement;if(parent.children.length>1)el.remove();else showStatus(type==='hole'?'millStatus':'drillStatus','Оставьте хотя бы одну точку.',true)};return el}
+function pointCard(type,x=0,y=0,d=30){const n=type==='hole'?++holeIndex:++drillIndex;const id='point_'+type+'_'+n;const el=document.createElement('div');el.className='point';el.dataset.type=type;el.innerHTML='<div class="point-head"><span>'+(type==='hole'?'Отверстие ':'Точка ')+n+'</span><button class="remove" type="button" aria-label="Удалить">×</button></div><div class="point-grid"><div class="field"><label for="'+id+'_x">X, мм</label><input id="'+id+'_x" type="number" step=".001" value="'+x+'" data-x inputmode="decimal"></div><div class="field"><label for="'+id+'_y">Y, мм</label><input id="'+id+'_y" type="number" step=".001" value="'+y+'" data-y inputmode="decimal"></div>'+(type==='hole'?'<div class="field" style="grid-column:1/-1"><label for="'+id+'_d">Диаметр отверстия, мм</label><input id="'+id+'_d" type="number" min=".1" step=".1" value="'+d+'" data-d inputmode="decimal"></div>':'')+'</div>';el.querySelector('.remove').onclick=()=>{const parent=el.parentElement;if(parent.children.length>1)el.remove();else showStatus(type==='hole'?'millStatus':'drillStatus','Оставьте хотя бы одну точку.',true)};return el}
 function addHole(x=0,y=0,d=30){$('millPointList').appendChild(pointCard('hole',x,y,d))}
 function addDrill(x=0,y=0){$('drillPointList').appendChild(pointCard('drill',x,y))}
 function getPoints(type){const parent=$(type==='hole'?'millPointList':'drillPointList');return [...parent.querySelectorAll('.point')].map(el=>({x:Number(el.querySelector('[data-x]').value),y:Number(el.querySelector('[data-y]').value),d:el.querySelector('[data-d]')?Number(el.querySelector('[data-d]').value):null})).map(p=>{if(!Number.isFinite(p.x)||!Number.isFinite(p.y))throw Error('Проверьте координаты X и Y.');return p})}
