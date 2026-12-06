@@ -25,15 +25,15 @@ button{touch-action:manipulation;cursor:pointer}button:disabled{cursor:not-allow
 h1{font-size:30px;line-height:1.12;letter-spacing:-.035em;font-weight:650;margin:0 0 7px}h2{font-size:15px;font-weight:650;margin:0 0 14px}
 .lead{font-size:14px;color:var(--muted);margin:0}
 .card{background:transparent;border:1px solid #30333a;border-radius:16px;padding:16px;margin:0 0 12px}
-.card-title{font-size:13px;font-weight:650;margin:0 0 13px}
-.field{min-width:0;margin:0 0 13px}.field:last-child{margin-bottom:0}
-label{display:block;color:#b1b5bd;font-size:13px;margin:0 0 7px}
+.card-title{font-size:13px;font-weight:650;margin:0 0 10px}
+.field{min-width:0;margin:0 0 9px}.field:last-child{margin-bottom:0}
+label{display:block;color:#b1b5bd;font-size:13px;margin:0 0 5px}
 input,select,textarea{display:block;width:100%;min-width:0;height:50px;border:1px solid #626b78;border-radius:11px;background:rgba(27,29,33,.28);color:var(--text);padding:0 13px;font-size:16px;appearance:none;-webkit-appearance:none}
 textarea{padding:12px;min-height:82px;resize:vertical}
 input:focus,select:focus,textarea:focus{border-color:var(--accent)}input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 input::placeholder,textarea::placeholder{color:#9297a1}
 select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%239297a1' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:34px}
-.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 11px}.grid2>.field{display:flex;flex-direction:column;align-self:stretch;min-width:0}.grid2>.field>label{min-height:54px;display:flex;align-items:flex-end;line-height:1.25;white-space:normal;overflow-wrap:anywhere;word-break:normal}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 11px}.grid2>.field{display:flex;flex-direction:column;align-self:stretch;min-width:0}.grid2>.field>label{min-height:42px;display:flex;align-items:flex-end;line-height:1.25;white-space:normal;overflow-wrap:anywhere;word-break:normal}
 .note{font-size:12px;color:var(--muted);line-height:1.5;margin:10px 0 0}
 .note.warn{color:var(--warn)}
 .btn{width:100%;min-height:50px;border-radius:999px;border:1px solid #e8e9eb;background:#e8e9eb;color:#101114;font-size:15px;font-weight:650;padding:12px 16px;margin:8px 0 0}
@@ -47,7 +47,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 .point-head{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:9px}
 .point-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 .point .field{margin:0}.point input{min-height:48px}
-.remove{border:1px solid #626b78;border-radius:10px;background:none;color:#b1b5bd;font-size:22px;min-width:44px;min-height:44px}
+.remove{border:0;border-radius:10px;background:transparent;color:#b1b5bd;font-size:22px;min-width:44px;min-height:44px}
 .segment{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .segment button{min-height:44px;border:1px solid #626b78;border-radius:10px;background:#101114;color:var(--muted);font-size:14px}
 .segment button.active{border-color:#aab0b9;color:var(--text);background:#25282e}
@@ -58,7 +58,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 .summary{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #2b2d32;font-size:13px}.summary:last-child{border:0}.summary span{color:var(--muted)}.summary strong{text-align:right;font-weight:600}
 .status{font-size:13px;color:var(--ok);min-height:22px;margin:8px 0}
 .footer{text-align:center;color:#9297a1;font-size:11px;padding:22px 0 4px}
-@media(max-width:370px){.app{padding-left:12px;padding-right:12px}.card{padding:13px}.grid2{gap:0 8px}.grid2>.field>label{min-height:60px}h1{font-size:28px}.op{padding:12px}}
+@media(max-width:370px){.app{padding-left:12px;padding-right:12px}.card{padding:13px}.grid2{gap:0 8px}.grid2>.field>label{min-height:48px}h1{font-size:28px}.op{padding:12px}}
 @media(hover:hover){button:hover:not(:disabled){filter:brightness(1.1)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
