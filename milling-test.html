@@ -15,13 +15,12 @@ button,input,select,textarea{font:inherit}
 button{touch-action:manipulation;cursor:pointer}button:disabled{cursor:not-allowed}
 .app{width:min(100%,620px);min-height:100vh;min-height:100dvh;margin:0 auto;padding:0 16px calc(28px + env(safe-area-inset-bottom))}
 .topbar{height:58px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20;background:#050506ed;padding-top:env(safe-area-inset-top);backdrop-filter:blur(16px)}
-.mode-tabs{position:sticky;top:58px;z-index:19;display:flex;gap:8px;overflow-x:auto;padding:12px 0 10px;background:#050506ed;border-bottom:1px solid var(--line);backdrop-filter:blur(16px);scrollbar-width:none}.mode-tabs::-webkit-scrollbar{display:none}.chip{flex:0 0 auto;min-height:44px;padding:0 15px;border:1px solid #626b78;border-radius:999px;background:#17191d;color:#aeb3bc;font-size:13px;font-weight:600;white-space:nowrap}.chip.active{background:#e8e9eb;color:#101114;border-color:#e8e9eb}.screen .back{display:none}.screen .heading{margin-bottom:16px}
+.mode-tabs{position:sticky;top:58px;z-index:19;display:flex;gap:8px;overflow-x:auto;padding:12px 0 10px;background:#050506ed;border-bottom:1px solid var(--line);backdrop-filter:blur(16px);scrollbar-width:none}.mode-tabs::-webkit-scrollbar{display:none}.chip{flex:0 0 auto;min-height:44px;padding:0 15px;border:1px solid #626b78;border-radius:999px;background:#17191d;color:#aeb3bc;font-size:13px;font-weight:600;white-space:nowrap}.chip.active{background:#e8e9eb;color:#101114;border-color:#e8e9eb}.screen .heading{margin-bottom:16px}
 .brand{font-size:13px;font-weight:700;letter-spacing:.08em}.brand span{color:var(--muted);font-weight:400}
 .test-tag{font-size:11px;color:var(--warn);border:1px solid #55462b;border-radius:20px;padding:4px 9px}
 .hidden{display:none!important}
 .screen{display:none;padding:18px 0 12px}.screen.mode-visible{display:block;animation:show .16s ease-out}.screen.result-visible{display:block;animation:show .16s ease-out}.screen.mode-visible + .screen.mode-visible{padding-top:2px}
 @keyframes show{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}
-.back{border:0;background:none;color:var(--muted);padding:8px 0;margin:0 0 14px;font-size:15px;min-height:40px}
 .heading{margin:0 0 20px}.heading h2.section-heading{font-size:24px;line-height:1.15;letter-spacing:-.03em;font-weight:650;margin:0 0 7px}.eyebrow{font:11px ui-monospace,monospace;letter-spacing:.09em;color:var(--muted);text-transform:uppercase;margin-bottom:8px}
 h1{font-size:30px;line-height:1.12;letter-spacing:-.035em;font-weight:650;margin:0 0 7px}h2{font-size:15px;font-weight:650;margin:0 0 14px}
 .lead{font-size:14px;color:var(--muted);margin:0}
@@ -116,7 +115,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 </section>
 
 <section class="screen" data-mode-panel="face" id="faceScreen">
-  <button class="back" onclick="chooseMode('hole')">← Назад</button>
+
   <div class="heading"><h1>Торцевание плоскости</h1><p class="lead">Задайте размеры, положение нуля и параметры обработки.</p></div>
   <div class="card">
     <div class="card-title">Инструмент</div>
@@ -157,7 +156,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 </section>
 
 <section class="screen" data-mode-panel="drill" id="drillScreen">
-  <button class="back" onclick="chooseMode('hole')">← Назад</button>
+
   <div class="heading"><h1>Сверление</h1><p class="lead">Задайте координаты отверстий и параметры цикла.</p></div>
   <div class="card">
     <div class="card-title">Инструмент и режим</div>
@@ -203,7 +202,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 
 
 <section class="screen" data-result-panel="hole" id="millResult">
-  <button class="back" onclick="go('millPoints')">← Изменить</button>
+
   <div class="heading"><h1>Программа фрезеровки</h1><p class="lead">Проверьте параметры и полученный код.</p></div>
   <div class="card"><div class="card-title">Траектория</div><svg id="millPlot" class="plot" viewBox="0 0 320 210" role="img" aria-label="Траектория фрезеровки"></svg><div class="summary"><span>Операция</span><strong id="millOperation">–</strong></div><div class="summary"><span>Инструмент</span><strong id="millTool">–</strong></div><div class="summary"><span>Отверстия / проходы</span><strong id="millCount">–</strong></div><div class="summary"><span>Глубина</span><strong id="millDepth">–</strong></div></div>
   <div class="card"><div class="card-title">Программа ЧПУ</div><pre class="code" id="millCode"></pre><div class="result-actions"><button class="btn" onclick="copyCode()">Скопировать</button><button class="btn secondary" onclick="downloadCode()">Скачать .nc</button></div></div>
@@ -212,7 +211,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 </section>
 
 <section class="screen" data-result-panel="face" id="faceResult">
-  <button class="back" onclick="go('faceScreen')">← Изменить</button>
+
   <div class="heading"><h1>Программа торцевания</h1><p class="lead">Проверьте параметры и полученный код.</p></div>
   <div class="card"><div class="card-title">Траектория</div><svg id="facePlot" class="plot" viewBox="0 0 320 210" role="img" aria-label="Траектория торцевания"></svg><div class="summary"><span>Операция</span><strong id="faceOperation">–</strong></div><div class="summary"><span>Инструмент</span><strong id="faceTool">–</strong></div><div class="summary"><span>Отверстия / проходы</span><strong id="faceCount">–</strong></div><div class="summary"><span>Глубина</span><strong id="faceDepth">–</strong></div></div>
   <div class="card"><div class="card-title">Программа ЧПУ</div><pre class="code" id="faceCode"></pre><div class="result-actions"><button class="btn" onclick="copyCode()">Скопировать</button><button class="btn secondary" onclick="downloadCode()">Скачать .nc</button></div></div>
@@ -221,7 +220,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 </section>
 
 <section class="screen" data-result-panel="drill" id="drillProgResult">
-  <button class="back" onclick="go('drillScreen')">← Изменить</button>
+
   <div class="heading"><h1>Программа сверления</h1><p class="lead">Проверьте параметры и полученный код.</p></div>
   <div class="card"><div class="card-title">Расположение отверстий</div><svg id="drillPlot" class="plot" viewBox="0 0 320 210" role="img" aria-label="Расположение отверстий"></svg><div class="summary"><span>Операция</span><strong id="drillOperation">–</strong></div><div class="summary"><span>Инструмент</span><strong id="drillTool">–</strong></div><div class="summary"><span>Количество отверстий</span><strong id="drillCount">–</strong></div><div class="summary"><span>Глубина</span><strong id="drillDepth">–</strong></div></div>
   <div class="card"><div class="card-title">Программа ЧПУ</div><pre class="code" id="drillCode"></pre><div class="result-actions"><button class="btn" onclick="copyCode()">Скопировать</button><button class="btn secondary" onclick="downloadCode()">Скачать .nc</button></div></div>
@@ -239,7 +238,6 @@ let current='home',lastCode='',lastKind='hole',holeIndex=0,drillIndex=0,drillMod
 const fmt=n=>Number(Number(n).toFixed(3)).toString();
 function val(id){const n=Number($(id).value);if(!Number.isFinite(n))throw Error('Проверьте заполнение числовых полей.');return n}
 function positive(id,label){const n=val(id);if(n<=0)throw Error('Поле «'+label+'» должно быть больше нуля.');return n}
-function go(id){const el=$(id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})}
 function chooseMode(mode){current=mode;document.querySelectorAll('[data-mode-panel]').forEach(s=>s.classList.toggle('mode-visible',s.dataset.modePanel===mode));document.querySelectorAll('[data-result-panel]').forEach(s=>s.classList.remove('result-visible'));document.querySelectorAll('.chip').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));window.scrollTo({top:0,behavior:'instant'})}
 function pointCard(type,x=0,y=0,d=30){const n=type==='hole'?++holeIndex:++drillIndex;const id='point_'+type+'_'+n;const el=document.createElement('div');el.className='point';el.dataset.type=type;el.innerHTML='<div class="point-head"><span>'+(type==='hole'?'Отверстие ':'Точка ')+n+'</span><button class="remove" type="button" aria-label="Удалить">×</button></div><div class="point-grid"><div class="field"><label for="'+id+'_x">X, мм</label><input id="'+id+'_x" type="number" step=".001" value="'+x+'" data-x inputmode="decimal"></div><div class="field"><label for="'+id+'_y">Y, мм</label><input id="'+id+'_y" type="number" step=".001" value="'+y+'" data-y inputmode="decimal"></div>'+(type==='hole'?'<div class="field" style="grid-column:1/-1"><label for="'+id+'_d">Диаметр отверстия, мм</label><input id="'+id+'_d" type="number" min=".1" step=".1" value="'+d+'" data-d inputmode="decimal"></div>':'')+'</div>';el.querySelector('.remove').onclick=()=>{const parent=el.parentElement;if(parent.children.length>1)el.remove();else showStatus(type==='hole'?'millStatus':'drillStatus','Оставьте хотя бы одну точку.',true)};return el}
 function addHole(x=0,y=0,d=30){$('millPointList').appendChild(pointCard('hole',x,y,d))}
