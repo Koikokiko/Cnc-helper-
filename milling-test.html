@@ -95,10 +95,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
   </div>
   <div class="card">
     <div class="card-title">Коррекция радиуса</div>
-    <div class="segment" id="m_comp">
-      <button class="active" type="button" data-value="G40" onclick="selectComp(this)">G40 · выкл.</button>
-    </div>
-    <p class="note">В этой тестовой версии радиус фрезы рассчитывается программой по её диаметру. G41/G42 пока не включены, чтобы не выдавать непроверенный код.</p>
+    <p class="note"><strong>G40 · выключена.</strong> В этой тестовой версии радиус фрезы рассчитывается программой по её диаметру. G41/G42 пока не включены, чтобы не выдавать непроверенный код.</p>
   </div>
 </section>
 
@@ -250,7 +247,6 @@ function addDrill(x=0,y=0){$('drillPointList').appendChild(pointCard('drill',x,y
 function getPoints(type){const parent=$(type==='hole'?'millPointList':'drillPointList');return [...parent.querySelectorAll('.point')].map(el=>({x:Number(el.querySelector('[data-x]').value),y:Number(el.querySelector('[data-y]').value),d:el.querySelector('[data-d]')?Number(el.querySelector('[data-d]').value):null})).map(p=>{if(!Number.isFinite(p.x)||!Number.isFinite(p.y))throw Error('Проверьте координаты X и Y.');return p})}
 function showStatus(id,msg,error=false){$(id).textContent=msg;$(id).style.color=error?'var(--danger)':'var(--ok)'}
 function setDir(d){direction=d;$('dirG3').classList.toggle('active',d==='G3');$('dirG2').classList.toggle('active',d==='G2')}
-function selectComp(b){document.querySelectorAll('#m_comp button').forEach(x=>x.classList.toggle('active',x===b))}
 function setDrillMode(m){drillMode=m;$('d_manual').classList.toggle('active',m==='manual');$('d_circle').classList.toggle('active',m==='circle');$('d_manual_box').classList.toggle('hidden',m!=='manual');$('d_circle_box').classList.toggle('hidden',m!=='circle')}
 function common(prefix){const t=positive(prefix+'_t','Номер инструмента');if(!Number.isInteger(t))throw Error('Номер инструмента должен быть целым числом.');const dia=positive(prefix+(prefix==='d'?'_dia':'_tool'),'Диаметр инструмента');const rpm=positive(prefix+(prefix==='d'?'_rpm':prefix==='f'?'_rpm':'_rpm'),'Обороты');const feed=positive(prefix+'_feed','Подача');return{t,dia,rpm,feed}}
 function header(c,wcs,safe,comment){const a=['%','(CNC HELPER TEST - ПРОВЕРИТЬ ПЕРЕД ЗАПУСКОМ)'];if(comment)a.push('('+comment.replace(/[()]/g,'').slice(0,60)+')');a.push('G90 G17 G21 G40 G49 G80',wcs,'T'+c.t+' M06','S'+fmt(c.rpm)+' M03','G00 G43 H'+c.t+' Z'+fmt(safe),'M08');return a}
