@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.00 | Claude Sonnet 5.5 | 06.12.2026 | Единый стиль всего приложения по тестовой вкладке «Фрезерование» (ветка test-milling-linear): плоский фон #050506, прозрачные карточки с тонкой рамкой, поля-таблетки с белой рамкой в фокусе, главная кнопка светлая, остальные тёмные, выбор — плотная рамка и жирный текст (не только цвет), акцент #4b90d0 только для ссылок и значков. Переключатель «+ / −» — таблетка со светлой плашкой; постоянный «−» у глубины — круглая метка; выбор нулевой точки в торцевании и календарь графика — плоские, без свечения; 3D Viewer: «Пуск» светлый, луч на кнопке убран. Всё одним блоком <style id="linear-skin"> в конце стилей: чтобы вернуть прежний вид, удалить его. Разметка и расчёты не менялись, кроме метки «−» у глубины. Откат: ветка backup-v145-01-before-linear. Не проверено на iPhone.
   v145.01 | Claude Sonnet 5.5 | 05.12.2026 | Меню «Открыть программу», «Открыть модель» и списки из Local storage уезжали вниз за экран (было и в v144.07): анимация появления экрана оставляла transform. Теперь .screen.active — backwards. Стол и шпиндель: кнопки «Стол» и «Шпиндель» есть и в просмотре (и на полном экране); из-под стола и вблизи не пропадают, а бледнеют; после выбора низа и поворота дорисовываются без касания. Во время пуска вращение не рисует кадр дважды, движение шпинделя не пересчитывает карту глубины.
   v145.00 | Claude Sonnet 5.5 | 05.12.2026 | 3D Viewer: привязка модели сделана заново, старое обнуление (мастер, профили, ручные смещения) удалено. Одна панель «Обнуление»: станок №1–7, низ, разворот (грань или два отверстия), Z0, X0, Y0 касанием. Несколько операций на модель (удержание вкладки — копия, ✕ — удалить), нули G54–G59, у каждой вкладки программы своя операция; операции сохраняются с моделью. Схема стола и полупрозрачный шпиндель вокруг детали; на №6 поворотный стол справа. Старые привязки не переносятся. «Обнуление» (расчёты) и «Выравнивание стола» не менялись. Направление и центр поворотных осей проверить на станке. Копия прежней версии — ветка backup-v144-before-bind.
   v144.07 | GPT-6 | 04.12.2026 | 3D Viewer: добавлен отдельный профиль Haas 3YT без поворотных осей; привязка модели по плоскостям X/Y/Z и центру отверстия, сохранение профиля вместе с привязкой. Telegram-бот и обычное обнуление не менялись.
@@ -150,7 +151,7 @@ v142.20 | Claude Sonnet 5.5 | 23.11.2026 | Фрезерование отверс
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="CNC">
-<meta name="theme-color" content="#111316">
+<meta name="theme-color" content="#050506">
 <meta name="description" content="CNC Helper — инструменты и справочник для работы на станках ЧПУ">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
@@ -2160,6 +2161,165 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{
 .ob-wcs-row button.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent)}
 .menu-btn.picked{border-color:var(--accent-line);background:var(--accent-soft)}
 </style>
+<style id="linear-skin">
+/* ═══ v146.00 · Единый стиль (по тестовой вкладке «Фрезерование», ветка test-milling-linear) ═══
+   Только оформление: токены, поля, кнопки, карточки, переключатели, шапки, окна.
+   Расчёты, логика станка и 3D не менялись. Блок стоит последним в <style>: чтобы вернуть
+   прежний вид, достаточно удалить его целиком. Новые значения брать из токенов ниже. */
+
+:root{
+  --bg:#050506;
+  --surface:#050506; --surface-2:#16171a; --surface-3:#1f2125;
+  --card:#050506; --card2:#16171a; --card3:#1f2125;
+  --input:#0c0d0e; --sheet:#0e0f12;
+  --line:#30333a; --border:#30333a; --line-strong:#626b78; --line-soft:#2b2d32;
+  --text:#f4f5f7; --text-2:#b1b5bd; --muted:#9297a1;
+  --accent:#4b90d0; --accent-dark:#3b78b3;
+  --accent-soft:rgba(75,144,208,.16); --accent-line:rgba(75,144,208,.45);
+  --on-accent:#06121d;
+  --success:#70c7a2; --error:#dc8585; --warn:#d8b36a;
+  --steel-1:#e8e9eb; --steel-2:#aeb3bc; --steel-3:#8a909b; --steel-glow:#4b90d0;
+  --btn:#e8e9eb; --on-btn:#101114;
+  --r:16px; --r-sm:12px; --r-field:18px; --r-pill:999px;
+}
+
+html,body{background:#050506 !important}
+body{background:#050506 !important;font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,sans-serif;letter-spacing:0}
+body::before{display:none !important}
+::selection{background:rgba(75,144,208,.30);color:#fff}
+
+/* ── заголовки и подписи ── */
+header{text-align:left}
+header h1,.brand h1{font-size:1.9rem;font-weight:650;letter-spacing:-.035em;line-height:1.12}
+header p{color:var(--muted);font-size:.88rem;margin-top:7px}
+.section-title{color:var(--text);font-size:13px;font-weight:650;letter-spacing:0;text-transform:none;margin:0 0 8px}
+.section-title::after{display:none !important}
+label{color:var(--text-2);font-size:13px;font-weight:400;padding-left:13px}
+.subtle-note,.hint,.note{color:var(--muted);font-size:12px;line-height:1.5}
+.back{color:#c5c8ce !important;min-height:44px;font-size:.95rem;font-weight:500;margin-bottom:8px}
+.op-name,.point-card .ptitle{color:var(--text) !important}
+.point-card .ptitle{font-size:13px;font-weight:500;color:var(--muted) !important}
+
+/* ── поверхности: прозрачные карточки с тонкой рамкой ── */
+.card,.point-card,.menu-btn,.op-btn,.ren-cycle-option,.prog-folder,.file-row,
+.help-details,.machine-row,.comment-panel,.cloud-management-item,.parts-setup,
+.parts-row,.bug-item,.ct-item,.ct-head{
+  background:transparent !important;background-image:none !important;
+  border:1px solid var(--line) !important;box-shadow:none !important;
+  -webkit-backdrop-filter:none !important;backdrop-filter:none !important;
+}
+.card{border-radius:16px !important;padding:14px;margin-bottom:10px}
+.point-card{border-radius:12px !important;padding:12px}
+.file-row{border-radius:12px !important}
+.help-details{border-radius:12px !important}
+.menu-btn,.op-btn,.ren-cycle-option{border-radius:14px !important}
+.menu-btn .icon-box,.op-btn .icon-box,.ren-cycle-option .icon-box{
+  background:transparent !important;border:1px solid #42464e !important;border-radius:10px !important;color:#c5cbd4 !important}
+.menu-btn:active,.op-btn:active,.ren-cycle-option:active,.mini-op:active,.mode-choice:active{background:#22252a !important}
+.menu-btn.picked{border-color:#aab0b9 !important;background:#25282e !important}
+
+/* ── поля ввода ── */
+select,input[type="text"],input[type="number"],input[type="search"],textarea,
+.ios-large-input,.ios-large-select,.mill-point-input,.cloud-pick-search{
+  background-color:var(--input) !important;border:1px solid var(--line-strong) !important;
+  border-radius:var(--r-field) !important;color:var(--text) !important;box-shadow:none !important;
+  min-height:44px;padding:0 13px;font-size:16px;
+}
+textarea{padding:10px 13px;min-height:76px}
+select:focus,input:focus,textarea:focus,.ios-large-input:focus,.ios-large-select:focus,.mill-point-input:focus{
+  border-color:#fff !important;box-shadow:none !important;outline:none !important}
+input::placeholder,textarea::placeholder{color:#9297a1}
+select,.ios-large-select,.point-card select.mill-point-input{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%239297a1' stroke-width='1.5'/%3E%3C/svg%3E") !important;
+  background-repeat:no-repeat !important;background-position:right 14px center !important;background-size:12px 8px !important;
+  padding-right:34px}
+
+/* строка со знаком «+/−»: рамка общая, знак — круглая кнопка слева, в поле только цифры */
+.row.ob-field{background:var(--input) !important;border:1px solid var(--line-strong);border-radius:var(--r-field);padding:0 6px 0 4px}
+.row.ob-field:focus-within{border-color:#fff}
+.row.ob-field input[type="text"]{min-height:42px;padding:0 6px}
+.ob-sign,.sign-btn{border-radius:50% !important;background:#17191d !important;border:1px solid var(--line-strong) !important;color:#c5c8ce !important}
+.ob-sign.active,.sign-btn:active{background:#e8e9eb !important;color:#101114 !important;border-color:#e8e9eb !important}
+.ob-fixed{background:#17191d;color:#c5c8ce;border:1px solid var(--line-strong);border-radius:50%}
+
+/* ── кнопки: одна главная светлая, остальные тёмные ── */
+.btn{
+  background:var(--btn) !important;color:var(--on-btn) !important;border:1px solid var(--btn) !important;
+  border-radius:var(--r-pill) !important;min-height:50px;padding:12px 16px;font-size:15px;font-weight:650;
+  letter-spacing:0;box-shadow:none !important;background-image:none !important}
+.btn:active{background:#cfd1d4 !important;transform:scale(.99)}
+.btn-secondary{background:#1b1d21 !important;color:var(--text) !important;border:1px solid var(--line-strong) !important}
+.btn-secondary:active{background:#25282e !important}
+.btn-add{background:transparent !important;border:1px dashed var(--line-strong) !important;color:var(--text) !important}
+
+/* ── переключатели и выбор ── */
+.mode-choice,.mini-op,.cloud-extra button,.gc-zero-grid button,.cloud-tabs button,.gc-ed-tabs button,.sgn button,.ob-wcs-row button{
+  background:#101114 !important;border:1px solid var(--line-strong) !important;color:var(--muted) !important;
+  border-radius:10px !important;box-shadow:none !important;background-image:none !important}
+.mode-choice.active,.mini-op.active,.gc-zero-row .gc-zero-side.active,.gc-zero-more.active,
+.cloud-tabs button.on,.gc-ed-source-actions button.on,.gc-wcs button.sel,.gc-ed-tabs button.sel,.ob-wcs-row button.on,.sgn button.on{
+  background:#25282e !important;border-color:#aab0b9 !important;color:var(--text) !important;
+  font-weight:650;box-shadow:inset 0 0 0 1px #aab0b9 !important}
+
+/* ── результат и код ── */
+.result-box{background:#0c0d0f !important;border:1px solid var(--line) !important;border-radius:12px !important;color:#d4d8df !important;box-shadow:none !important}
+
+/* ── окна, шторки, меню: сплошной фон ── */
+.sheet,.gc-zero-card,.bug-card,.cloud-setup-card,.dlg,.nc-ask-box,.gc-ed-menu{
+  background:var(--sheet) !important;border:1px solid var(--line) !important;box-shadow:0 24px 60px rgba(0,0,0,.55) !important}
+.sheet{border-radius:20px 20px 0 0 !important;border-bottom:0 !important}
+.gc-zero-card,.bug-card,.cloud-setup-card,.dlg,.nc-ask-box{border-radius:18px !important}
+.gc-zero-card button,.cloud-pick-list button{background:#101114 !important;border:1px solid var(--line-strong) !important;box-shadow:none !important}
+.sheet-grab{background:#3a3d44}
+.hist-btn,.bug-fab,.parts-refresh{background:#17191d !important;border:1px solid var(--line-strong) !important;color:#aeb3bc !important}
+.hist-btn.has,.bug-fab.has{background:#25282e !important;border-color:#aab0b9 !important;color:var(--text) !important}
+#gcFsDock{background:rgba(14,15,18,.82) !important;border:1px solid var(--line) !important}
+.cnc-toast{background:rgba(14,15,18,.97);border:1px solid var(--line);border-radius:14px}
+
+/* ── состояния: видимый фокус для клавиатуры, меньше движения ── */
+button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px solid #e8e9eb;outline-offset:2px}
+.screen.active{animation:cncScreenIn .16s ease-out backwards}
+/* постоянный «−» перед полем глубины: круглая метка того же вида, что кнопка знака */
+.fixed-minus{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:#17191d;border:1px solid var(--line-strong);color:#c5c8ce;font-size:1.3rem;font-weight:700;line-height:1}
+
+/* выбор нулевой точки заготовки (торцевание) */
+.origin-rect{border:1px solid var(--line-strong) !important;background:transparent !important;border-radius:12px !important}
+.origin-dot{border:2px solid var(--line-strong) !important;background:#17191d !important;box-shadow:none !important}
+.origin-dot.active{background:#e8e9eb !important;border-color:#e8e9eb !important;box-shadow:none !important}
+
+/* календарь графика: плоские дни, рабочий день светлой плашкой */
+.sh-cal th{color:var(--muted)}
+.sh-day{border-radius:12px}
+.sh-work{background:#e8e9eb !important;color:#101114 !important;font-weight:650;box-shadow:none !important}
+.sh-work.sh-weekend{background:#aab0b9 !important}
+.sh-today{border-color:#fff !important}
+.sh-mark{border-color:#fff !important}
+/* подписи в две колонки: поля выровнены по нижнему краю, даже если подпись в две строки */
+.grid2>.field{display:flex;flex-direction:column}
+.grid2>.field:not(:has(.mill-lbl)){justify-content:flex-end}
+/* переключатель «+ / −»: таблетка, светлая подвижная плашка под выбранным знаком */
+.sgn{border:1px solid var(--line-strong) !important;border-radius:999px !important;background:#101114}
+.sgn::before{background:#e8e9eb !important;border-radius:999px}
+.sgn button{background:transparent !important;border:0 !important;box-shadow:none !important;color:var(--muted) !important;border-radius:999px !important;min-width:38px;min-height:40px}
+.sgn button.on{background:transparent !important;color:#101114 !important;box-shadow:none !important;font-weight:700}
+.mill-lbl{min-height:40px;padding-left:13px}
+.mill-lbl label{padding-left:0}
+/* 3D Viewer: те же кнопки, что везде (главная светлая, остальные тёмные, выбранная с плотной рамкой) */
+#gcodeView .gc-ctl button,#gcodeView .gc-fs-row button,#gcodeView .gc-act,#gcodeView .gc-more-btn,#gcodeView .gc-back-min,#gcodeView select{
+  background:#17191d !important;border:1px solid var(--line-strong) !important;color:var(--text) !important;box-shadow:none !important;background-image:none}
+#gcodeView select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%239297a1' stroke-width='1.5'/%3E%3C/svg%3E") !important;background-repeat:no-repeat !important;background-position:right 12px center !important;background-size:12px 8px !important;padding-right:30px}
+#gcodeView .gc-ctl button.active,#gcodeView .gc-fs-row button.active,#gcodeView .gc-ctl button.on,#gcodeView .gc-fs-row button.on{
+  background:#25282e !important;border-color:#aab0b9 !important;box-shadow:inset 0 0 0 1px #aab0b9 !important;font-weight:650}
+#gcodeView button.primary,#gcodeView #gcPlay,#gcodeView #gcPlayFs,#gcodeView .cnc3d-controls button.primary,#gcodeView.gc-fs .gc-fs-bottom button.primary{background:var(--btn) !important;background-image:none !important;color:var(--on-btn) !important;border-color:var(--btn) !important;font-weight:650;box-shadow:none !important}
+#gcodeView #gcPlay:active,#gcodeView #gcPlayFs:active{background:#cfd1d4 !important}
+#gcodeView #gcPlay.gc-beam::after{display:none !important}
+#gcodeView button.primary::before,#gcodeView button.primary::after{display:none !important}
+#gcodeView .gc-expand,#gcodeView .gc-code-exp{background:rgba(14,15,18,.82) !important;border:1px solid var(--line-strong) !important;color:var(--text) !important}
+
+/* шаги «Обнуления»: точки светлые, подпись без капса */
+.ob-steps{text-transform:none;letter-spacing:0;font-size:12px;font-weight:500}
+.ob-dots i.on{background:#e8e9eb}
+</style>
 </head>
 <body>
 
@@ -2644,7 +2804,7 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{
       <div class="field"><label>Безопасная Z</label><input class="ios-large-input" id="m_safe" value="100" inputmode="decimal"></div>
       <div class="field"><label>Подход Z</label><input class="ios-large-input" id="m_clear" value="2" inputmode="decimal"></div>
     </div>
-    <div class="field"><label>Глубина Z, мм (всегда со знаком «−»)</label><div style="display:flex;align-items:center;gap:10px"><span style="flex:0 0 auto;font-size:1.7rem;font-weight:700;color:var(--accent);line-height:1">&minus;</span><input class="ios-large-input" id="m_depth" value="10" inputmode="decimal" style="flex:1;min-width:0"></div></div>
+    <div class="field"><label>Глубина Z, мм (всегда со знаком «−»)</label><div style="display:flex;align-items:center;gap:10px"><span class="fixed-minus" aria-hidden="true">&minus;</span><input class="ios-large-input" id="m_depth" value="10" inputmode="decimal" style="flex:1;min-width:0"></div></div>
     <div class="grid2">
       <div class="field"><label>Подача F</label><input class="ios-large-input" id="m_feed" value="300" inputmode="decimal"></div>
       <div class="field"><label>Обороты</label><input class="ios-large-input" id="m_rpm" value="3000" inputmode="numeric"></div>
@@ -12445,7 +12605,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v145.01',APP_DATE='05.12.2026';
+var APP_VERSION='v146.00',APP_DATE='06.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
