@@ -5,63 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#050506">
 <title>CNC Helper: Фрезерование · тест</title>
-<style>
-/* UI direction: ENERGY 2 / RHYTHM 2 / MOTION 1. Compact CNC workflow, restrained grouping, motion only for short state changes. */
-:root{color-scheme:dark;--bg:#050506;--card:rgba(21,22,25,.60);--card2:rgba(27,29,33,.60);--line:#2b2d32;--text:#f4f5f7;--muted:#9297a1;--accent:#4b90d0;--warn:#d8b36a;--danger:#dc8585;--ok:#70c7a2}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{min-height:100%;background:var(--bg);-webkit-text-size-adjust:100%}
-body{margin:0;min-height:100vh;min-height:100dvh;background:#050506;color:var(--text);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,sans-serif}
-button,input,select,textarea{font:inherit}
-button{touch-action:manipulation;cursor:pointer}button:disabled{cursor:not-allowed}
-.app{width:min(100%,620px);min-height:100vh;min-height:100dvh;margin:0 auto;padding:0 16px calc(28px + env(safe-area-inset-bottom))}
-.topbar{height:58px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20;background:#050506ed;padding-top:env(safe-area-inset-top);backdrop-filter:blur(16px)}
-.mode-tabs{position:sticky;top:58px;z-index:19;display:flex;gap:8px;overflow-x:auto;padding:12px 0 10px;background:#050506ed;border-bottom:0;backdrop-filter:blur(16px);scrollbar-width:none}.mode-tabs::-webkit-scrollbar{display:none}.chip{flex:0 0 auto;min-height:44px;padding:0 15px;border:1px solid #626b78;border-radius:999px;background:#17191d;color:#aeb3bc;font-size:13px;font-weight:600;white-space:nowrap}.chip.active{background:#e8e9eb;color:#101114;border-color:#e8e9eb}.screen .heading{margin-bottom:16px}
-.brand{font-size:13px;font-weight:700;letter-spacing:.08em}.brand span{color:var(--muted);font-weight:400}
-.test-tag{font-size:11px;color:var(--warn);border:1px solid #55462b;border-radius:18px;padding:4px 9px}
-.hidden{display:none!important}
-.screen{display:none;padding:18px 0 12px}.screen.mode-visible{display:block;animation:show .16s ease-out}.screen.result-visible{display:block;animation:show .16s ease-out}.screen.mode-visible + .screen.mode-visible{padding-top:2px}
-@keyframes show{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}
-.heading{margin:0 0 20px}.heading h2.section-heading{font-size:24px;line-height:1.15;letter-spacing:-.03em;font-weight:650;margin:0 0 7px}.eyebrow{font:11px ui-monospace,monospace;letter-spacing:.09em;color:var(--muted);text-transform:uppercase;margin-bottom:8px}
-h1{font-size:30px;line-height:1.12;letter-spacing:-.035em;font-weight:650;margin:0 0 7px}h2{font-size:15px;font-weight:650;margin:0 0 14px}
-.lead{font-size:14px;color:var(--muted);margin:0}
-.card{background:transparent;border:1px solid #30333a;border-radius:16px;padding:14px;margin:0 0 10px}
-.card-title{font-size:13px;font-weight:650;margin:0 0 6px}
-.field{min-width:0;margin:0 0 6px}.field:last-child{margin-bottom:0}
-label{display:block;color:#b1b5bd;font-size:13px;margin:0 0 3px;padding-left:13px}
-input,select,textarea{display:block;width:100%;min-width:0;height:44px;border:1px solid #626b78;border-radius:18px;background:rgba(27,29,33,.28);color:var(--text);padding:0 13px;font-size:16px;appearance:none;-webkit-appearance:none}
-textarea{padding:10px 12px;min-height:76px;border-radius:18px;resize:vertical}
-input:focus,select:focus,textarea:focus{outline:none;border:1px solid #fff;box-shadow:none;-webkit-box-shadow:none}button:focus-visible{outline:none;box-shadow:none;border-color:#c8cbd1}
-input::placeholder,textarea::placeholder{color:#9297a1}
-select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%239297a1' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:34px}
-.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 11px}.grid2>.field{display:flex;flex-direction:column;align-self:stretch;min-width:0}.grid2>.field>label{min-height:36px;display:flex;align-items:flex-end;line-height:1.25;white-space:normal;overflow-wrap:anywhere;word-break:normal}
-.note{font-size:12px;color:var(--muted);line-height:1.5;margin:10px 0 0}
-.note.warn{color:var(--warn)}
-.btn{width:100%;min-height:50px;border-radius:999px;border:1px solid #e8e9eb;background:#e8e9eb;color:#101114;font-size:15px;font-weight:650;padding:12px 16px;margin:8px 0 0}
-.btn.secondary{background:#1b1d21;border-color:#626b78;color:var(--text)}
-.btn.tertiary{background:transparent;border-color:#626b78;color:#c5c8ce}
-.btn:active{transform:scale(.99)}
-.ops{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.op{min-height:116px;border:1px solid #30333a;background:transparent;border-radius:14px;color:var(--text);text-align:left;padding:15px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;font-size:15px;font-weight:600}
-.op:active{background:#22252a}.op-icon{width:32px;height:32px;border:1px solid #42464e;border-radius:10px;display:grid;place-items:center;color:#c5cbd4;font-size:17px}
-.point{border:1px solid #30333a;background:transparent;border-radius:12px;padding:12px;margin:10px 0}
-.point-head{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:9px}
-.point-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-.point .field{margin:0}.point input{min-height:48px}
-.remove{border:0;border-radius:10px;background:transparent;color:#b1b5bd;font-size:22px;min-width:44px;min-height:44px}
-.segment{display:grid;grid-template-columns:1fr 1fr;gap:7px}
-.segment button{min-height:44px;border:1px solid #626b78;border-radius:10px;background:#101114;color:var(--muted);font-size:14px}
-.segment button.active{border-color:#aab0b9;color:var(--text);background:#25282e}
-.screen-actions{padding-top:6px}
-.result-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.result-actions .btn{margin:0}
-.code{white-space:pre;overflow:auto;max-height:52vh;background:#0c0d0f;border:1px solid #30333a;border-radius:12px;padding:14px;color:#d4d8df;font:13px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace;overscroll-behavior:contain}
-.plot{width:100%;height:auto;display:block;background:#0c0d0f;border:1px solid #30333a;border-radius:12px}
-.summary{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #2b2d32;font-size:13px}.summary:last-child{border:0}.summary span{color:var(--muted)}.summary strong{text-align:right;font-weight:600}
-.status{font-size:13px;color:var(--ok);min-height:22px;margin:8px 0}
-.footer{text-align:center;color:#9297a1;font-size:11px;padding:22px 0 4px}
-@media(max-width:370px){.app{padding-left:12px;padding-right:12px}.card{padding:13px}.grid2{gap:0 8px}.grid2>.field>label{min-height:42px}h1{font-size:28px}.op{padding:12px}}
-@media(hover:hover){button:hover:not(:disabled){filter:brightness(1.1)}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
+<link rel="stylesheet" href="./style.css">
 </head>
 <body>
 <div class="app">
