@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#050506">
-<title>CNC Helper — Фрезерование · тест</title>
+<title>CNC Helper: Фрезерование · тест</title>
 <style>
+/* UI direction: ENERGY 2 / RHYTHM 2 / MOTION 1. Compact CNC workflow, restrained grouping, motion only for short state changes. */
 :root{color-scheme:dark;--bg:#050506;--card:rgba(21,22,25,.60);--card2:rgba(27,29,33,.60);--line:#2b2d32;--text:#f4f5f7;--muted:#9297a1;--accent:#4b90d0;--warn:#d8b36a;--danger:#dc8585;--ok:#70c7a2}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{min-height:100%;background:var(--bg);-webkit-text-size-adjust:100%}
@@ -31,7 +32,7 @@ label{display:block;color:#b1b5bd;font-size:13px;margin:0 0 7px}
 input,select,textarea{display:block;width:100%;min-width:0;height:50px;border:1px solid #626b78;border-radius:11px;background:rgba(27,29,33,.28);color:var(--text);padding:0 13px;font-size:16px;appearance:none;-webkit-appearance:none}
 textarea{padding:12px;min-height:82px;resize:vertical}
 input:focus,select:focus,textarea:focus{border-color:var(--accent)}input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-input::placeholder,textarea::placeholder{color:#656b75}
+input::placeholder,textarea::placeholder{color:#9297a1}
 select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%239297a1' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:34px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 11px}.grid2>.field{display:flex;flex-direction:column;align-self:stretch;min-width:0}.grid2>.field>label{min-height:54px;display:flex;align-items:flex-end;line-height:1.25;white-space:normal;overflow-wrap:anywhere;word-break:normal}
 .note{font-size:12px;color:var(--muted);line-height:1.5;margin:10px 0 0}
@@ -57,14 +58,15 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 .plot{width:100%;height:auto;display:block;background:#0c0d0f;border:1px solid #30333a;border-radius:12px}
 .summary{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #2b2d32;font-size:13px}.summary:last-child{border:0}.summary span{color:var(--muted)}.summary strong{text-align:right;font-weight:600}
 .status{font-size:13px;color:var(--ok);min-height:22px;margin:8px 0}
-.footer{text-align:center;color:#656a73;font-size:11px;padding:22px 0 4px}
+.footer{text-align:center;color:#9297a1;font-size:11px;padding:22px 0 4px}
 @media(max-width:370px){.app{padding-left:12px;padding-right:12px}.card{padding:13px}.grid2{gap:0 8px}.grid2>.field>label{min-height:60px}h1{font-size:28px}.op{padding:12px}}
+@media(hover:hover){button:hover:not(:disabled){filter:brightness(1.1)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div class="app">
-<div class="topbar"><div class="brand">CNC <span>HELPER</span></div><div class="test-tag">ТЕСТОВАЯ ВЕРСИЯ</div></div>
+<header class="topbar"><div class="brand">CNC <span>HELPER</span></div><div class="test-tag">ТЕСТОВАЯ ВЕРСИЯ</div></header>
 <nav class="mode-tabs" aria-label="Режим обработки"><button class="chip active" type="button" data-mode="hole" onclick="chooseMode('hole')">Отверстия</button><button class="chip" type="button" data-mode="face" onclick="chooseMode('face')">Плоскость</button><button class="chip" type="button" data-mode="drill" onclick="chooseMode('drill')">Сверление</button></nav>
 <main class="workspace">
 
@@ -94,7 +96,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
   <div class="card">
     <div class="card-title">Коррекция радиуса</div>
     <div class="segment" id="m_comp">
-      <button class="active" type="button" data-value="G40" onclick="selectComp(this)">G40 — выкл.</button>
+      <button class="active" type="button" data-value="G40" onclick="selectComp(this)">G40 · выкл.</button>
     </div>
     <p class="note">В этой тестовой версии радиус фрезы рассчитывается программой по её диаметру. G41/G42 пока не включены, чтобы не выдавать непроверенный код.</p>
   </div>
@@ -107,8 +109,8 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
   <div class="card" style="margin-top:14px">
     <div class="card-title">Направление спирали</div>
     <div class="segment">
-      <button type="button" id="dirG3" class="active" onclick="setDir('G3')">G3 — против часовой</button>
-      <button type="button" id="dirG2" onclick="setDir('G2')">G2 — по часовой</button>
+      <button type="button" id="dirG3" class="active" onclick="setDir('G3')">G3 · против часовой</button>
+      <button type="button" id="dirG2" onclick="setDir('G2')">G2 · по часовой</button>
     </div>
     <div class="field" style="margin-top:13px"><label for="m_comment">Комментарий в программу</label><textarea id="m_comment" placeholder="Например: ДЕТАЛЬ 654 / ЧИСТОВОЙ ПРОХОД"></textarea></div>
   </div>
@@ -142,7 +144,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
       <div class="field"><label for="f_depth">Общий съём по Z, мм</label><input id="f_depth" type="number" min=".1" step=".1" value="1" inputmode="decimal"></div>
       <div class="field"><label for="f_zstep">Шаг по Z за один проход, мм</label><input id="f_zstep" type="number" min=".1" step=".1" value="1" inputmode="decimal"></div>
       <div class="field"><label for="f_ovl">Перекрытие, % от диаметра фрезы</label><input id="f_ovl" type="number" min="1" max="100" value="70" inputmode="decimal"></div>
-      <div class="field"><label for="f_run">Выход фрезы за край по X, мм</label><input id="f_run" type="number" min="0" step=".1" placeholder="Авто — половина диаметра" inputmode="decimal"></div>
+      <div class="field"><label for="f_run">Выход фрезы за край по X, мм</label><input id="f_run" type="number" min="0" step=".1" placeholder="Авто: половина диаметра" inputmode="decimal"></div>
     </div>
   </div>
   <div class="card">
@@ -206,7 +208,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 <section class="screen" data-result-panel="hole" id="millResult">
   <button class="back" onclick="go('millPoints')">← Изменить</button>
   <div class="heading"><h1>Программа фрезеровки</h1><p class="lead">Проверьте параметры и полученный код.</p></div>
-  <div class="card"><div class="card-title">Траектория</div><svg id="millPlot" class="plot" viewBox="0 0 320 210" role="img" aria-label="Траектория фрезеровки"></svg><div class="summary"><span>Операция</span><strong id="millOperation">—</strong></div><div class="summary"><span>Инструмент</span><strong id="millTool">—</strong></div><div class="summary"><span>Отверстия / проходы</span><strong id="millCount">—</strong></div><div class="summary"><span>Глубина</span><strong id="millDepth">—</strong></div></div>
+  <div class="card"><div class="card-title">Траектория</div><svg id="millPlot" class="plot" viewBox="0 0 320 210" role="img" aria-label="Траектория фрезеровки"></svg><div class="summary"><span>Операция</span><strong id="millOperation">–</strong></div><div class="summary"><span>Инструмент</span><strong id="millTool">–</strong></div><div class="summary"><span>Отверстия / проходы</span><strong id="millCount">–</strong></div><div class="summary"><span>Глубина</span><strong id="millDepth">–</strong></div></div>
   <div class="card"><div class="card-title">Программа ЧПУ</div><pre class="code" id="millCode"></pre><div class="result-actions"><button class="btn" onclick="copyCode()">Скопировать</button><button class="btn secondary" onclick="downloadCode()">Скачать .nc</button></div></div>
   <p class="note warn">Это тестовый генератор, а не проверенный постпроцессор. Не запускайте программу на станке без проверки всей траектории, инструмента, нулей, безопасных высот и команд для вашей системы ЧПУ.</p>
   <button class="btn secondary" onclick="chooseMode('hole')">В меню фрезерования</button>
@@ -215,7 +217,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 <section class="screen" data-result-panel="face" id="faceResult">
   <button class="back" onclick="go('faceScreen')">← Изменить</button>
   <div class="heading"><h1>Программа торцевания</h1><p class="lead">Проверьте параметры и полученный код.</p></div>
-  <div class="card"><div class="card-title">Траектория</div><svg id="facePlot" class="plot" viewBox="0 0 320 210" role="img" aria-label="Траектория торцевания"></svg><div class="summary"><span>Операция</span><strong id="faceOperation">—</strong></div><div class="summary"><span>Инструмент</span><strong id="faceTool">—</strong></div><div class="summary"><span>Отверстия / проходы</span><strong id="faceCount">—</strong></div><div class="summary"><span>Глубина</span><strong id="faceDepth">—</strong></div></div>
+  <div class="card"><div class="card-title">Траектория</div><svg id="facePlot" class="plot" viewBox="0 0 320 210" role="img" aria-label="Траектория торцевания"></svg><div class="summary"><span>Операция</span><strong id="faceOperation">–</strong></div><div class="summary"><span>Инструмент</span><strong id="faceTool">–</strong></div><div class="summary"><span>Отверстия / проходы</span><strong id="faceCount">–</strong></div><div class="summary"><span>Глубина</span><strong id="faceDepth">–</strong></div></div>
   <div class="card"><div class="card-title">Программа ЧПУ</div><pre class="code" id="faceCode"></pre><div class="result-actions"><button class="btn" onclick="copyCode()">Скопировать</button><button class="btn secondary" onclick="downloadCode()">Скачать .nc</button></div></div>
   <p class="note warn">Это тестовый генератор, а не проверенный постпроцессор. Не запускайте программу на станке без проверки всей траектории, инструмента, нулей, безопасных высот и команд для вашей системы ЧПУ.</p>
   <button class="btn secondary" onclick="chooseMode('hole')">В меню фрезерования</button>
@@ -224,14 +226,14 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 <section class="screen" data-result-panel="drill" id="drillProgResult">
   <button class="back" onclick="go('drillScreen')">← Изменить</button>
   <div class="heading"><h1>Программа сверления</h1><p class="lead">Проверьте параметры и полученный код.</p></div>
-  <div class="card"><div class="card-title">Расположение отверстий</div><svg id="drillPlot" class="plot" viewBox="0 0 320 210" role="img" aria-label="Расположение отверстий"></svg><div class="summary"><span>Операция</span><strong id="drillOperation">—</strong></div><div class="summary"><span>Инструмент</span><strong id="drillTool">—</strong></div><div class="summary"><span>Количество отверстий</span><strong id="drillCount">—</strong></div><div class="summary"><span>Глубина</span><strong id="drillDepth">—</strong></div></div>
+  <div class="card"><div class="card-title">Расположение отверстий</div><svg id="drillPlot" class="plot" viewBox="0 0 320 210" role="img" aria-label="Расположение отверстий"></svg><div class="summary"><span>Операция</span><strong id="drillOperation">–</strong></div><div class="summary"><span>Инструмент</span><strong id="drillTool">–</strong></div><div class="summary"><span>Количество отверстий</span><strong id="drillCount">–</strong></div><div class="summary"><span>Глубина</span><strong id="drillDepth">–</strong></div></div>
   <div class="card"><div class="card-title">Программа ЧПУ</div><pre class="code" id="drillCode"></pre><div class="result-actions"><button class="btn" onclick="copyCode()">Скопировать</button><button class="btn secondary" onclick="downloadCode()">Скачать .nc</button></div></div>
   <p class="note warn">Это тестовый генератор, а не проверенный постпроцессор. Не запускайте программу на станке без проверки всей траектории, инструмента, нулей, безопасных высот и команд для вашей системы ЧПУ.</p>
   <button class="btn secondary" onclick="chooseMode('hole')">В меню фрезерования</button>
 </section>
 
 </main>
-<div class="footer">CNC HELPER · ТЕСТОВАЯ ВЕТКА · ОСНОВНОЕ ПРИЛОЖЕНИЕ НЕ ИЗМЕНЕНО</div>
+<footer class="footer">CNC HELPER · ТЕСТОВАЯ ВЕТКА · ОСНОВНОЕ ПРИЛОЖЕНИЕ НЕ ИЗМЕНЕНО</footer>
 </div>
 
 <script>
