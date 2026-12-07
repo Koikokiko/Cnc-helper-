@@ -64,6 +64,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  лаб-2 | GPT-6 | 07.12.2026 | Кнопка «Пуск» уменьшена до компактной ширины, кнопка скорости получила фиксированную ширину; нижняя навигация упрощена: фон слит с экраном, убрана тяжёлая активная плашка, выбранная вкладка отмечается тонкой линией. Откат: backup-lab-02-play-button-nav-style. Не проверено на iPhone.
   лаб-1 | GPT-6 | 07.12.2026 | Вариант А: постоянная панель просмотра, нижние вкладки «Файлы / Вид / Станок / Ещё», компактные выдвижные панели; управление программой и моделью собрано в «Файлы», настройки вида и станка разделены. 3D-движок и формат хранения не менялись. Откат: backup-lab-01-before-bottom-tabs. Не проверено на iPhone.
   v146.03 | Claude Sonnet 5.5 | 07.12.2026 | 3D Viewer (не полный экран): убрана общая подложка-рамка вокруг экрана и плашки у блоков (строка координат, плашка ползунка времени, «T50…», «Замечания», строки замечаний, панель ⚙); секции разделены тонкими линиями и отступами, рамка осталась только у окна с кодом; освободившееся место (около 30 px по ширине) занято, окно кода стало выше (до 34% высоты экрана, не больше 280 px); номер инструмента не синий. Откат: ветка backup-v146-02-before-flat. Не проверено на iPhone.
   v146.02 | Claude Sonnet 5.5 | 07.12.2026 | 3D Viewer, ⚙: убраны синие выделения (выбранные кнопки — плотная рамка и жирный текст, у переключателей «✓»; ползунки со светлым бегунком; заголовки секций без капса); «Яркость модели» стала ползунком в той же группе, что «Прозрачность», «Сглаживание», «Блеск» (id gcMdBr и логика те же). Откат: ветка backup-v146-01-before-settings. Не проверено на iPhone.
@@ -2427,6 +2428,73 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 @media(prefers-reduced-motion:reduce){
   #gcodeView:not(.gc-fs) .lab-panel{scroll-behavior:auto;}
 }
+
+/* lab-2: компактное управление и навигация в общей стилистике экрана */
+#gcodeView:not(.gc-fs) .lab-transport{
+  grid-template-columns:112px 44px 82px;
+  justify-content:start;
+  column-gap:8px;
+  row-gap:7px;
+}
+#gcodeView:not(.gc-fs) .lab-transport #gcPlay{
+  grid-column:1;
+  width:100%;
+  max-width:112px;
+  justify-self:start;
+  padding-left:12px;
+  padding-right:12px;
+}
+#gcodeView:not(.gc-fs) .lab-transport #gcResetBtn{grid-column:2;width:44px;}
+#gcodeView:not(.gc-fs) .lab-transport #gcSpeed{
+  grid-column:3;
+  width:82px;
+  min-width:82px;
+  padding-left:5px;
+  padding-right:5px;
+}
+#gcodeView:not(.gc-fs) .lab-transport .lab-quick-views{grid-column:1/-1;}
+#gcodeView:not(.gc-fs) .lab-bottom-nav{
+  background:#050506;
+  border-top:1px solid #30333a;
+  box-shadow:none;
+  padding:5px 12px calc(5px + env(safe-area-inset-bottom,0px));
+  gap:0;
+}
+#gcodeView:not(.gc-fs) .lab-bottom-nav button{
+  position:relative;
+  min-height:46px;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  color:#858b95;
+  font-size:12px;
+  font-weight:500;
+  transition:color .16s ease;
+}
+#gcodeView:not(.gc-fs) .lab-bottom-nav button[aria-expanded="true"]{
+  color:#f0f1f3;
+  background:transparent;
+  border:0;
+  font-weight:650;
+  box-shadow:none;
+}
+#gcodeView:not(.gc-fs) .lab-bottom-nav button[aria-expanded="true"]::after{
+  content:"";
+  position:absolute;
+  left:25%;
+  right:25%;
+  bottom:2px;
+  height:2px;
+  border-radius:2px;
+  background:#aab0b9;
+}
+@media(max-width:360px){
+  #gcodeView:not(.gc-fs) .lab-transport{grid-template-columns:104px 42px 78px;}
+  #gcodeView:not(.gc-fs) .lab-transport #gcPlay{max-width:104px;}
+  #gcodeView:not(.gc-fs) .lab-transport #gcResetBtn{width:42px;}
+  #gcodeView:not(.gc-fs) .lab-transport #gcSpeed{width:78px;min-width:78px;}
+}
+
 </style>
 
 </head>
@@ -12713,7 +12781,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.04-лаб',APP_DATE='07.12.2026';
+var APP_VERSION='v146.05-лаб',APP_DATE='07.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
