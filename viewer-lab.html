@@ -2417,6 +2417,8 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 #gcodeView:not(.gc-fs) .lab-panel .gc-alpha-row{margin-top:12px;}
 #gcodeView:not(.gc-fs) .lab-panel .gc-stock{grid-template-columns:repeat(2,minmax(0,1fr));}
 #gcodeView.gc-fs .lab-bottom-nav,#gcodeView.gc-fs .lab-panel,#gcodeView.gc-fs .lab-panel-scrim{display:none!important;}
+#gcodeView.gc-fs .lab-transport{display:none!important;}
+@media(min-width:600px){#gcodeView:not(.gc-fs) .lab-bottom-nav{left:50%;right:auto;width:min(100%,520px);transform:translateX(-50%);}#gcodeView:not(.gc-fs) .lab-panel{left:50%;right:auto;width:min(calc(100% - 20px),500px);transform:translateX(-50%);}}
 @media(max-width:360px){
   #gcodeView:not(.gc-fs) .gc-head-title{font-size:1.12rem;}
   #gcodeView:not(.gc-fs) .lab-panel-files .gc-top-acts{grid-template-columns:1fr;}
