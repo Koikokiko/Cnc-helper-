@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.03 | Claude Sonnet 5.5 | 07.12.2026 | 3D Viewer (не полный экран): убрана общая подложка-рамка вокруг экрана и плашки у блоков (строка координат, плашка ползунка времени, «T50…», «Замечания», строки замечаний, панель ⚙); секции разделены тонкими линиями и отступами, рамка осталась только у окна с кодом; освободившееся место (около 30 px по ширине) занято, окно кода стало выше (до 34% высоты экрана, не больше 280 px); номер инструмента не синий. Откат: ветка backup-v146-02-before-flat. Не проверено на iPhone.
   v146.02 | Claude Sonnet 5.5 | 07.12.2026 | 3D Viewer, ⚙: убраны синие выделения (выбранные кнопки — плотная рамка и жирный текст, у переключателей «✓»; ползунки со светлым бегунком; заголовки секций без капса); «Яркость модели» стала ползунком в той же группе, что «Прозрачность», «Сглаживание», «Блеск» (id gcMdBr и логика те же). Откат: ветка backup-v146-01-before-settings. Не проверено на iPhone.
   v146.01 | Claude Sonnet 5.5 | 06.12.2026 | Фрезерование: меню «Выберите операцию» убрано, вместо него вкладки сверху «Отверстия / Плоскость / Сверление» (на экранах параметров и списка отверстий; значения вкладок сохраняются при переключении); «Фрезерование» на главном открывает «Отверстия», «Назад» ведёт на главный. Убрана обводка у кнопок главного меню (и у карточек-списков на тёмной плитке) и у кнопок «Назад». Откат: ветка backup-v146-00-before-tabs. Не проверено на iPhone.
   v146.00 | Claude Sonnet 5.5 | 06.12.2026 | Единый стиль всего приложения по тестовой вкладке «Фрезерование» (ветка test-milling-linear): плоский фон #050506, прозрачные карточки с тонкой рамкой, поля-таблетки с белой рамкой в фокусе, главная кнопка светлая, остальные тёмные, выбор — плотная рамка и жирный текст (не только цвет), акцент #4b90d0 только для ссылок и значков. Переключатель «+ / −» — таблетка со светлой плашкой; постоянный «−» у глубины — круглая метка; выбор нулевой точки в торцевании и календарь графика — плоские, без свечения; 3D Viewer: «Пуск» светлый, луч на кнопке убран. Всё одним блоком <style id="linear-skin"> в конце стилей: чтобы вернуть прежний вид, удалить его. Разметка и расчёты не менялись, кроме метки «−» у глубины. Откат: ветка backup-v145-01-before-linear. Не проверено на iPhone.
@@ -2339,6 +2340,29 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 .gc-alpha-row input.gc-rng::-moz-range-thumb{background:#e8e9eb !important}
 .gc-axis-title{font-size:13px;font-weight:650;letter-spacing:0;text-transform:none;color:var(--text)}
 .gc-stock label,.gc-rng-name{color:var(--text-2)}
+/* 3D Viewer (обычный режим, не полный экран): без общей подложки и плашек; секции разделены воздухом и тонкими линиями,
+   рамка осталась только у окна с кодом. Освободившееся место отдано окну кода. */
+#gcodeView:not(.gc-fs) .cnc3d-card{background:transparent !important;border:0 !important;border-radius:0 !important;padding:0 !important;box-shadow:none !important;margin-bottom:6px}
+#gcodeView:not(.gc-fs) .cnc3d-timeline{background:transparent !important;border:0 !important;border-radius:0 !important;padding:0 !important;margin-top:8px}
+#gcodeView:not(.gc-fs) .gc-coords-line{background:transparent !important;border:0 !important;border-radius:0 !important;margin:6px 0 4px !important;padding:4px 0 !important;font-size:.78rem}
+#gcodeView:not(.gc-fs) .cnc3d-status{margin-top:4px}
+#gcodeView:not(.gc-fs) .gc-code-panel{margin:6px 0 8px !important;border-radius:12px}
+#gcodeView:not(.gc-fs) .gc-code-head{background:transparent !important}
+#gcodeView:not(.gc-fs) .gc-code-list{max-height:min(34vh,280px)}
+#gcodeView:not(.gc-fs) .gc-tool-name{background:transparent !important;border:0 !important;border-radius:0 !important;padding:0 !important;margin:6px 0 4px !important}
+#gcodeView:not(.gc-fs) .gc-tool-name-t,#gcodeView:not(.gc-fs) .gc-tool-name-op{display:inline}
+#gcodeView:not(.gc-fs) .gc-tool-name-t{color:var(--text) !important;margin-right:8px}
+#gcodeView:not(.gc-fs) .gc-tool-name-desc{display:block}
+#gcodeView:not(.gc-fs) .gc-check{background:transparent !important;border:0 !important;border-top:1px solid var(--line) !important;border-radius:0 !important;padding:12px 0 0 !important;margin:12px 0 0 !important}
+#gcodeView:not(.gc-fs) .gc-check h3{font-size:13px;font-weight:650;color:var(--text);margin:0 0 4px}
+#gcodeView:not(.gc-fs) .gc-issue{background:transparent !important;border:0 !important;border-bottom:1px solid var(--line) !important;border-radius:0 !important;margin:0 !important;padding:9px 0 !important;color:var(--text)}
+#gcodeView:not(.gc-fs) .gc-issue-row{gap:0}
+#gcodeView:not(.gc-fs) .gc-issue-row:last-child .gc-issue,#gcodeView:not(.gc-fs) .gc-issue-row:last-child .gc-issue-x{border-bottom:0 !important}
+#gcodeView:not(.gc-fs) .gc-issue-x{background:transparent !important;border:0 !important;border-bottom:1px solid var(--line) !important;border-radius:0 !important;margin:0 !important;color:var(--muted) !important;flex:0 0 40px}
+#gcodeView:not(.gc-fs) .gc-settings{background:transparent !important;border:0 !important;border-top:1px solid var(--line) !important;border-radius:0 !important;padding:12px 0 0 !important;margin-top:12px}
+#gcodeView:not(.gc-fs) .gc-model{border-top:1px solid var(--line)}
+#gcodeView:not(.gc-fs) .gc-tools{background:none !important;box-shadow:none !important;border:0 !important}
+#gcodeView:not(.gc-fs) .gc-tools:empty{display:none}
 </style>
 </head>
 <body>
@@ -12624,7 +12648,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.02',APP_DATE='07.12.2026';
+var APP_VERSION='v146.03',APP_DATE='07.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
