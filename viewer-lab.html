@@ -2386,7 +2386,7 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 #gcodeView:not(.gc-fs) .lab-transport #gcPlay{grid-column:1;min-height:46px;background:var(--btn,#e8e9eb);color:#111;border:0;border-radius:14px;font-weight:700;}
 #gcodeView:not(.gc-fs) .lab-transport #gcResetBtn,
 #gcodeView:not(.gc-fs) .lab-transport #gcSpeed{min-height:44px;border-radius:12px;background:#1b1d21;border:1px solid var(--line,#30333a);color:var(--text,#f4f5f7);text-align:center;}
-#gcodeView:not(.gc-fs) .lab-quick-views{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:7px;}
+#gcodeView:not(.gc-fs) .lab-quick-views{display:grid;grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:7px;}
 #gcodeView:not(.gc-fs) .lab-quick-views button{min-height:40px;padding:7px 5px;border-radius:12px;background:transparent;border:1px solid var(--line,#30333a);color:var(--text-2,#b1b5bd);font-size:13px;font-weight:600;}
 #gcodeView:not(.gc-fs) .lab-quick-views button.active{border-color:#aab0b9;color:var(--text,#f4f5f7);font-weight:700;box-shadow:inset 0 0 0 1px #aab0b9;}
 #gcodeView:not(.gc-fs) .lab-bottom-nav{position:fixed;z-index:1400;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:7px 10px calc(7px + env(safe-area-inset-bottom,0px));background:rgba(15,16,18,.98);border-top:1px solid #30333a;}
@@ -2410,7 +2410,7 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 #gcodeView:not(.gc-fs) .lab-panel-view .gc-ctl-views button{min-height:40px;flex:1;border-radius:11px;}
 #gcodeView:not(.gc-fs) .lab-panel-machine .gc-axis{margin:0;}
 #gcodeView:not(.gc-fs) .lab-machine-look{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
-#gcodeView:not(.gc-fs) .lab-machine-look button{min-height:44px;border-radius:12px;background:#1b1d21;border:1px solid #30333a;color:#f4f5f7;font-weight:600;}
+#gcodeView:not(.gc-fs) .lab-machine-look button{min-height:44px;border-radius:12px;background:#1b1d21;border:1px solid #30333a;color:#f4f5f7;font-weight:600;}\n#gcodeView:not(.gc-fs) .lab-machine-look button.active{background:#25282e;border-color:#aab0b9;box-shadow:inset 0 0 0 1px #aab0b9;}
 #gcodeView:not(.gc-fs) .lab-panel-more .gc-more-menu{display:block;position:static;min-width:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;}
 #gcodeView:not(.gc-fs) .lab-panel-more .gc-more-menu button{min-height:44px;padding:10px 4px;border-bottom:1px solid #30333a;border-radius:0;color:#f4f5f7;}
 #gcodeView:not(.gc-fs) .lab-panel-more .gc-more-menu button:last-child{border-bottom:0;}
@@ -12912,7 +12912,7 @@ if('serviceWorker' in navigator){
     if(menu)root.querySelector('.lab-panel-more .lab-panel-body').appendChild(menu);
     var look=document.createElement('div');look.className='lab-machine-look';
     [['Стол','table'],['Шпиндель','spindle']].forEach(function(item){
-      var b=document.createElement('button');b.type='button';b.textContent=item[0];b.addEventListener('click',function(){gcBLookToggle(item[1]);});look.appendChild(b);
+      var b=document.createElement('button');b.type='button';b.textContent=item[0];b.dataset.scn=item[1];b.addEventListener('click',function(){gcBLookToggle(item[1]);});look.appendChild(b);
     });
     machine.body.insertBefore(look,machine.body.firstChild);
     var transport=document.createElement('div');transport.className='lab-transport';
@@ -12926,9 +12926,10 @@ if('serviceWorker' in navigator){
     var setBtn=document.getElementById('gcSetBtn');if(setBtn)setBtn.style.display='none';
     root.querySelectorAll('.lab-panel').forEach(function(p){p.hidden=true;});
     if(settings)settings.style.display='none';
-    var morePanel=root.querySelector('.lab-panel-more');
-    morePanel.addEventListener('touchstart',function(e){morePanel._touchY=e.touches&&e.touches[0]?e.touches[0].clientY:0;},{passive:true});
-    morePanel.addEventListener('touchend',function(e){var y=e.changedTouches&&e.changedTouches[0]?e.changedTouches[0].clientY:0;if(morePanel._touchY&&y-morePanel._touchY>70)labPanelClose();morePanel._touchY=0;},{passive:true});
+    root.querySelectorAll('.lab-panel').forEach(function(panel){
+      panel.addEventListener('touchstart',function(e){panel._touchY=e.touches&&e.touches[0]?e.touches[0].clientY:0;},{passive:true});
+      panel.addEventListener('touchend',function(e){var y=e.changedTouches&&e.changedTouches[0]?e.changedTouches[0].clientY:0;if(panel._touchY&&y-panel._touchY>70)labPanelClose();panel._touchY=0;},{passive:true});
+    });
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',labInitViewerLayout,{once:true});
   else labInitViewerLayout();
