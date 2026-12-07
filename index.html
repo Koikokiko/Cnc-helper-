@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.01 | Claude Sonnet 5.5 | 06.12.2026 | Фрезерование: меню «Выберите операцию» убрано, вместо него вкладки сверху «Отверстия / Плоскость / Сверление» (на экранах параметров и списка отверстий; значения вкладок сохраняются при переключении); «Фрезерование» на главном открывает «Отверстия», «Назад» ведёт на главный. Убрана обводка у кнопок главного меню (и у карточек-списков на тёмной плитке) и у кнопок «Назад». Откат: ветка backup-v146-00-before-tabs. Не проверено на iPhone.
   v146.00 | Claude Sonnet 5.5 | 06.12.2026 | Единый стиль всего приложения по тестовой вкладке «Фрезерование» (ветка test-milling-linear): плоский фон #050506, прозрачные карточки с тонкой рамкой, поля-таблетки с белой рамкой в фокусе, главная кнопка светлая, остальные тёмные, выбор — плотная рамка и жирный текст (не только цвет), акцент #4b90d0 только для ссылок и значков. Переключатель «+ / −» — таблетка со светлой плашкой; постоянный «−» у глубины — круглая метка; выбор нулевой точки в торцевании и календарь графика — плоские, без свечения; 3D Viewer: «Пуск» светлый, луч на кнопке убран. Всё одним блоком <style id="linear-skin"> в конце стилей: чтобы вернуть прежний вид, удалить его. Разметка и расчёты не менялись, кроме метки «−» у глубины. Откат: ветка backup-v145-01-before-linear. Не проверено на iPhone.
   v145.01 | Claude Sonnet 5.5 | 05.12.2026 | Меню «Открыть программу», «Открыть модель» и списки из Local storage уезжали вниз за экран (было и в v144.07): анимация появления экрана оставляла transform. Теперь .screen.active — backwards. Стол и шпиндель: кнопки «Стол» и «Шпиндель» есть и в просмотре (и на полном экране); из-под стола и вблизи не пропадают, а бледнеют; после выбора низа и поворота дорисовываются без касания. Во время пуска вращение не рисует кадр дважды, движение шпинделя не пересчитывает карту глубины.
   v145.00 | Claude Sonnet 5.5 | 05.12.2026 | 3D Viewer: привязка модели сделана заново, старое обнуление (мастер, профили, ручные смещения) удалено. Одна панель «Обнуление»: станок №1–7, низ, разворот (грань или два отверстия), Z0, X0, Y0 касанием. Несколько операций на модель (удержание вкладки — копия, ✕ — удалить), нули G54–G59, у каждой вкладки программы своя операция; операции сохраняются с моделью. Схема стола и полупрозрачный шпиндель вокруг детали; на №6 поворотный стол справа. Старые привязки не переносятся. «Обнуление» (расчёты) и «Выравнивание стола» не менялись. Направление и центр поворотных осей проверить на станке. Копия прежней версии — ветка backup-v144-before-bind.
@@ -2136,8 +2137,7 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{
 @media (prefers-reduced-motion:reduce){
   .cnc-toast{transition:none}
   .cnc-toast-bar{animation:none;opacity:0}
-}
-</style>
+}</style>
 <style>
 /* ---------- Обнуление: пошаговый поток ---------- */
 .ob-steps{display:flex;align-items:center;gap:10px;margin:0 0 12px;color:var(--muted);font-size:.72rem;font-weight:600;letter-spacing:.09em;text-transform:uppercase}
@@ -2295,7 +2295,9 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 .sh-today{border-color:#fff !important}
 .sh-mark{border-color:#fff !important}
 /* подписи в две колонки: поля выровнены по нижнему краю, даже если подпись в две строки */
-.grid2>.field{display:flex;flex-direction:column}
+.grid2{row-gap:16px !important}
+.grid2:not(:last-child){margin-bottom:16px}
+.grid2>.field{display:flex;flex-direction:column;margin-top:0 !important;margin-bottom:0 !important}
 .grid2>.field:not(:has(.mill-lbl)){justify-content:flex-end}
 /* переключатель «+ / −»: таблетка, светлая подвижная плашка под выбранным знаком */
 .sgn{border:1px solid var(--line-strong) !important;border-radius:999px !important;background:#101114}
@@ -2319,6 +2321,17 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 /* шаги «Обнуления»: точки светлые, подпись без капса */
 .ob-steps{text-transform:none;letter-spacing:0;font-size:12px;font-weight:500}
 .ob-dots i.on{background:#e8e9eb}
+/* вкладки фрезерования */
+.mill-tabs{display:flex;gap:8px;margin:0 0 16px}
+.mill-tabs button{flex:1 1 0;min-width:0;min-height:44px;padding:0 6px;border:1px solid var(--line-strong);border-radius:999px;background:#17191d;color:#aeb3bc;font-size:13px;font-weight:600;white-space:nowrap}
+.mill-tabs button.on{background:#e8e9eb;border-color:#e8e9eb;color:#101114}
+
+/* без обводки: главное меню и кнопки «Назад» */
+.menu-btn{border:0 !important;background:#0f1012 !important}
+.menu-btn .icon-box{border:0 !important;background:#17191d !important}
+.menu-btn.picked{background:#25282e !important;box-shadow:inset 0 0 0 1px #aab0b9 !important}
+.back,#gcodeView .gc-back-min{background:transparent !important;border:0 !important;box-shadow:none !important}
+.back{padding-left:0}
 </style>
 </head>
 <body>
@@ -2380,7 +2393,7 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
     </div>
   </button>
 
-  <button class="menu-btn" onclick="go('millMenu')">
+  <button class="menu-btn" onclick="millTab('hole')">
     <div class="icon-box mi"><svg viewBox="0 0 24 24"><path d="M12 3v10M8 9l4 4 4-4M5 20h14"/></svg></div>
     <div>
       <div>Фрезерование</div>
@@ -2783,7 +2796,8 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 
 <!-- MILLING HEADER -->
 <div class="screen" id="millHeader">
-  <button class="back" onclick="go('millMenu')">← Назад</button>
+  <button class="back" onclick="go('home')">← Назад</button>
+  <nav class="mill-tabs" aria-label="Операция фрезерования"><button type="button" aria-current="page" class="on" onclick="millTab('hole')">Отверстия</button><button type="button" onclick="millTab('face')">Плоскость</button><button type="button" onclick="millTab('drill')">Сверление</button></nav>
   <header><h1>Фрезеровка отверстий</h1><p>Параметры инструмента и обработки</p></header>
 
   <div class="card">
@@ -2862,6 +2876,7 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 <!-- MILLING POINTS -->
 <div class="screen" id="millPoints">
   <button class="back" onclick="go('millHeader')">← Назад</button>
+  <nav class="mill-tabs" aria-label="Операция фрезерования"><button type="button" aria-current="page" class="on" onclick="millTab('hole')">Отверстия</button><button type="button" onclick="millTab('face')">Плоскость</button><button type="button" onclick="millTab('drill')">Сверление</button></nav>
   <header><h1>Отверстия</h1><p>Добавьте координаты и диаметры</p></header>
   <div id="millPointsList"></div>
   <button class="btn btn-add" onclick="addMillPoint()">+ Добавить отверстие</button>
@@ -2903,22 +2918,10 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
   <div class="hint" id="prog_msg"></div>
 </div>
 
-<!-- MILLING MENU -->
-<div class="screen" id="millMenu">
-  <button class="back" onclick="go('home')">← Назад</button>
-  <header><h1>Фрезерование</h1><p>Выберите операцию</p></header>
-  <div class="card">
-    <div class="ops">
-      <button class="op-btn" onclick="startDrill()"><div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="26" y="4" width="12" height="20" rx="2" stroke="#cdd8e6"/><path d="M26 17l12-6M26 23l12-6" stroke="#8fa4c0"  stroke-width="2.5"/><path d="M26 24l6 12 6-12" stroke="#cdd8e6" /><rect x="8" y="44" width="48" height="12" rx="2" stroke="#8fa4c0"/><path d="M32 44v12" stroke="#8fa4c0"  stroke-dasharray="3 3"/></svg></div>Сверление</button>
-      <button class="op-btn" onclick="startFace()"><div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="48" height="48" rx="3" stroke="#8fa4c0"/><path d="M16 18H48M48 18v10M48 28H16M16 28v10M16 38H48" stroke="#cdd8e6" /></svg></div>Торцевание плоскости</button>
-      <button class="op-btn" onclick="startMilling()" style="grid-column:span 2"><div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="40" r="18" stroke="#cdd8e6" /><circle cx="32" cy="40" r="8" stroke="#8fa4c0" stroke-dasharray="4 4"/><path d="M32 6v16M26 12l6-6 6 6" stroke="#cdd8e6" /></svg></div>Фрезеровка отверстий</button>
-    </div>
-  </div>
-</div>
-
 <!-- FACE MILLING -->
 <div class="screen" id="faceScreen">
-  <button class="back" onclick="go('millMenu')">← Назад</button>
+  <button class="back" onclick="go('home')">← Назад</button>
+  <nav class="mill-tabs" aria-label="Операция фрезерования"><button type="button" onclick="millTab('hole')">Отверстия</button><button type="button" aria-current="page" class="on" onclick="millTab('face')">Плоскость</button><button type="button" onclick="millTab('drill')">Сверление</button></nav>
   <header><h1>Торцевание</h1><p>Плоскость зигзагом</p></header>
   <div class="card">
     <div class="section-title">Инструмент</div>
@@ -2969,7 +2972,8 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 
 <!-- DRILLING -->
 <div class="screen" id="drillScreen">
-  <button class="back" onclick="go('millMenu')">← Назад</button>
+  <button class="back" onclick="go('home')">← Назад</button>
+  <nav class="mill-tabs" aria-label="Операция фрезерования"><button type="button" onclick="millTab('hole')">Отверстия</button><button type="button" onclick="millTab('face')">Плоскость</button><button type="button" aria-current="page" class="on" onclick="millTab('drill')">Сверление</button></nav>
   <header><h1>Сверление</h1><p>Центровка G81 и сверление G83</p></header>
   <div class="card">
     <div class="section-title">Расположение отверстий</div>
@@ -3508,6 +3512,16 @@ function setMillComp(mode) {
 var MILL_ZSTEP_KEY='cncMillZstep_v1';
 function millSaveZstep(){try{var v=document.getElementById('m_zstep').value.trim();if(v!=='')localStorage.setItem(MILL_ZSTEP_KEY,v);}catch(e){}}
 function millLoadZstep(){try{var v=localStorage.getItem(MILL_ZSTEP_KEY),el=document.getElementById('m_zstep');if(v&&el)el.value=v;}catch(e){}}
+// Вкладки фрезерования: «Отверстия», «Плоскость», «Сверление». Состояние каждой вкладки сохраняется при переключении.
+function millTab(op){
+  if(op==='face'){startFace();return;}
+  if(op==='drill'){startDrill();return;}
+  var cur=curScreen();
+  if(cur==='millPoints'){go('millPoints');return;}
+  if(typeof millPoints!=='undefined'&&millPoints&&millPoints.length&&cur!=='home'){go('millHeader');return;}
+  startMilling();
+}
+
 function startMilling() {
   millPoints = [];
   addMillPoint();
@@ -12605,7 +12619,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.00',APP_DATE='06.12.2026';
+var APP_VERSION='v146.01',APP_DATE='06.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
