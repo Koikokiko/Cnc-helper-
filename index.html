@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.02 | Claude Sonnet 5.5 | 07.12.2026 | 3D Viewer, ⚙: убраны синие выделения (выбранные кнопки — плотная рамка и жирный текст, у переключателей «✓»; ползунки со светлым бегунком; заголовки секций без капса); «Яркость модели» стала ползунком в той же группе, что «Прозрачность», «Сглаживание», «Блеск» (id gcMdBr и логика те же). Откат: ветка backup-v146-01-before-settings. Не проверено на iPhone.
   v146.01 | Claude Sonnet 5.5 | 06.12.2026 | Фрезерование: меню «Выберите операцию» убрано, вместо него вкладки сверху «Отверстия / Плоскость / Сверление» (на экранах параметров и списка отверстий; значения вкладок сохраняются при переключении); «Фрезерование» на главном открывает «Отверстия», «Назад» ведёт на главный. Убрана обводка у кнопок главного меню (и у карточек-списков на тёмной плитке) и у кнопок «Назад». Откат: ветка backup-v146-00-before-tabs. Не проверено на iPhone.
   v146.00 | Claude Sonnet 5.5 | 06.12.2026 | Единый стиль всего приложения по тестовой вкладке «Фрезерование» (ветка test-milling-linear): плоский фон #050506, прозрачные карточки с тонкой рамкой, поля-таблетки с белой рамкой в фокусе, главная кнопка светлая, остальные тёмные, выбор — плотная рамка и жирный текст (не только цвет), акцент #4b90d0 только для ссылок и значков. Переключатель «+ / −» — таблетка со светлой плашкой; постоянный «−» у глубины — круглая метка; выбор нулевой точки в торцевании и календарь графика — плоские, без свечения; 3D Viewer: «Пуск» светлый, луч на кнопке убран. Всё одним блоком <style id="linear-skin"> в конце стилей: чтобы вернуть прежний вид, удалить его. Разметка и расчёты не менялись, кроме метки «−» у глубины. Откат: ветка backup-v145-01-before-linear. Не проверено на iPhone.
   v145.01 | Claude Sonnet 5.5 | 05.12.2026 | Меню «Открыть программу», «Открыть модель» и списки из Local storage уезжали вниз за экран (было и в v144.07): анимация появления экрана оставляла transform. Теперь .screen.active — backwards. Стол и шпиндель: кнопки «Стол» и «Шпиндель» есть и в просмотре (и на полном экране); из-под стола и вблизи не пропадают, а бледнеют; после выбора низа и поворота дорисовываются без касания. Во время пуска вращение не рисует кадр дважды, движение шпинделя не пересчитывает карту глубины.
@@ -2332,6 +2333,12 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 .menu-btn.picked{background:#25282e !important;box-shadow:inset 0 0 0 1px #aab0b9 !important}
 .back,#gcodeView .gc-back-min{background:transparent !important;border:0 !important;box-shadow:none !important}
 .back{padding-left:0}
+/* 3D Viewer, настройки: выбранное без синего (плотная рамка, жирный текст, у переключателей остаётся «✓»), ползунки светлые */
+.cnc3d-controls button.active,.cnc3d-views button.active{background:#25282e !important;border-color:#aab0b9 !important;color:var(--text) !important;font-weight:650;box-shadow:inset 0 0 0 1px #aab0b9 !important}
+.gc-alpha-row input.gc-rng::-webkit-slider-thumb{background:#e8e9eb !important}
+.gc-alpha-row input.gc-rng::-moz-range-thumb{background:#e8e9eb !important}
+.gc-axis-title{font-size:13px;font-weight:650;letter-spacing:0;text-transform:none;color:var(--text)}
+.gc-stock label,.gc-rng-name{color:var(--text-2)}
 </style>
 </head>
 <body>
@@ -3307,12 +3314,10 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
       <label class="gc-alpha-row"><span class="gc-rng-name">Прозрачность</span><input class="gc-rng gc-alpha" type="range" min="0" max="90" step="1" value="0" aria-label="Прозрачность детали" oninput="gcAlphaSet(this.value)"><span class="gc-alpha-val">0%</span></label>
       <label class="gc-alpha-row"><span class="gc-rng-name">Сглаживание</span><input class="gc-rng gc-sm" type="range" min="0" max="60" step="1" value="20" aria-label="Сглаживание поверхностей" oninput="gcRngText(this,'°')" onchange="gcSmoothSet(this.value)"><span class="gc-rng-val">20°</span></label>
       <label class="gc-alpha-row"><span class="gc-rng-name">Блеск</span><input class="gc-rng gc-gl" type="range" min="0" max="100" step="1" value="70" aria-label="Блеск металла" oninput="gcGlossSet(this.value)"><span class="gc-rng-val">70%</span></label>
+      <label class="gc-alpha-row"><span class="gc-rng-name">Яркость</span><input class="gc-rng gc-br" id="gcMdBr" type="range" min="10" max="100" step="5" value="50" aria-label="Яркость модели" oninput="gcModelBrSet(this.value/100)"><span class="gc-rng-val" id="gcMdBrVal">50%</span></label>
       <div class="gc-sw-row"><span class="gc-rng-name">Цвет детали</span><span class="gc-sw"><button type="button" class="gc-swb" data-col="0" style="background:#7a8ea1" aria-label="Сталь" title="Сталь" onclick="gcColorSet(0)"></button><button type="button" class="gc-swb" data-col="1" style="background:#b3b8bf" aria-label="Алюминий" title="Алюминий" onclick="gcColorSet(1)"></button><button type="button" class="gc-swb" data-col="2" style="background:#c79e47" aria-label="Латунь" title="Латунь" onclick="gcColorSet(2)"></button><button type="button" class="gc-swb" data-col="3" style="background:#c77352" aria-label="Медь" title="Медь" onclick="gcColorSet(3)"></button><button type="button" class="gc-swb" data-col="4" style="background:#4d7ac7" aria-label="Синий" title="Синий" onclick="gcColorSet(4)"></button><button type="button" class="gc-swb" data-col="5" style="background:#383d45" aria-label="Графит" title="Графит" onclick="gcColorSet(5)"></button></span></div>
       <div class="gc-model" id="gcModelBox">
         <div class="gc-axis-title">Модель детали</div>
-        <div class="gc-stock" style="grid-template-columns:1fr;margin-bottom:8px">
-          <div><label for="gcMdBr">Яркость модели: <span id="gcMdBrVal">50%</span></label><input id="gcMdBr" type="range" min="10" max="100" step="5" value="50" oninput="gcModelBrSet(this.value/100)"></div>
-        </div>
         <input type="file" id="gcModelFile" hidden onchange="gcModelPick(this)">
         <div class="cnc3d-views" style="margin-top:0">
           <button type="button" id="gcModelOn" class="active" onclick="gcModelToggle()" style="display:none">Модель: тело</button>
@@ -12619,7 +12624,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.01',APP_DATE='06.12.2026';
+var APP_VERSION='v146.02',APP_DATE='07.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
