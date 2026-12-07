@@ -2371,6 +2371,52 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 #gcodeView:not(.gc-fs) .gc-tools{background:none !important;box-shadow:none !important;border:0 !important}
 #gcodeView:not(.gc-fs) .gc-tools:empty{display:none}
 </style>
+
+<style id="viewer-lab-shell">
+/* ═══ ЛАБ · нижняя панель 3D Viewer (вариант А): вкладки Файлы · Вид · Станок · Ещё ═══
+   Только оболочка. Все id и обработчики остались прежними, элементы переехали в шторку. */
+#gcodeView:not(.gc-fs) .cnc3d-card{margin-bottom:64px}
+.gc-tabbar{position:fixed;left:0;right:0;bottom:0;z-index:1500;display:flex;max-width:440px;margin:0 auto;background:#050506;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.gc-tabbar button{flex:1 1 0;min-width:0;min-height:48px;background:transparent !important;border:0 !important;border-radius:0 !important;box-shadow:none !important;color:var(--muted);font-size:13px;font-weight:600}
+.gc-tabbar button[aria-expanded="true"]{color:var(--text);font-weight:700;box-shadow:inset 0 2px 0 #aab0b9 !important}
+.gc-panel{position:fixed;left:0;right:0;bottom:calc(48px + env(safe-area-inset-bottom));z-index:1600;max-width:440px;margin:0 auto;max-height:46vh;overflow-y:auto;overscroll-behavior:contain;background:var(--sheet);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;padding:0 16px 16px;box-shadow:0 -12px 40px rgba(0,0,0,.5)}
+.gc-panel[hidden]{display:none}
+.gc-panel-grab{display:flex;justify-content:center;align-items:center;width:100%;min-height:28px;background:transparent !important;border:0 !important;padding:0}
+.gc-panel-grab span{width:36px;height:4px;border-radius:2px;background:#3a3d44}
+.gc-pane{display:none}
+.gc-pane.on{display:block}
+.gc-pane>*+*{margin-top:12px}
+.gc-pane .gc-model{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+.gc-pane .gc-axis{margin-top:0;padding-top:0;border:0}
+.gc-pane-h,.gc-recent .gc-rec-h{font-size:12px;font-weight:650;color:var(--muted);margin:16px 0 6px;padding-left:13px}
+.gc-recent{margin-top:16px}
+.gc-recent button,.gc-more-list button{display:block;width:100%;min-height:44px;text-align:left;padding:0 14px;margin-top:6px;background:#101114 !important;border:1px solid var(--line-strong) !important;border-radius:12px !important;color:var(--text) !important;font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gc-more-list button+button{margin-top:8px}
+.gc-adv{margin-top:16px;border-top:1px solid var(--line);padding-top:4px}
+.gc-adv>summary{min-height:44px;display:flex;align-items:center;color:var(--text-2);font-size:13px;font-weight:600;padding-left:13px;cursor:pointer}
+.gc-adv>*+*:not(summary){margin-top:10px}
+#gcodeView.gc-fs .gc-tabbar,#gcodeView.gc-fs .gc-panel{display:none !important}
+/* выравнивание внутри шторки */
+.gc-panel .gc-alpha-row{display:grid;grid-template-columns:104px minmax(0,1fr) 44px;align-items:center;gap:10px;margin:0;padding:0 0 0 13px;min-height:44px}
+.gc-panel .gc-alpha-row .gc-rng-name{padding:0;margin:0;font-size:13px;color:var(--text-2)}
+.gc-panel .gc-alpha-row input[type=range]{width:100%;min-width:0;margin:0}
+.gc-panel .gc-alpha-row>span:last-child{text-align:right;font-size:12px;color:var(--muted)}
+.gc-panel .gc-sw-row{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;gap:10px;margin:0;padding:0 0 0 13px;min-height:44px}
+.gc-panel .gc-sw-row .gc-rng-name{padding:0;margin:0;font-size:13px;color:var(--text-2)}
+.gc-panel .gc-sw{display:flex;justify-content:space-between;gap:6px}
+.gc-panel .cnc3d-views{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin:0}
+.gc-panel .cnc3d-views>button{min-height:44px;padding:6px 8px;line-height:1.2;text-align:center;white-space:normal}
+.gc-panel .gc-pane>*+*{margin-top:10px}
+.gc-adv>summary{list-style:none}
+.gc-adv>summary::-webkit-details-marker{display:none}
+.gc-adv>summary::after{content:"+";margin-left:auto;padding-right:13px;font-size:18px;color:var(--muted)}
+.gc-adv[open]>summary::after{content:"\2212"}
+.gc-mach-empty{padding-left:13px;margin:12px 0 0}
+#labTag{top:4px !important;bottom:auto !important;right:auto !important;left:50% !important;transform:translateX(-50%) !important;height:auto !important}
+.gc-panel .gc-sw-row{grid-template-columns:minmax(0,1fr);gap:6px;padding:6px 0 6px 13px}
+.gc-panel .cnc3d-views{grid-template-columns:repeat(auto-fit,minmax(86px,1fr))}
+</style>
+
 </head>
 <body>
 
@@ -3146,7 +3192,6 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
   <div class="gc-head-row">
     <button class="back gc-back-min" onclick="gcBack()" aria-label="Назад" title="Назад">‹</button>
     <h1 id="gc_title" class="gc-head-title">3D Viewer</h1>
-    <button type="button" class="gc-more-btn" onclick="gcMoreToggle()" aria-label="Ещё" title="Ещё">⋯</button>
   </div>
   <div class="gc-more-menu" id="gcMoreMenu">
     <button type="button" onclick="gcMoreSaveProg()">Сохранить программу</button>
@@ -3171,11 +3216,6 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
       <button type="button" onclick="gcNameConfirm()">OK</button>
     </div>
     <p id="gc_sub"></p>
-  </div>
-  <div class="gc-top-acts" id="gcTopActs">
-    <button type="button" class="gc-act" onclick="gcActFileMenu()" title="Открыть программу"><span>Программа</span></button>
-    <button type="button" class="gc-act" onclick="gcActLoadModel()" title="Загрузить модель"><span>Модель</span></button>
-    <button type="button" class="gc-act" onclick="gcBindOpen()" title="Обнуление модели"><span>Обнуление</span></button>
   </div>
   <input type="file" id="gcProgFile" hidden multiple accept=".nc,.cnc,.txt,.mpf,.h,.min,.NC,.TXT,.CNC,text/plain,*/*" onchange="gcActFilePicked(this)">
   <input type="file" id="gcProgAdd" hidden multiple accept=".nc,.cnc,.txt,.mpf,.h,.min,.NC,.TXT,.CNC,text/plain,*/*" onchange="gcSetAddPicked(this)">
@@ -3327,26 +3367,45 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
         </select>
       </div>
       <div class="gc-ctl-sel"><button type="button" data-view="iso" class="active" onclick="gcView('iso')">Объём</button><button type="button" data-view="top" onclick="gcView('top')">Сверху</button><button type="button" data-view="side" onclick="gcView('side')">Сбоку</button></div>
-      <div class="gc-ctl-views gc-scn-row" style="display:none"><button type="button" data-scn="table" onclick="gcBLookToggle('table')">Стол</button><button type="button" data-scn="spindle" onclick="gcBLookToggle('spindle')">Шпиндель</button></div>
-      <div class="gc-ctl-views">
-        <button type="button" id="gcVRapid" class="active" onclick="gcToggleRapids()" title="Быстрые ходы" aria-label="Быстрые ходы">G0</button>
-        <button type="button" id="gcVRest" class="active" onclick="gcRestToggle()" title="Остальные проходы: скрыть / серым / цветом" aria-label="Остальные проходы">Цветом</button>
-        <button type="button" id="gcSetBtn" onclick="gcToggleSettings()" aria-label="Настройки" title="Настройки">⚙</button>
-      </div>
     </div>
-    <div class="gc-settings" id="gcSettings" style="display:none">
-      <div class="cnc3d-views" style="margin-top:0">
-        <button type="button" data-look="grid" class="active" onclick="gcLookToggle('grid')">✓ Сетка (пол)</button>
-        <button type="button" data-look="env" class="active" onclick="gcLookToggle('env')">✓ Окружение</button>
-        <button type="button" data-look="shadow" class="active" onclick="gcLookToggle('shadow')">✓ Тени</button>
+    <div class="gc-coords-line" id="gcCoordsLine" aria-live="polite">X <strong id="gcX">—</strong>  Y <strong id="gcY">—</strong>  Z <strong id="gcZ">—</strong>  <span id="gcALbl">A</span> <strong id="gcA">—</strong>  F <strong id="gcF">—</strong>  S <strong id="gcS">—</strong></div>
+    <div class="gc-code-panel" id="gcCodePanel">
+      <div class="gc-code-head">
+        <span id="gcCodeHead">Программа</span>
+        <button type="button" class="gc-code-exp" onclick="gcCodeExpand()" title="Редактор" aria-label="Открыть редактор">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+        </button>
       </div>
-      <div class="cnc3d-views"><button type="button" data-light="soft" onclick="gcLightSet('soft')">Мягкое</button><button type="button" data-light="shop" onclick="gcLightSet('shop')">Цех</button><button type="button" data-light="contrast" onclick="gcLightSet('contrast')">Контраст</button></div>
-      <div class="cnc3d-views"><button type="button" data-look="edges" onclick="gcLookToggle('edges')">Рёбра</button><button type="button" data-look="occ" class="active" onclick="gcLookToggle('occ')">✓ Скрывать за моделью</button></div>
-      <label class="gc-alpha-row"><span class="gc-rng-name">Прозрачность</span><input class="gc-rng gc-alpha" type="range" min="0" max="90" step="1" value="0" aria-label="Прозрачность детали" oninput="gcAlphaSet(this.value)"><span class="gc-alpha-val">0%</span></label>
-      <label class="gc-alpha-row"><span class="gc-rng-name">Сглаживание</span><input class="gc-rng gc-sm" type="range" min="0" max="60" step="1" value="20" aria-label="Сглаживание поверхностей" oninput="gcRngText(this,'°')" onchange="gcSmoothSet(this.value)"><span class="gc-rng-val">20°</span></label>
-      <label class="gc-alpha-row"><span class="gc-rng-name">Блеск</span><input class="gc-rng gc-gl" type="range" min="0" max="100" step="1" value="70" aria-label="Блеск металла" oninput="gcGlossSet(this.value)"><span class="gc-rng-val">70%</span></label>
-      <label class="gc-alpha-row"><span class="gc-rng-name">Яркость</span><input class="gc-rng gc-br" id="gcMdBr" type="range" min="10" max="100" step="5" value="50" aria-label="Яркость модели" oninput="gcModelBrSet(this.value/100)"><span class="gc-rng-val" id="gcMdBrVal">50%</span></label>
-      <div class="gc-sw-row"><span class="gc-rng-name">Цвет детали</span><span class="gc-sw"><button type="button" class="gc-swb" data-col="0" style="background:#7a8ea1" aria-label="Сталь" title="Сталь" onclick="gcColorSet(0)"></button><button type="button" class="gc-swb" data-col="1" style="background:#b3b8bf" aria-label="Алюминий" title="Алюминий" onclick="gcColorSet(1)"></button><button type="button" class="gc-swb" data-col="2" style="background:#c79e47" aria-label="Латунь" title="Латунь" onclick="gcColorSet(2)"></button><button type="button" class="gc-swb" data-col="3" style="background:#c77352" aria-label="Медь" title="Медь" onclick="gcColorSet(3)"></button><button type="button" class="gc-swb" data-col="4" style="background:#4d7ac7" aria-label="Синий" title="Синий" onclick="gcColorSet(4)"></button><button type="button" class="gc-swb" data-col="5" style="background:#383d45" aria-label="Графит" title="Графит" onclick="gcColorSet(5)"></button></span></div>
+      <div class="gc-code-list" id="gcCodeList" ondblclick="event.preventDefault();gcCodeExpand()" ontouchend="gcCodeDblTap(event)"><div class="gc-code-empty">Нет строк</div></div>
+    </div>
+    <div class="gc-tool-name" id="gcToolName" style="display:none" ondblclick="gcToolNameOpenEd()" ontouchend="gcToolNameTap(event)">
+      <div class="gc-tool-name-t" id="gcToolNameT"></div>
+      <div class="gc-tool-name-op" id="gcToolNameOp"></div>
+      <div class="gc-tool-name-desc" id="gcToolNameDesc"></div>
+    </div>
+    <div class="cnc3d-status"><span id="gcStage"></span></div>
+    <div class="gc-check" id="gcCheckBox" style="display:none">
+      <h3>Замечания по программе</h3>
+      <div id="gcSummary" class="gc-sum"></div>
+      <div id="gcIssues"></div>
+    </div>
+    <div id="gcWarn" style="display:none"></div>
+  </div>
+  <nav class="gc-tabbar" id="gcTabbar" aria-label="Панели просмотра">
+    <button type="button" data-tab="files" aria-expanded="false" onclick="gcPanelOpen('files')">Файлы</button>
+    <button type="button" data-tab="view" aria-expanded="false" onclick="gcPanelOpen('view')">Вид</button>
+    <button type="button" data-tab="mach" aria-expanded="false" onclick="gcPanelOpen('mach')">Станок</button>
+    <button type="button" data-tab="more" aria-expanded="false" onclick="gcPanelOpen('more')">Ещё</button>
+  </nav>
+  <div class="gc-panel" id="gcPanel" hidden>
+    <button type="button" class="gc-panel-grab" onclick="gcPanelClose()" aria-label="Свернуть панель"><span></span></button>
+    <div class="gc-pane" data-pane="files">
+      <div onclick="gcPanelClose()"><div class="gc-top-acts" id="gcTopActs">
+<button type="button" class="gc-act" onclick="gcActFileMenu()" title="Открыть программу"><span>Программа</span></button>
+<button type="button" class="gc-act" onclick="gcActLoadModel()" title="Загрузить модель"><span>Модель</span></button>
+<button type="button" class="gc-act" onclick="gcBindOpen()" title="Обнуление модели"><span>Обнуление</span></button>
+</div></div>
+      <div class="gc-recent" id="gcRecent"></div>
       <div class="gc-model" id="gcModelBox">
         <div class="gc-axis-title">Модель детали</div>
         <input type="file" id="gcModelFile" hidden onchange="gcModelPick(this)">
@@ -3359,7 +3418,29 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
           <div class="cnc3d-note">Положение модели задаётся кнопкой «Обнуление» вверху: станок, низ, разворот, нули.</div>
         </div>
       </div>
-    <div class="gc-axis gc-fs-hide" id="gcAxisBox">
+    </div>
+    <div class="gc-pane" data-pane="view">
+      <div class="cnc3d-views"><button type="button" data-light="soft" onclick="gcLightSet('soft')">Мягкое</button><button type="button" data-light="shop" onclick="gcLightSet('shop')">Цех</button><button type="button" data-light="contrast" onclick="gcLightSet('contrast')">Контраст</button></div>
+      <label class="gc-alpha-row"><span class="gc-rng-name">Прозрачность</span><input class="gc-rng gc-alpha" type="range" min="0" max="90" step="1" value="0" aria-label="Прозрачность детали" oninput="gcAlphaSet(this.value)"><span class="gc-alpha-val">0%</span></label>
+      <label class="gc-alpha-row"><span class="gc-rng-name">Блеск</span><input class="gc-rng gc-gl" type="range" min="0" max="100" step="1" value="70" aria-label="Блеск металла" oninput="gcGlossSet(this.value)"><span class="gc-rng-val">70%</span></label>
+      <label class="gc-alpha-row"><span class="gc-rng-name">Яркость</span><input class="gc-rng gc-br" id="gcMdBr" type="range" min="10" max="100" step="5" value="50" aria-label="Яркость модели" oninput="gcModelBrSet(this.value/100)"><span class="gc-rng-val" id="gcMdBrVal">50%</span></label>
+      <div class="gc-sw-row"><span class="gc-rng-name">Цвет детали</span><span class="gc-sw"><button type="button" class="gc-swb" data-col="0" style="background:#7a8ea1" aria-label="Сталь" title="Сталь" onclick="gcColorSet(0)"></button><button type="button" class="gc-swb" data-col="1" style="background:#b3b8bf" aria-label="Алюминий" title="Алюминий" onclick="gcColorSet(1)"></button><button type="button" class="gc-swb" data-col="2" style="background:#c79e47" aria-label="Латунь" title="Латунь" onclick="gcColorSet(2)"></button><button type="button" class="gc-swb" data-col="3" style="background:#c77352" aria-label="Медь" title="Медь" onclick="gcColorSet(3)"></button><button type="button" class="gc-swb" data-col="4" style="background:#4d7ac7" aria-label="Синий" title="Синий" onclick="gcColorSet(4)"></button><button type="button" class="gc-swb" data-col="5" style="background:#383d45" aria-label="Графит" title="Графит" onclick="gcColorSet(5)"></button></span></div>
+      <div class="gc-pane-h">Проходы</div>
+      <div class="cnc3d-views"><button type="button" id="gcVRapid" class="active" onclick="gcToggleRapids()" title="Быстрые ходы" aria-label="Быстрые ходы">G0</button><button type="button" id="gcVRest" class="active" onclick="gcRestToggle()" title="Остальные проходы: скрыть / серым / цветом" aria-label="Остальные проходы">Цветом</button></div>
+      <details class="gc-adv"><summary>Дополнительно</summary>
+        <div class="cnc3d-views" style="margin-top:0">
+<button type="button" data-look="grid" class="active" onclick="gcLookToggle('grid')">✓ Сетка (пол)</button>
+<button type="button" data-look="env" class="active" onclick="gcLookToggle('env')">✓ Окружение</button>
+<button type="button" data-look="shadow" class="active" onclick="gcLookToggle('shadow')">✓ Тени</button>
+        </div>
+        <div class="cnc3d-views"><button type="button" data-look="edges" onclick="gcLookToggle('edges')">Рёбра</button><button type="button" data-look="occ" class="active" onclick="gcLookToggle('occ')">✓ Скрывать за моделью</button></div>
+        <label class="gc-alpha-row"><span class="gc-rng-name">Сглаживание</span><input class="gc-rng gc-sm" type="range" min="0" max="60" step="1" value="20" aria-label="Сглаживание поверхностей" oninput="gcRngText(this,'°')" onchange="gcSmoothSet(this.value)"><span class="gc-rng-val">20°</span></label>
+      </details>
+    </div>
+    <div class="gc-pane" data-pane="mach">
+      <p class="subtle-note gc-mach-empty" id="gcMachEmpty" hidden>Здесь появятся настройки оси A и выбор Стол / Шпиндель, когда в программе есть вращение или привязана модель.</p>
+      <div class="gc-ctl-views gc-scn-row" style="display:none"><button type="button" data-scn="table" onclick="gcBLookToggle('table')">Стол</button><button type="button" data-scn="spindle" onclick="gcBLookToggle('spindle')">Шпиндель</button></div>
+      <div class="gc-axis gc-fs-hide" id="gcAxisBox">
       <div class="gc-axis-title">Поворотная ось</div>
       <div class="cnc3d-views">
         <button type="button" id="gcAxOff" onclick="gcAxisSet('on',false)">Выкл</button>
@@ -3386,28 +3467,14 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
       </div>
     </div>
     </div>
-    <div class="gc-coords-line" id="gcCoordsLine" aria-live="polite">X <strong id="gcX">—</strong>  Y <strong id="gcY">—</strong>  Z <strong id="gcZ">—</strong>  <span id="gcALbl">A</span> <strong id="gcA">—</strong>  F <strong id="gcF">—</strong>  S <strong id="gcS">—</strong></div>
-    <div class="gc-code-panel" id="gcCodePanel">
-      <div class="gc-code-head">
-        <span id="gcCodeHead">Программа</span>
-        <button type="button" class="gc-code-exp" onclick="gcCodeExpand()" title="Редактор" aria-label="Открыть редактор">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
-        </button>
+    <div class="gc-pane" data-pane="more">
+      <div class="gc-more-list">
+        <button type="button" onclick="gcPanelClose();gcMoreSaveProg()">Сохранить программу</button>
+        <button type="button" onclick="gcPanelClose();gcMoreSaveModel()">Сохранить модель</button>
+        <button type="button" onclick="gcPanelClose();gcMoreClear()">Очистить поле</button>
+        <button type="button" onclick="gcPanelClose();bugOpen()">Записать баг</button>
       </div>
-      <div class="gc-code-list" id="gcCodeList" ondblclick="event.preventDefault();gcCodeExpand()" ontouchend="gcCodeDblTap(event)"><div class="gc-code-empty">Нет строк</div></div>
     </div>
-    <div class="gc-tool-name" id="gcToolName" style="display:none" ondblclick="gcToolNameOpenEd()" ontouchend="gcToolNameTap(event)">
-      <div class="gc-tool-name-t" id="gcToolNameT"></div>
-      <div class="gc-tool-name-op" id="gcToolNameOp"></div>
-      <div class="gc-tool-name-desc" id="gcToolNameDesc"></div>
-    </div>
-    <div class="cnc3d-status"><span id="gcStage"></span></div>
-    <div class="gc-check" id="gcCheckBox" style="display:none">
-      <h3>Замечания по программе</h3>
-      <div id="gcSummary" class="gc-sum"></div>
-      <div id="gcIssues"></div>
-    </div>
-    <div id="gcWarn" style="display:none"></div>
   </div>
 </div>
 
@@ -10506,6 +10573,35 @@ function gcSyncViewBtn(){
     if(v==='side')b.textContent=(gc.view==='side'&&gc.sideAngle)?'Сбоку '+gc.sideAngle+'°':'Сбоку';
   });
 }
+// ЛАБ · вариант А: нижняя панель просмотра
+function gcPanelClose(){
+  var p=document.getElementById('gcPanel'),i,t=document.querySelectorAll('#gcTabbar button');
+  if(p)p.hidden=true;
+  for(i=0;i<t.length;i++)t[i].setAttribute('aria-expanded','false');
+}
+function gcPanelOpen(tab){
+  var p=document.getElementById('gcPanel');if(!p)return;
+  var cur=p.hidden?null:p.getAttribute('data-tab');
+  if(cur===tab){gcPanelClose();return;}
+  var ps=p.querySelectorAll('.gc-pane'),ts=document.querySelectorAll('#gcTabbar button'),i;
+  for(i=0;i<ps.length;i++)ps[i].classList.toggle('on',ps[i].getAttribute('data-pane')===tab);
+  for(i=0;i<ts.length;i++)ts[i].setAttribute('aria-expanded',ts[i].getAttribute('data-tab')===tab?'true':'false');
+  p.setAttribute('data-tab',tab);p.hidden=false;p.scrollTop=0;
+  if(tab==='files')gcRecentRender();
+  if(tab==='mach'){var ax=document.getElementById('gcAxisBox'),em=document.getElementById('gcMachEmpty'),sr=p.querySelector('.gc-scn-row');
+    if(em)em.hidden=!!((ax&&ax.offsetHeight)||(sr&&sr.offsetHeight));}
+}
+function gcRecentRender(){
+  var el=document.getElementById('gcRecent');if(!el)return;
+  var h='',pr=[],ml=[];
+  try{pr=gcPickerPrograms().slice(0,4);}catch(e){}
+  try{ml=gcPickerModels().slice(0,4);}catch(e){}
+  h+='<div class="gc-rec-h">Последние программы</div>';
+  h+=pr.length?pr.map(function(p){return '<button type="button" onclick="gcPanelClose();gcFileOpenApp(\''+p.id+'\')">'+esc(p.name||'Без имени')+'</button>';}).join(''):'<div class="subtle-note" style="padding-left:13px">Нет сохранённых программ</div>';
+  h+='<div class="gc-rec-h">Последние модели</div>';
+  h+=ml.length?ml.map(function(p){return '<button type="button" onclick="gcPanelClose();gcModelFromAppOpen(\''+p.id+'\')">'+esc(p.name||'Модель')+'</button>';}).join(''):'<div class="subtle-note" style="padding-left:13px">Нет сохранённых моделей</div>';
+  el.innerHTML=h;
+}
 function gcToggleSettings(){var p=document.getElementById('gcSettings'),b=document.getElementById('gcSetBtn');if(!p)return;var open=p.style.display==='none';p.style.display=open?'':'none';if(b)b.classList.toggle('open',open);if(open&&p.scrollIntoView)p.scrollIntoView({block:'nearest',behavior:'smooth'});}
 // Блок поворотной оси показываем, только если в программе есть слово A.
 function gcSrcHasRot(src){return /(^|[^A-Za-z0-9_#])[AB]\s*[-+]?(\d|\.\d)/m.test(String(src||'').split('\n').map(function(l){return l.replace(/\([^)]*\)/g,'').replace(/;.*$/,'');}).join('\n'));}
@@ -12410,6 +12506,7 @@ function gcOpenViewer(){
   gcViewerSubUpdate();
 }
 function gcSettingsForceClose(){
+  gcPanelClose();
   var p=document.getElementById('gcSettings'),b=document.getElementById('gcSetBtn');
   if(p)p.style.display='none';
   if(b)b.classList.remove('open');
