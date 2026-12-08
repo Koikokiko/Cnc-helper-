@@ -1,0 +1,45 @@
+name: Build experimental NX PRT FerroJT WebAssembly
+
+on:
+  push:
+    branches:
+      - experiment/prt-lab-solidcraft
+    paths:
+      - "wasm/prt-ferrojt/**"
+      - ".github/workflows/build-prt-ferrojt-wasm.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: prt-ferrojt-wasm
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: jetli/wasm-pack-action@v0.4.0
+      - name: Build FerroJT PRT adapter
+        run: |
+          cd wasm/prt-ferrojt
+          wasm-pack build --target web --release --out-dir ../../prt-ferrojt-wasm --out-name prt_ferrojt
+      - name: Commit generated WASM
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f prt-ferrojt-wasm
+          git add wasm/prt-ferrojt/Cargo.lock
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Build experimental FerroJT embedded NX PRT decoder"
+          git fetch origin "${{ github.ref_name }}"
+          git rebase "origin/${{ github.ref_name }}"
+          git push origin HEAD:${{ github.ref_name }}
