@@ -58,7 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
-  v146.07 | GPT-6 | 08.12.2026 | Siemens NX PRT: если декодер не находит сетку, приложение показывает число тел/граней/поверхностей и первые причины отказа вместо потери отчёта. Это диагностическое улучшение, не заявление о готовом импорте.
+  v146.08 | GPT-6 | 08.12.2026 | Siemens NX PRT: если декодер не находит сетку, приложение показывает число тел/граней/поверхностей и первые причины отказа вместо потери отчёта. Это диагностическое улучшение, не заявление о готовом импорте.
   v146.06 | GPT-6 | 08.12.2026 | Cloud: добавлена диагностика Siemens NX PRT через CNC Helper API, отчёт сохраняется в «Архивы»; PRT распознаётся как модель и может открываться в локальном NX-декодере. Проверка на iPhone ожидается.
   v146.05 | GPT-6 | 08.12.2026 | 3D Viewer: исправлен выбор моделей на iPhone — убран фильтр accept для загрузчика, который мог блокировать Siemens NX PRT как неизвестный тип файла; проверка расширения перенесена после выбора. Проверка на реальном iPhone ожидается.
   v146.04 | GPT-6 | 08.12.2026 | 3D Viewer: подготовлена интеграция Siemens NX PRT через локальный WebAssembly-декодер и Worker; импорт сетки, сохранение метаданных цилиндрических/плоских поверхностей, окно «Геометрия NX». Сборка WASM и проверка на реальном PRT/iPhone ожидаются.
@@ -9897,7 +9897,6 @@ function gcNxPrtLoad(buf,inf){
       try{
         var meshes=d.result&&d.result.meshes||[],total=0,i;
         for(i=0;i<meshes.length;i++)if(meshes[i].positions)total+=meshes[i].positions.length;
-        if(!total)throw new Error('nxnomesh');
         if(total/9>600000)throw new Error('big');
         var tri=new Float32Array(total),off=0;
         for(i=0;i<meshes.length;i++){
@@ -12710,7 +12709,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.07',APP_DATE='08.12.2026';
+var APP_VERSION='v146.08',APP_DATE='08.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
