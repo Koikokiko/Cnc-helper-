@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.05 | GPT-6 | 08.12.2026 | 3D Viewer: исправлен выбор моделей на iPhone — убран фильтр accept для загрузчика, который мог блокировать Siemens NX PRT как неизвестный тип файла; проверка расширения перенесена после выбора. Проверка на реальном iPhone ожидается.
   v146.04 | GPT-6 | 08.12.2026 | 3D Viewer: подготовлена интеграция Siemens NX PRT через локальный WebAssembly-декодер и Worker; импорт сетки, сохранение метаданных цилиндрических/плоских поверхностей, окно «Геометрия NX». Сборка WASM и проверка на реальном PRT/iPhone ожидаются.
   v146.03 | Claude Sonnet 5.5 | 07.12.2026 | 3D Viewer (не полный экран): убрана общая подложка-рамка вокруг экрана и плашки у блоков (строка координат, плашка ползунка времени, «T50…», «Замечания», строки замечаний, панель ⚙); секции разделены тонкими линиями и отступами, рамка осталась только у окна с кодом; освободившееся место (около 30 px по ширине) занято, окно кода стало выше (до 34% высоты экрана, не больше 280 px); номер инструмента не синий. Откат: ветка backup-v146-02-before-flat. Не проверено на iPhone.
   v146.02 | Claude Sonnet 5.5 | 07.12.2026 | 3D Viewer, ⚙: убраны синие выделения (выбранные кнопки — плотная рамка и жирный текст, у переключателей «✓»; ползунки со светлым бегунком; заголовки секций без капса); «Яркость модели» стала ползунком в той же группе, что «Прозрачность», «Сглаживание», «Блеск» (id gcMdBr и логика те же). Откат: ветка backup-v146-01-before-settings. Не проверено на iPhone.
@@ -3276,7 +3277,7 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
       <div class="gc-sw-row"><span class="gc-rng-name">Цвет детали</span><span class="gc-sw"><button type="button" class="gc-swb" data-col="0" style="background:#7a8ea1" aria-label="Сталь" title="Сталь" onclick="gcColorSet(0)"></button><button type="button" class="gc-swb" data-col="1" style="background:#b3b8bf" aria-label="Алюминий" title="Алюминий" onclick="gcColorSet(1)"></button><button type="button" class="gc-swb" data-col="2" style="background:#c79e47" aria-label="Латунь" title="Латунь" onclick="gcColorSet(2)"></button><button type="button" class="gc-swb" data-col="3" style="background:#c77352" aria-label="Медь" title="Медь" onclick="gcColorSet(3)"></button><button type="button" class="gc-swb" data-col="4" style="background:#4d7ac7" aria-label="Синий" title="Синий" onclick="gcColorSet(4)"></button><button type="button" class="gc-swb" data-col="5" style="background:#383d45" aria-label="Графит" title="Графит" onclick="gcColorSet(5)"></button></span></div>
       <div class="gc-model" id="gcModelBox">
         <div class="gc-axis-title">Модель детали</div>
-        <input type="file" id="gcModelFile" accept=".stl,.obj,.step,.stp,.dxf,.prt" hidden onchange="gcModelPick(this)">
+        <input type="file" id="gcModelFile" hidden onchange="gcModelPick(this)">
         <div class="cnc3d-views" style="margin-top:0">
           <button type="button" id="gcModelOn" class="active" onclick="gcModelToggle()" style="display:none">Модель: тело</button>
           <button type="button" id="gcModelDel" onclick="gcModelDelete()" style="display:none">Удалить</button>
@@ -4856,8 +4857,8 @@ function partAddSource(setup,kind,old){
   };
   var input=document.createElement('input');input.type='file';input.hidden=true;
   if(kind==='drawing'){input.accept='image/*,.pdf,.dwg,.dxf';input.multiple=true;}
-  // для программ accept не задаётся: иначе нельзя выбрать файл без расширения (O0136)
-  else if(kind==='model')input.accept='.stl,.obj,.step,.stp,.prt,.iges,.igs';
+  // Для моделей accept не задаём: iOS Files может блокировать неизвестный UTI у Siemens NX PRT.
+  // Допустимые расширения проверяются после выбора в gcModelPick.
   input.onchange=function(){
     var picked=Array.from(input.files||[]);
     if(!picked.length)return;
@@ -9934,8 +9935,14 @@ function gcNxDetailsOpen(){
 }
 function gcModelPick(inp){
   var f=inp.files&&inp.files[0];if(!f)return;
+  var ext=(f.name.split('.').pop()||'').toLowerCase();
+  if(!['stl','obj','step','stp','dxf','prt','iges','igs'].includes(ext)){
+    gcToast('Формат не поддерживается. Выбери STL, OBJ, STEP, DXF, IGES или PRT.',7000);
+    if(inp&&typeof inp.value==='string')inp.value='';
+    return;
+  }
   var inf=document.getElementById('gcModelInfo');if(inf)inf.textContent='Читаю файл…';gcToast('Читаю файл…',8000);
-  var rd=new FileReader(),ext=(f.name.split('.').pop()||'').toLowerCase();
+  var rd=new FileReader();
   rd.onload=function(){
     var buf=rd.result,head=new TextDecoder('latin1').decode(new Uint8Array(buf,0,Math.min(400,buf.byteLength)));
     var kind=ext==='prt'?'nx':(/^(stp|step)$/.test(ext)?'step':ext==='dxf'?'dxf':ext==='obj'?'obj':ext==='stl'?'stl':
