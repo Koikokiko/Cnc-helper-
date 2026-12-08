@@ -9967,10 +9967,10 @@ function gcNxDetailsOpen(){
   var m=gc.model,s=m&&m.nxMeta;if(!s)return;
   var sh=document.getElementById('gcNxDetailsSheet');
   if(!sh){
-    sh=document.createElement('div');sh.id='gcNxDetailsSheet';sh.className='gc-zero-sheet';sh.style.display='none';
-    var card=document.createElement('div');card.className='gc-zero-card';
+    sh=document.createElement('div');sh.id='gcNxDetailsSheet';sh.className='gc-zero-sheet';sh.style.cssText='display:none;background:rgba(0,0,0,.68);';
+    var card=document.createElement('div');card.className='gc-zero-card';card.style.cssText='width:100%;max-width:520px;max-height:82vh;overflow:auto;background:#151619;border:1px solid #34363b;border-radius:18px;padding:16px;';
     var title=document.createElement('div');title.className='gc-zero-title';title.textContent='Геометрия Siemens NX';
-    var note=document.createElement('div');note.className='cnc3d-note';note.textContent='Цилиндрические поверхности — кандидаты для проверки отверстий. Не каждая цилиндрическая поверхность является отверстием.';
+    var note=document.createElement('div');note.className='cnc3d-note';note.textContent='Цилиндрические поверхности — кандидаты для проверки отверстий. Осевой диапазон рассчитан по граничным вершинам и не является гарантированной глубиной.';
     var pre=document.createElement('pre');pre.id='gcNxDetailsText';pre.style.cssText='white-space:pre-wrap;overflow:auto;max-height:58vh;font-size:12px;line-height:1.55;margin:10px 0;';
     var close=document.createElement('button');close.type='button';close.className='gc-zero-close';close.textContent='Закрыть';close.onclick=gcNxDetailsClose;
     card.appendChild(title);card.appendChild(note);card.appendChild(pre);card.appendChild(close);sh.appendChild(card);
