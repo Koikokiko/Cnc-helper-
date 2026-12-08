@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.04 | GPT-6 | 08.12.2026 | 3D Viewer: добавлена загрузка Siemens NX PRT через локальный WebAssembly-декодер в Worker; сохранение сетки и распознанных цилиндрических/плоских поверхностей вместе с моделью; окно «Геометрия NX». Не проверено на iPhone и на реальном PRT.
   v146.03 | Claude Sonnet 5.5 | 07.12.2026 | 3D Viewer (не полный экран): убрана общая подложка-рамка вокруг экрана и плашки у блоков (строка координат, плашка ползунка времени, «T50…», «Замечания», строки замечаний, панель ⚙); секции разделены тонкими линиями и отступами, рамка осталась только у окна с кодом; освободившееся место (около 30 px по ширине) занято, окно кода стало выше (до 34% высоты экрана, не больше 280 px); номер инструмента не синий. Откат: ветка backup-v146-02-before-flat. Не проверено на iPhone.
   v146.02 | Claude Sonnet 5.5 | 07.12.2026 | 3D Viewer, ⚙: убраны синие выделения (выбранные кнопки — плотная рамка и жирный текст, у переключателей «✓»; ползунки со светлым бегунком; заголовки секций без капса); «Яркость модели» стала ползунком в той же группе, что «Прозрачность», «Сглаживание», «Блеск» (id gcMdBr и логика те же). Откат: ветка backup-v146-01-before-settings. Не проверено на iPhone.
   v146.01 | Claude Sonnet 5.5 | 06.12.2026 | Фрезерование: меню «Выберите операцию» убрано, вместо него вкладки сверху «Отверстия / Плоскость / Сверление» (на экранах параметров и списка отверстий; значения вкладок сохраняются при переключении); «Фрезерование» на главном открывает «Отверстия», «Назад» ведёт на главный. Убрана обводка у кнопок главного меню (и у карточек-списков на тёмной плитке) и у кнопок «Назад». Откат: ветка backup-v146-00-before-tabs. Не проверено на iPhone.
@@ -3342,12 +3343,13 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
       <div class="gc-sw-row"><span class="gc-rng-name">Цвет детали</span><span class="gc-sw"><button type="button" class="gc-swb" data-col="0" style="background:#7a8ea1" aria-label="Сталь" title="Сталь" onclick="gcColorSet(0)"></button><button type="button" class="gc-swb" data-col="1" style="background:#b3b8bf" aria-label="Алюминий" title="Алюминий" onclick="gcColorSet(1)"></button><button type="button" class="gc-swb" data-col="2" style="background:#c79e47" aria-label="Латунь" title="Латунь" onclick="gcColorSet(2)"></button><button type="button" class="gc-swb" data-col="3" style="background:#c77352" aria-label="Медь" title="Медь" onclick="gcColorSet(3)"></button><button type="button" class="gc-swb" data-col="4" style="background:#4d7ac7" aria-label="Синий" title="Синий" onclick="gcColorSet(4)"></button><button type="button" class="gc-swb" data-col="5" style="background:#383d45" aria-label="Графит" title="Графит" onclick="gcColorSet(5)"></button></span></div>
       <div class="gc-model" id="gcModelBox">
         <div class="gc-axis-title">Модель детали</div>
-        <input type="file" id="gcModelFile" hidden onchange="gcModelPick(this)">
+        <input type="file" id="gcModelFile" accept=".stl,.obj,.step,.stp,.dxf,.prt" hidden onchange="gcModelPick(this)">
         <div class="cnc3d-views" style="margin-top:0">
           <button type="button" id="gcModelOn" class="active" onclick="gcModelToggle()" style="display:none">Модель: тело</button>
           <button type="button" id="gcModelDel" onclick="gcModelDelete()" style="display:none">Удалить</button>
+          <button type="button" id="gcModelNxInfo" onclick="gcNxDetailsOpen()" style="display:none">Геометрия NX</button>
         </div>
-        <div class="cnc3d-note" id="gcModelInfo">Модель рисуется каркасом под траекторией. Форматы: STL, OBJ, STEP (нужен интернет), DXF (контур). Нуль модели должен совпадать с нулём программы. Хранится вместе с программой.</div>
+        <div class="cnc3d-note" id="gcModelInfo">Модель рисуется под траекторией. Форматы: STL, OBJ, STEP (нужен интернет), DXF (контур), Siemens NX PRT (локально). Нуль модели должен совпадать с нулём программы. Хранится вместе с программой.</div>
         <div id="gcModelMore" style="display:none">
           <div class="cnc3d-note">Положение модели задаётся кнопкой «Обнуление» вверху: станок, низ, разворот, нули.</div>
         </div>
@@ -9773,7 +9775,7 @@ function gcModelSaveGeom(){
     if(!db)return;
     try{
       var tx=db.transaction('models','readwrite'),st=tx.objectStore('models');
-      if(!m)st.delete(key);else st.put({key:key,name:m.name,tri:m.tri,seg:m.tri.length?null:m.seg,t:Date.now()});
+      if(!m)st.delete(key);else st.put({key:key,name:m.name,tri:m.tri,seg:m.tri.length?null:m.seg,nxMeta:m.nxMeta||null,t:Date.now()});
       tx.oncomplete=function(){
         var all=db.transaction('models','readwrite').objectStore('models'),list=[];
         all.openCursor().onsuccess=function(e){
@@ -9812,6 +9814,7 @@ function gcModelRestore(){
         if(!r||!r.tri||gc._mTab!==tid||gc.model)return;
         gc.libId=pm.lib||null;
         gcModelBuild(r.name,r.tri,pm.off,pm.rz,pm.zref,pm.mode,r.seg||null,pm.al||{});
+        if(r.nxMeta)gc.model.nxMeta=r.nxMeta;
         gcModelUi();gcDraw();
         if(legacy){try{gcModelSaveParams(true);gcModelSaveGeom();}catch(e){}}   // старая запись по тексту — переносим на вкладку
       };
@@ -9924,15 +9927,88 @@ function gcOnModelOpened(){
   // новая для этой вкладки модель: без привязки открываем панель, с готовыми операциями — предлагаем выбрать
   if(!(m.al&&m.al.wizSkip)&&m.tri&&m.tri.length)gcBindOpen();else gcDraw();
 }
+function gcNxPrtLoad(buf,inf){
+  return new Promise(function(resolve,reject){
+    var worker;
+    try{worker=new Worker('./nx-prt-worker.js',{type:'module'});}
+    catch(e){reject(new Error('nxworker'));return;}
+    var ended=false,timer=setTimeout(function(){fail(new Error('nxtimeout'));},180000);
+    function close(){if(ended)return;ended=true;clearTimeout(timer);try{worker.terminate();}catch(e){}}
+    function fail(err){if(ended)return;close();reject(err);}
+    worker.onmessage=function(ev){
+      var d=ev.data||{};
+      if(d.stage==='init'){if(inf)inf.textContent='Подготавливаю локальный декодер Siemens NX…';return;}
+      if(d.stage==='decode'){if(inf)inf.textContent='Разбираю геометрию NX. Это может занять некоторое время…';return;}
+      if(!d.ok){fail(new Error('nxdecode:'+String(d.error||'ошибка декодирования')));return;}
+      try{
+        var meshes=d.result&&d.result.meshes||[],total=0,i;
+        for(i=0;i<meshes.length;i++)if(meshes[i].positions)total+=meshes[i].positions.length;
+        if(!total)throw new Error('nxnomesh');
+        if(total/9>600000)throw new Error('big');
+        var tri=new Float32Array(total),off=0;
+        for(i=0;i<meshes.length;i++){
+          var p=meshes[i].positions;if(!p||!p.length)continue;
+          tri.set(p,off);off+=p.length;
+        }
+        var meta=JSON.parse(d.result.summaryJson||'{}');
+        close();resolve({tri:off===tri.length?tri:tri.subarray(0,off),nxMeta:meta});
+      }catch(e){fail(e);}
+    };
+    worker.onerror=function(){fail(new Error('nxworker'));};
+    worker.onmessageerror=function(){fail(new Error('nxmessage'))};
+    try{worker.postMessage({id:1,buffer:buf},[buf]);}
+    catch(e){fail(new Error('nxworker'));}
+  });
+}
+function gcNxDetailsClose(){
+  var sh=document.getElementById('gcNxDetailsSheet');if(sh)sh.style.display='none';
+}
+function gcNxDetailsOpen(){
+  var m=gc.model,s=m&&m.nxMeta;if(!s)return;
+  var sh=document.getElementById('gcNxDetailsSheet');
+  if(!sh){
+    sh=document.createElement('div');sh.id='gcNxDetailsSheet';sh.className='gc-zero-sheet';sh.style.display='none';
+    var card=document.createElement('div');card.className='gc-zero-card';
+    var title=document.createElement('div');title.className='gc-zero-title';title.textContent='Геометрия Siemens NX';
+    var note=document.createElement('div');note.className='cnc3d-note';note.textContent='Цилиндрические поверхности — кандидаты для проверки отверстий. Не каждая цилиндрическая поверхность является отверстием.';
+    var pre=document.createElement('pre');pre.id='gcNxDetailsText';pre.style.cssText='white-space:pre-wrap;overflow:auto;max-height:58vh;font-size:12px;line-height:1.55;margin:10px 0;';
+    var close=document.createElement('button');close.type='button';close.className='gc-zero-close';close.textContent='Закрыть';close.onclick=gcNxDetailsClose;
+    card.appendChild(title);card.appendChild(note);card.appendChild(pre);card.appendChild(close);sh.appendChild(card);
+    sh.onclick=function(e){if(e.target===sh)gcNxDetailsClose();};document.body.appendChild(sh);
+  }
+  var lines=['Тела: '+(s.bodyCount||0),'Грани: '+(s.faceCount||0),'Поверхности: '+(s.surfaceCount||0),'Треугольников: '+(s.triangleCount||0),'','ЦИЛИНДРИЧЕСКИЕ ПОВЕРХНОСТИ'];
+  var cs=(s.cylinders||[]).slice().sort(function(a,b){return (a.diameterMm||0)-(b.diameterMm||0);});
+  if(!cs.length)lines.push('Не найдены.');
+  cs.slice(0,250).forEach(function(c,i){
+    var p=c.originMm||[],a=c.axis||[];
+    lines.push((i+1)+'. Ø '+Number(c.diameterMm||0).toFixed(3)+' мм'
+      +' · осевой диапазон '+(c.axialSpanMm==null?'—':Number(c.axialSpanMm).toFixed(3)+' мм'));
+    lines.push('   Ось: ['+a.map(function(v){return Number(v).toFixed(4);}).join(', ')+']');
+    lines.push('   Начало: ['+p.map(function(v){return Number(v).toFixed(3);}).join(', ')+']');
+    if(c.faceIds&&c.faceIds.length)lines.push('   Грани: '+c.faceIds.join(', '));
+  });
+  if(cs.length>250)lines.push('… ещё '+(cs.length-250)+' цилиндрических поверхностей');
+  lines.push('','ПЛОСКОСТИ');
+  var ps=s.planes||[];
+  if(!ps.length)lines.push('Не найдены.');
+  ps.slice(0,120).forEach(function(p,i){
+    lines.push((i+1)+'. Начало: ['+(p.originMm||[]).map(function(v){return Number(v).toFixed(3);}).join(', ')+']');
+    lines.push('   Нормаль: ['+(p.normal||[]).map(function(v){return Number(v).toFixed(4);}).join(', ')+']');
+  });
+  if(ps.length>120)lines.push('… ещё '+(ps.length-120)+' плоскостей');
+  document.getElementById('gcNxDetailsText').textContent=lines.join('\n');
+  sh.style.display='flex';
+}
 function gcModelPick(inp){
   var f=inp.files&&inp.files[0];if(!f)return;
   var inf=document.getElementById('gcModelInfo');if(inf)inf.textContent='Читаю файл…';gcToast('Читаю файл…',8000);
   var rd=new FileReader(),ext=(f.name.split('.').pop()||'').toLowerCase();
   rd.onload=function(){
     var buf=rd.result,head=new TextDecoder('latin1').decode(new Uint8Array(buf,0,Math.min(400,buf.byteLength)));
-    var kind=/^(stp|step)$/.test(ext)?'step':ext==='dxf'?'dxf':ext==='obj'?'obj':ext==='stl'?'stl':
-      (/ISO-10303/.test(head)?'step':/^\s*0\s*\r?\n\s*SECTION/.test(head)?'dxf':(/^\s*(#|v\s|o\s|g\s|mtllib)/m.test(head)&&!/^\s*solid\b/.test(head)?'obj':'stl'));
+    var kind=ext==='prt'?'nx':(/^(stp|step)$/.test(ext)?'step':ext==='dxf'?'dxf':ext==='obj'?'obj':ext==='stl'?'stl':
+      (/ISO-10303/.test(head)?'step':/^\s*0\s*\r?\n\s*SECTION/.test(head)?'dxf':(/^\s*(#|v\s|o\s|g\s|mtllib)/m.test(head)&&!/^\s*solid\b/.test(head)?'obj':'stl')));
     Promise.resolve().then(function(){
+      if(kind==='nx')return gcNxPrtLoad(buf,inf);
       if(kind==='step')return gcStepLoad(buf,inf).then(function(t){return {tri:t};});
       if(kind==='dxf'){var d=gcDxfParse(new TextDecoder('latin1').decode(buf));return {tri:new Float32Array(0),seg:d.seg,skipped:d.skipped};}
       if(kind==='obj')return {tri:gcObjParse(new TextDecoder('utf-8').decode(buf))};
@@ -9948,14 +10024,26 @@ function gcModelPick(inp){
         cncPartModelContext={partId:pending.partId,setupId:pending.setupId,modelRef:pending.modelRef,tabId:pending.tabId};
         cncPartModelPending=null;
       }
+      if(r.nxMeta)gc.model.nxMeta=r.nxMeta;
       gc.pick=null;gc.pickMsg='';
       gcModelUi();gcModelSaveParams(true);gcModelSaveGeom();gcDraw();
-      var ok='Модель загружена: '+f.name+(r.skipped?' · DXF пропущено: '+r.skipped:'');
+      var ok='Модель загружена: '+f.name+(r.skipped?' · DXF пропущено: '+r.skipped:'')+(r.nxMeta?' · NX: '+(r.nxMeta.cylinders||[]).length+' цилиндр. поверхностей':'');
       gcToast(ok,30000);
       if(inf)inf.textContent=ok;
       try{gcOnModelOpened();}catch(e){}
     }).catch(function(e){
-      var msg={net:'Не удалось загрузить модуль STEP: нет интернета. Сохраните модель как STL и загрузите её.',step:'Не удалось прочитать STEP-файл.',big:'Модель слишком большая (больше 600 тыс. треугольников).',dxfempty:'В DXF не найдено линий, дуг и окружностей (сплайны и блоки пока не читаются).',empty:'Не удалось прочитать модель: файл пуст или формат не распознан.'}[e&&e.message]||'Не удалось прочитать файл.';
+      var em=String(e&&e.message||'');
+      var msg=em==='net'?'Не удалось загрузить модуль STEP: нет интернета. Сохраните модель как STL и загрузите её.':
+        em==='step'?'Не удалось прочитать STEP-файл.':
+        em==='big'?'Модель слишком большая (больше 600 тыс. треугольников).':
+        em==='dxfempty'?'В DXF не найдено линий, дуг и окружностей (сплайны и блоки пока не читаются).':
+        em==='empty'?'Не удалось прочитать модель: файл пуст или формат не распознан.':
+        em==='nxworker'?'Не удалось запустить локальный декодер Siemens NX. Обновите приложение и попробуйте ещё раз.':
+        em==='nxtimeout'?'Декодирование Siemens NX заняло больше 3 минут.':
+        em==='nxnomesh'?'PRT распознан, но декодер не извлёк пригодную сетку для 3D Viewer. Нужен разбор этого файла.':
+        em==='nxmessage'?'Не удалось передать результат декодирования NX в приложение.':
+        em.indexOf('nxdecode:')===0?'Ошибка декодирования NX: '+em.slice(9):
+        'Не удалось прочитать файл.';
       if(inf)inf.textContent=msg;gcToast(msg,30000);
     }).then(function(){inp.value='';});
   };
@@ -9968,12 +10056,13 @@ function gcModelUi(){
   var lbl={edges:'каркас',solid:'тело',off:'выкл'};
   if(q('gcModelOn')){q('gcModelOn').style.display=m?'':'none';q('gcModelOn').classList.toggle('active',!!(m&&m.mode!=='off'));q('gcModelOn').textContent='Модель: '+(m?lbl[m.mode]:'');}
   if(q('gcModelDel'))q('gcModelDel').style.display=m?'':'none';
+  if(q('gcModelNxInfo'))q('gcModelNxInfo').style.display=m&&m.nxMeta?'':'none';
   if(q('gcModelMore'))q('gcModelMore').style.display=m?'':'none';
   if(q('gcModelLoad'))q('gcModelLoad').textContent=m?'Заменить модель':'Загрузить модель';
   var inf=q('gcModelInfo');
   if(inf){
-    if(!m)inf.textContent='Форматы: STL, OBJ, STEP (нужен интернет), DXF (контур). Модель рисуется под траекторией. Положение задаётся кнопкой «Обнуление». Хранится вместе с программой.';
-    else if(m.bb)inf.textContent=m.name+' · '+(m.bb.x1-m.bb.x0).toFixed(1)+' × '+(m.bb.y1-m.bb.y0).toFixed(1)+' × '+(m.bb.z1-m.bb.z0).toFixed(1)+' мм · '+(m.tri.length?'треугольников: '+(m.tri.length/9)+(m.tri.length/9>400000?' (тело недоступно — слишком большая модель)':''):'контур (DXF), линий: '+(m.seg.length/6));
+    if(!m)inf.textContent='Форматы: STL, OBJ, STEP (нужен интернет), DXF (контур), Siemens NX PRT (локально). Модель рисуется под траекторией. Положение задаётся кнопкой «Обнуление». Хранится вместе с программой.';
+    else if(m.bb)inf.textContent=m.name+' · '+(m.bb.x1-m.bb.x0).toFixed(1)+' × '+(m.bb.y1-m.bb.y0).toFixed(1)+' × '+(m.bb.z1-m.bb.z0).toFixed(1)+' мм · '+(m.tri.length?'треугольников: '+(m.tri.length/9)+(m.tri.length/9>400000?' (тело недоступно — слишком большая модель)':''):'контур (DXF), линий: '+(m.seg.length/6))+(m.nxMeta?' · NX: '+(m.nxMeta.cylinders||[]).length+' цилиндр. поверхностей, '+(m.nxMeta.planes||[]).length+' плоскостей':'');
   }
 }
 function gcModelToggle(){
@@ -12648,7 +12737,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.03',APP_DATE='07.12.2026';
+var APP_VERSION='v146.04',APP_DATE='08.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
