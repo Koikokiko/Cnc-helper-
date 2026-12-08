@@ -1,0 +1,16 @@
+[package]
+name = "cnc-helper-prt-solidcraft"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "Apache-2.0"
+description = "Experimental local WebAssembly adapter for NX PRT import using xtopen-core"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+xtopen-core = { git = "https://github.com/41Opty41/solidcraft-parasolid.git", rev = "aff3d7869e85960893a16a6e9547f4ee547fe69f" }
+serde = { version = "1", features = ["derive"] }
+serde-wasm-bindgen = "0.6"
+wasm-bindgen = "0.2"
