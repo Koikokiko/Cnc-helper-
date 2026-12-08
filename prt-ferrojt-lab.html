@@ -127,6 +127,6 @@ async function openSelected(){
   finally{openBtn.disabled=false;refreshBtn.disabled=false;}
 }
 refreshBtn.addEventListener("click",listFiles);openBtn.addEventListener("click",openSelected);
-try{await init();wasmReady=true;say("FerroJT WebAssembly загружен. Проверяю доступ к облаку…");await listFiles();}
+try{await init();wasmReady=true;say("FerroJT WebAssembly загружен. Проверяю доступ к облаку…");await listFiles();if(select.value&&select.options[select.selectedIndex]?.dataset.name==="ISMIA_301_156_023_KORPUS_op135.prt")await openSelected();}
 catch(e){say("Не удалось загрузить FerroJT WASM: "+(e.message||e),true);summary.textContent=String(e.stack||e);}
 </script></body></html>
