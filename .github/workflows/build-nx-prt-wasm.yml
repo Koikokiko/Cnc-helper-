@@ -32,6 +32,11 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
 
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wasm/nx-prt -> target
+
       - name: Install wasm-pack
         uses: jetli/wasm-pack-action@v0.4.0
 
@@ -44,7 +49,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add nx-wasm wasm/nx-prt/Cargo.lock
+          git add -f nx-wasm
+          git add wasm/nx-prt/Cargo.lock
           if git diff --cached --quiet; then
             echo "No generated files changed."
           else
