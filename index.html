@@ -4063,7 +4063,7 @@ async function cloudApiRun(functionName,parameters,config){
   if(!c)throw new Error('Сначала нажми «Настроить облако».');
   var p=parameters||[],body={key:c.key||'',deviceToken:c.deviceToken||'',action:functionName};
   if(functionName==='listFiles')body.category=p[0];
-  else if(functionName==='getFileContent'||functionName==='getFileMeta')body.fileId=p[0];
+  else if(functionName==='getFileContent'||functionName==='getFileMeta'||functionName==='diagnoseNxPrt')body.fileId=p[0];
   else if(functionName==='syncUpdateFile'){body.fileId=p[0];body.expectedUpdated=p[1];body.expectedChecksum=p[2];body.fileName=p[3];body.mimeType=p[4];body.base64=p[5];}
   else if(functionName==='restoreFile'){body.fileId=p[0];body.ifExists=p[1];}
   else if(functionName==='uploadFile'){body.fileName=p[0];body.mimeType=p[1];body.base64=p[2];body.ifExists=p[3];}
