@@ -37,7 +37,7 @@ fn face_axis_extent<'a>(
     let mut min = f64::INFINITY;
     let mut max = f64::NEG_INFINITY;
 
-    for loop_id in face.loops.stated() {
+    for loop_id in face.loops.iter() {
         let Some(coedges) = coedges_by_loop.get(&loop_id.to_string()) else {
             continue;
         };
