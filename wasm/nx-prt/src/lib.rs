@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Browser/WASM adapter for the read-only cadmpeg Siemens NX decoder.
 
+use std::collections::HashSet;
 use std::io::Cursor;
 
 use cadmpeg_codec_nx::NxCodec;
@@ -20,6 +21,57 @@ fn point_json(p: cadmpeg_ir::math::Point3) -> serde_json::Value {
 
 fn vector_json(v: &cadmpeg_ir::math::Vector3) -> serde_json::Value {
     json!([v.x, v.y, v.z])
+}
+
+/// Estimate a cylindrical face's axial extent from the vertices of its boundary edges.
+/// This is a geometric span, not an automatic declaration that the cylinder is a hole.
+fn face_axis_extent(
+    ir: &cadmpeg_ir::CadIr,
+    face: &cadmpeg_ir::topology::Face,
+    origin: cadmpeg_ir::math::Point3,
+    axis: &cadmpeg_ir::math::Vector3,
+) -> Option<(f64, f64)> {
+    let loop_ids: HashSet<_> = face.loops.stated().cloned().collect();
+    if loop_ids.is_empty() {
+        return None;
+    }
+
+    let mut min = f64::INFINITY;
+    let mut max = f64::NEG_INFINITY;
+
+    for coedge in &ir.geometry.coedges {
+        if !loop_ids.contains(&coedge.owner_loop) {
+            continue;
+        }
+        let Some(edge) = ir.geometry.edges.iter().find(|edge| edge.id == coedge.edge) else {
+            continue;
+        };
+        let Some(ends) = &edge.ends else {
+            continue;
+        };
+
+        for vertex_id in [&ends.start, &ends.end] {
+            let Some(vertex) = ir.geometry.vertices.iter().find(|vertex| vertex.id == *vertex_id) else {
+                continue;
+            };
+            let Some(point) = ir.geometry.points.iter().find(|point| point.id == vertex.point) else {
+                continue;
+            };
+            let p = point.position().get();
+            let projection =
+                (p.x - origin.x) * axis.x + (p.y - origin.y) * axis.y + (p.z - origin.z) * axis.z;
+            if projection.is_finite() {
+                min = min.min(projection);
+                max = max.max(projection);
+            }
+        }
+    }
+
+    if min.is_finite() && max.is_finite() && max >= min {
+        Some((min, max))
+    } else {
+        None
+    }
 }
 
 /// Decode an NX PRT file into triangle meshes and a compact exact-geometry summary.
@@ -94,13 +146,28 @@ pub fn decode_nx(data: &[u8]) -> Result<JsValue, JsValue> {
             Some(SolvedSurfaceGeometry::Cylinder(cylinder)) => {
                 let origin = cylinder.origin().get();
                 let axis = cylinder.frame().axis().as_raw();
-                let face_ids: Vec<String> = ir
+                let attached_faces: Vec<_> = ir
                     .geometry
                     .faces
                     .iter()
                     .filter(|face| face.surface == surface.id)
+                    .collect();
+                let face_ids: Vec<String> = attached_faces
+                    .iter()
                     .map(|face| face.id.to_string())
                     .collect();
+                let mut axial_extent: Option<(f64, f64)> = None;
+                for face in attached_faces {
+                    if let Some((lo, hi)) = face_axis_extent(ir, face, origin, axis) {
+                        axial_extent = Some(match axial_extent {
+                            Some((old_lo, old_hi)) => (old_lo.min(lo), old_hi.max(hi)),
+                            None => (lo, hi),
+                        });
+                    }
+                }
+                let axial_min = axial_extent.map(|range| range.0);
+                let axial_max = axial_extent.map(|range| range.1);
+                let axial_span = axial_extent.map(|range| range.1 - range.0);
 
                 cylinders.push(json!({
                     "surfaceId": surface.id.to_string(),
@@ -108,6 +175,9 @@ pub fn decode_nx(data: &[u8]) -> Result<JsValue, JsValue> {
                     "axis": vector_json(axis),
                     "radiusMm": cylinder.radius().get(),
                     "diameterMm": cylinder.radius().get() * 2.0,
+                    "axialMinMm": axial_min,
+                    "axialMaxMm": axial_max,
+                    "axialSpanMm": axial_span,
                     "faceIds": face_ids
                 }));
             }
