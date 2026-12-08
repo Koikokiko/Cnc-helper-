@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.07 | GPT-6 | 08.12.2026 | Siemens NX PRT: если декодер не находит сетку, приложение показывает число тел/граней/поверхностей и первые причины отказа вместо потери отчёта. Это диагностическое улучшение, не заявление о готовом импорте.
   v146.06 | GPT-6 | 08.12.2026 | Cloud: добавлена диагностика Siemens NX PRT через CNC Helper API, отчёт сохраняется в «Архивы»; PRT распознаётся как модель и может открываться в локальном NX-декодере. Проверка на iPhone ожидается.
   v146.05 | GPT-6 | 08.12.2026 | 3D Viewer: исправлен выбор моделей на iPhone — убран фильтр accept для загрузчика, который мог блокировать Siemens NX PRT как неизвестный тип файла; проверка расширения перенесена после выбора. Проверка на реальном iPhone ожидается.
   v146.04 | GPT-6 | 08.12.2026 | 3D Viewer: подготовлена интеграция Siemens NX PRT через локальный WebAssembly-декодер и Worker; импорт сетки, сохранение метаданных цилиндрических/плоских поверхностей, окно «Геометрия NX». Сборка WASM и проверка на реальном PRT/iPhone ожидаются.
@@ -9904,6 +9905,19 @@ function gcNxPrtLoad(buf,inf){
           tri.set(p,off);off+=p.length;
         }
         var meta=JSON.parse(d.result.summaryJson||'{}');
+        if(!total){
+          var report=meta.report||{};
+          if(typeof report==='string'){try{report=JSON.parse(report);}catch(e){report={raw:report};}}
+          var losses=Array.isArray(report.losses)?report.losses:[];
+          var reasons=losses.slice(0,4).map(function(x){
+            var v=x&&typeof x==='object'?(x.message||x.description||x.note||JSON.stringify(x)):String(x);
+            return String(v||'').replace(/\s+/g,' ').slice(0,260);
+          }).filter(Boolean);
+          var detail='Тел: '+Number(meta.bodyCount||0)+', граней: '+Number(meta.faceCount||0)+', поверхностей: '+Number(meta.surfaceCount||0)+'.';
+          if(reasons.length)detail+=' Причины декодера: '+reasons.join(' | ');
+          else detail+=' Декодер не вернул треугольную сетку и не указал причину.';
+          throw new Error('nxnomesh:'+detail);
+        }
         close();resolve({tri:off===tri.length?tri:tri.subarray(0,off),nxMeta:meta});
       }catch(e){fail(e);}
     };
