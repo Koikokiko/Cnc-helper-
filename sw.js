@@ -2,7 +2,7 @@
    Есть сеть — берётся свежая версия с GitHub Pages; нет сети или она не отвечает — сохранённая копия.
    CACHE_NAME менять при каждом выпуске не нужно. */
 var PREFIX = 'cnc-helper-';
-var CACHE_NAME = PREFIX + 'v146.05';
+var CACHE_NAME = PREFIX + 'v146.07';
 var CORE = ['./', './index.html', './manifest.json', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './favicon-32.png', './nx-prt-worker.js', './nx-wasm/cnc_helper_nx_prt.js', './nx-wasm/cnc_helper_nx_prt_bg.wasm'];
 var CDN = 'https://cdn.jsdelivr.net/npm/occt-import-js@';   // модуль STEP, версия в адресе закреплена
 // 3D (Babylon): отдельный кэш без PREFIX — при выпусках приложения не удаляется и заново не скачивается
