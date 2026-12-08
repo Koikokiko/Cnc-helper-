@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Browser/WASM adapter for the read-only cadmpeg Siemens NX decoder.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::io::Cursor;
 
 use cadmpeg_codec_nx::NxCodec;
@@ -23,42 +23,42 @@ fn vector_json(v: &cadmpeg_ir::math::Vector3) -> serde_json::Value {
     json!([v.x, v.y, v.z])
 }
 
-/// Estimate a cylindrical face's axial extent from the vertices of its boundary edges.
-/// This is a geometric span, not an automatic declaration that the cylinder is a hole.
-fn face_axis_extent(
-    ir: &cadmpeg_ir::CadIr,
+/// Estimate a cylindrical face's axial extent from boundary-edge vertices.
+/// This is a geometric span, not proof that the cylinder is an internal hole.
+fn face_axis_extent<'a>(
     face: &cadmpeg_ir::topology::Face,
     origin: cadmpeg_ir::math::Point3,
     axis: &cadmpeg_ir::math::Vector3,
+    coedges_by_loop: &HashMap<String, Vec<&'a cadmpeg_ir::topology::Coedge>>,
+    edges_by_id: &HashMap<String, &'a cadmpeg_ir::topology::Edge>,
+    vertices_by_id: &HashMap<String, &'a cadmpeg_ir::topology::Vertex>,
+    points_by_id: &HashMap<String, &'a cadmpeg_ir::topology::Point>,
 ) -> Option<(f64, f64)> {
-    let loop_ids: HashSet<_> = face.loops.stated().cloned().collect();
-    if loop_ids.is_empty() {
-        return None;
-    }
-
     let mut min = f64::INFINITY;
     let mut max = f64::NEG_INFINITY;
 
-    for coedge in &ir.model.coedges {
-        if !loop_ids.contains(&coedge.owner_loop) {
-            continue;
-        }
-        let Some(edge) = ir.model.edges.iter().find(|edge| edge.id == coedge.edge) else {
+    for loop_id in face.loops.stated() {
+        let Some(coedges) = coedges_by_loop.get(&loop_id.to_string()) else {
             continue;
         };
-        for vertex_id in [&edge.start, &edge.end] {
-            let Some(vertex) = ir.model.vertices.iter().find(|vertex| vertex.id == *vertex_id) else {
+        for coedge in coedges {
+            let Some(edge) = edges_by_id.get(&coedge.edge.to_string()) else {
                 continue;
             };
-            let Some(point) = ir.model.points.iter().find(|point| point.id == vertex.point) else {
-                continue;
-            };
-            let p = point.position().get();
-            let projection =
-                (p.x - origin.x) * axis.x + (p.y - origin.y) * axis.y + (p.z - origin.z) * axis.z;
-            if projection.is_finite() {
-                min = min.min(projection);
-                max = max.max(projection);
+            for vertex_id in [&edge.start, &edge.end] {
+                let Some(vertex) = vertices_by_id.get(&vertex_id.to_string()) else {
+                    continue;
+                };
+                let Some(point) = points_by_id.get(&vertex.point.to_string()) else {
+                    continue;
+                };
+                let p = point.position().get();
+                let projection =
+                    (p.x - origin.x) * axis.x + (p.y - origin.y) * axis.y + (p.z - origin.z) * axis.z;
+                if projection.is_finite() {
+                    min = min.min(projection);
+                    max = max.max(projection);
+                }
             }
         }
     }
@@ -132,6 +132,22 @@ pub fn decode_nx(data: &[u8]) -> Result<JsValue, JsValue> {
     let mut nurbs = 0usize;
     let mut other_surfaces = 0usize;
 
+    // Build topology lookups once; avoid repeated full-arena scans for every face.
+    let mut coedges_by_loop: HashMap<String, Vec<&cadmpeg_ir::topology::Coedge>> = HashMap::new();
+    for coedge in &ir.model.coedges {
+        coedges_by_loop.entry(coedge.owner_loop.to_string()).or_default().push(coedge);
+    }
+    let edges_by_id: HashMap<String, &cadmpeg_ir::topology::Edge> =
+        ir.model.edges.iter().map(|edge| (edge.id.to_string(), edge)).collect();
+    let vertices_by_id: HashMap<String, &cadmpeg_ir::topology::Vertex> =
+        ir.model.vertices.iter().map(|vertex| (vertex.id.to_string(), vertex)).collect();
+    let points_by_id: HashMap<String, &cadmpeg_ir::topology::Point> =
+        ir.model.points.iter().map(|point| (point.id.to_string(), point)).collect();
+    let mut faces_by_surface: HashMap<String, Vec<&cadmpeg_ir::topology::Face>> = HashMap::new();
+    for face in &ir.model.faces {
+        faces_by_surface.entry(face.surface.to_string()).or_default().push(face);
+    }
+
     for surface in &ir.model.surfaces {
         let solved = surface
             .geometry
@@ -142,19 +158,25 @@ pub fn decode_nx(data: &[u8]) -> Result<JsValue, JsValue> {
             Some(SolvedSurfaceGeometry::Cylinder(cylinder)) => {
                 let origin = cylinder.origin().get();
                 let axis = cylinder.frame().axis().as_raw();
-                let attached_faces: Vec<_> = ir
-                    .model
-                    .faces
-                    .iter()
-                    .filter(|face| face.surface == surface.id)
-                    .collect();
+                let attached_faces = faces_by_surface
+                    .get(&surface.id.to_string())
+                    .cloned()
+                    .unwrap_or_default();
                 let face_ids: Vec<String> = attached_faces
                     .iter()
                     .map(|face| face.id.to_string())
                     .collect();
                 let mut axial_extent: Option<(f64, f64)> = None;
                 for face in attached_faces {
-                    if let Some((lo, hi)) = face_axis_extent(ir, face, origin, axis) {
+                    if let Some((lo, hi)) = face_axis_extent(
+                        face,
+                        origin,
+                        axis,
+                        &coedges_by_loop,
+                        &edges_by_id,
+                        &vertices_by_id,
+                        &points_by_id,
+                    ) {
                         axial_extent = Some(match axial_extent {
                             Some((old_lo, old_hi)) => (old_lo.min(lo), old_hi.max(hi)),
                             None => (lo, hi),
