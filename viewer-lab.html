@@ -64,6 +64,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.03-lab-6 | Claude Sonnet 5.5 | 08.12.2026 | Исправлен белый блок «Пуск» поверх полного экрана. Откат: ветка backup-lab-5-before-lab-6. Не проверено на iPhone.
   v146.03-lab-5 | Claude Sonnet 5.5 | 08.12.2026 | Кнопки управления ниже (40px), «Пуск» шире. «＋» открывает компактный выбор «Программу / Модель», затем источник; редактор не открывается. Программа из Local storage добавляется вкладкой, а не заменяет все. Номер в названии вкладки не повторяется. Откат: ветка backup-lab-4-before-lab-5. Не проверено на iPhone.
   v146.03-lab-4 | Claude Sonnet 5.5 | 08.12.2026 | 3D Viewer (только лаб): сверху вкладки программ (✕ на открытой, ＋), окно просмотра занимает всю свободную высоту, под ним чипсы, время, ↺ ‹ пуск › скорость, программа на 6 строк, меню Вид / Проходы / Обнуление / Ещё. «Программа» и «Модель» в «Ещё». Настройки и обнуление открываются под окном, большой экран сам не включается (в движке изменены gcBindOpen, gcOnModelOpened, gcBPanelH, gcBViewK). Кнопка бага на этом экране перенесена в «Ещё». Откат: ветка backup-lab-3-before-lab-4. Не проверено на iPhone.
   лаб-3 | Claude Sonnet 5.5 | 07.12.2026 | Нижняя панель 3D Viewer заново: таймлайн, ↺ ▶ скорость и вкладки «Вид / Проходы / Модель / Ещё» (листы над панелью, без дублей настроек); «Программа / Модель / Обнуление» остались наверху; старые вкладки лаб-1/лаб-2 убраны. Полный экран не менялся. Откат: ветка backup-lab-2-before-dock. Не проверено на iPhone.
@@ -2451,6 +2452,7 @@ body[data-screen="gcodeView"]:not(.gc-fs-on):not(.ed-open) .bug-fab{display:none
 #gcodeView:not(.gc-fs) .lab-panel{position:fixed;z-index:60;left:0;right:0;top:var(--lab-under,55%);bottom:0;display:flex;flex-direction:column;overflow:hidden;background:#050506;border-top:1px solid #30333a;padding-bottom:env(safe-area-inset-bottom,0px);}
 #gcodeView .lab-panel[hidden]{display:none;}
 #gcodeView.gc-fs .lab-panel{display:none!important;}
+#gcodeView.gc-fs .lab-transport,#gcodeView.gc-fs .lab-add{display:none!important;}
 #gcodeView .lab-panel-head{display:flex;align-items:center;justify-content:space-between;flex:none;min-height:44px;padding:0 6px 0 16px;border-bottom:1px solid #30333a;}
 #gcodeView .lab-panel-title{font-size:15px;font-weight:700;color:#f4f5f7;}
 #gcodeView .lab-panel .lab-done{width:auto;margin:0;min-height:44px;padding:0 10px;border:0;background:transparent;box-shadow:none;color:#4b90d0;font-size:15px;font-weight:650;}
