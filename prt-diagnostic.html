@@ -72,12 +72,12 @@ function parseCFB(buffer){
  var ds=firstDifat,dsSeen=new Set();for(var d=0;d<numDifat&&ds!==END&&ds!==FREE;d++){if(ds>=sectorCount||dsSeen.has(ds))throw new Error('Ошибка цепочки DIFAT.');dsSeen.add(ds);var doff=(ds+1)*sectorSize;for(var q=0;q<sectorSize/4-1;q++){var fid=v.getUint32(doff+q*4,true);if(fid!==FREE)difat.push(fid);}ds=v.getUint32(doff+sectorSize-4,true);}
  if(difat.length<numFat)throw new Error('Не удалось получить все FAT-секторы.');
  var fat=[];for(var f=0;f<numFat;f++){var fo=(difat[f]+1)*sectorSize;if(difat[f]>=sectorCount||fo+sectorSize>bytes.length)throw new Error('FAT-сектор вне файла.');for(var w=0;w<sectorSize/4;w++)fat.push(v.getUint32(fo+w*4,true));}
- var dirChain=safeChain(firstDir,fat,sectorCount+1),dirBytes=readRegular(bytes,sectorSize,dirChain,dirChain.length*sectorSize),dv=new DataView(dirBytes),entries=[];
+ var dirChain=safeChain(firstDir,fat,sectorCount+1),dirBytes=readRegular(bytes,sectorSize,dirChain,dirChain.length*sectorSize),dv=new DataView(dirBytes.buffer,dirBytes.byteOffset,dirBytes.byteLength),entries=[];
  for(var e=0;e+128<=dirBytes.length;e+=128){var nl=u16(dv,e+64),type=dirBytes[e+66];if(type===0)continue;var name='';if(nl>=2&&nl<=64){for(var n=0;n<nl-2;n+=2){var ch=u16(dv,e+n);if(ch)name+=String.fromCharCode(ch);}}
  var size=Number(dv.getUint32(e+120,true));if(typeof dv.getBigUint64==='function')size=Number(dv.getBigUint64(e+120,true));
  entries.push({index:e/128,name:name,type:type,left:u32(dv,e+68),right:u32(dv,e+72),child:u32(dv,e+76),start:u32(dv,e+116),size:size});}
  var root=entries.find(function(x){return x.type===5;});if(!root)throw new Error('В CFB не найдена корневая запись каталога.');
- var miniFat=[];if(numMiniFat&&firstMiniFat!==END){var mfChain=safeChain(firstMiniFat,fat,sectorCount+1).slice(0,numMiniFat);var mfBytes=readRegular(bytes,sectorSize,mfChain,mfChain.length*sectorSize),mfv=new DataView(mfBytes);for(var m=0;m+4<=mfBytes.length;m+=4)miniFat.push(mfv.getUint32(m,true));}
+ var miniFat=[];if(numMiniFat&&firstMiniFat!==END){var mfChain=safeChain(firstMiniFat,fat,sectorCount+1).slice(0,numMiniFat);var mfBytes=readRegular(bytes,sectorSize,mfChain,mfChain.length*sectorSize),mfv=new DataView(mfBytes.buffer,mfBytes.byteOffset,mfBytes.byteLength);for(var m=0;m+4<=mfBytes.length;m+=4)miniFat.push(mfv.getUint32(m,true));}
  var rootChain=root.size?safeChain(root.start,fat,sectorCount+1):[],rootMini=root.size?readRegular(bytes,sectorSize,rootChain,root.size):new Uint8Array(0);
  function readMini(entry){var chain=safeChain(entry.start,miniFat,Math.ceil(rootMini.length/miniSize)+1),out=new Uint8Array(entry.size),p=0;for(var k=0;k<chain.length&&p<entry.size;k++){var mo=chain[k]*miniSize,nn=Math.min(miniSize,entry.size-p);if(mo+nn>rootMini.length)throw new Error('Mini-stream выходит за границы Root mini stream.');out.set(rootMini.subarray(mo,mo+nn),p);p+=nn;}if(p<entry.size)throw new Error('Mini-stream короче заявленного размера.');return out;}
  var streams=[];
