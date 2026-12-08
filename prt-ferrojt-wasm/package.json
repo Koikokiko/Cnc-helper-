@@ -1,0 +1,17 @@
+{
+  "name": "cnc-helper-prt-ferrojt",
+  "type": "module",
+  "description": "Experimental NX PRT embedded-JT reader using FerroJT",
+  "version": "0.1.0",
+  "license": "MIT OR Apache-2.0",
+  "files": [
+    "prt_ferrojt_bg.wasm",
+    "prt_ferrojt.js",
+    "prt_ferrojt.d.ts"
+  ],
+  "main": "prt_ferrojt.js",
+  "types": "prt_ferrojt.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}
