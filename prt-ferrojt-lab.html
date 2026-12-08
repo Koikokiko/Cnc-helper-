@@ -34,7 +34,7 @@ select{flex:1;min-width:220px}button{cursor:pointer}button.primary{background:#d
 <section class="panel"><b>Результат</b><pre id="summary">Ожидание…</pre></section>
 </main>
 <script type="module">
-import init, { decode_prt_embedded_jt } from "./prt-ferrojt-wasm/prt_ferrojt.js";
+import init, { decode_prt_embedded_jt } from "https://cdn.jsdelivr.net/gh/Koikokiko/Cnc-helper-@cb1a04b6997d32d1c09f9ca4f9b6f5928d4d567f/prt-ferrojt-wasm/prt_ferrojt.js";
 const $=id=>document.getElementById(id);
 const select=$("files"),openBtn=$("open"),refreshBtn=$("refresh"),status=$("status"),summary=$("summary");
 let wasmReady=false,engine=null,scene=null,selected=null;
