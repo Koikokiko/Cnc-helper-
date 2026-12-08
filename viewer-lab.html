@@ -64,6 +64,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.03-lab-4 | Claude Sonnet 5.5 | 08.12.2026 | 3D Viewer (только лаб): сверху вкладки программ (✕ на открытой, ＋), окно просмотра занимает всю свободную высоту, под ним чипсы, время, ↺ ‹ пуск › скорость, программа на 6 строк, меню Вид / Проходы / Обнуление / Ещё. «Программа» и «Модель» в «Ещё». Настройки и обнуление открываются под окном, большой экран сам не включается (в движке изменены gcBindOpen, gcOnModelOpened, gcBPanelH, gcBViewK). Кнопка бага на этом экране перенесена в «Ещё». Откат: ветка backup-lab-3-before-lab-4. Не проверено на iPhone.
   лаб-3 | Claude Sonnet 5.5 | 07.12.2026 | Нижняя панель 3D Viewer заново: таймлайн, ↺ ▶ скорость и вкладки «Вид / Проходы / Модель / Ещё» (листы над панелью, без дублей настроек); «Программа / Модель / Обнуление» остались наверху; старые вкладки лаб-1/лаб-2 убраны. Полный экран не менялся. Откат: ветка backup-lab-2-before-dock. Не проверено на iPhone.
   лаб-2 | GPT-6 | 07.12.2026 | Кнопка «Пуск» уменьшена до компактной ширины, кнопка скорости получила фиксированную ширину; нижняя навигация упрощена: фон слит с экраном, убрана тяжёлая активная плашка, выбранная вкладка отмечается тонкой линией. Откат: backup-lab-02-play-button-nav-style. Не проверено на iPhone.
   лаб-1 | GPT-6 | 07.12.2026 | Вариант А: постоянная панель просмотра, нижние вкладки «Файлы / Вид / Станок / Ещё», компактные выдвижные панели; управление программой и моделью собрано в «Файлы», настройки вида и станка разделены. 3D-движок и формат хранения не менялись. Откат: backup-lab-01-before-bottom-tabs. Не проверено на iPhone.
@@ -2374,63 +2375,90 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 #gcodeView:not(.gc-fs) .gc-tools:empty{display:none}
 </style>
 
-<style id="viewer-lab-dock-v3">
-/* lab-3: внизу таймлайн, пуск и четыре вкладки (Вид, Проходы, Модель, Ещё); настройки открываются листом над панелью */
-#gcodeView:not(.gc-fs){padding-bottom:calc(var(--lab-dock-h,140px) + 12px);}
-#gcodeView:not(.gc-fs) .gc-head-row{margin-bottom:2px;}
-#gcodeView:not(.gc-fs) .gc-head-compact{margin:0 0 5px;}
-#gcodeView:not(.gc-fs) .cnc3d-card{margin-bottom:0;}
-#gcodeView:not(.gc-fs) .cnc3d-stage{height:min(39dvh,360px);min-height:220px;overflow:hidden;}
-#gcodeView:not(.gc-fs) #gcCanvas{height:100%;min-height:220px;border-radius:12px;}
-#labTag{bottom:auto!important;top:calc(env(safe-area-inset-top,0px) + 2px)!important;}
+<style id="viewer-lab-v4">
+/* lab-4: вкладки программ, окно просмотра на всю свободную высоту, настройки и обнуление открываются под окном */
+#labTag{bottom:auto!important;top:calc(env(safe-area-inset-top,0px) + 1px)!important;}
+body[data-screen="gcodeView"]:not(.gc-fs-on):not(.ed-open) .bug-fab{display:none;}
+#gcodeView .lab-tabbar,#gcodeView .lab-nav,#gcodeView .lab-badge{display:none;}
+#gcodeView.active:not(.gc-fs){position:fixed;inset:0;display:flex;flex-direction:column;box-sizing:border-box;max-width:none;margin:0;overflow:hidden;background:#050506;padding:calc(env(safe-area-inset-top,0px) + 12px) 0 env(safe-area-inset-bottom,0px);animation:none;}
+#gcodeView:not(.gc-fs) > .gc-head-row,#gcodeView:not(.gc-fs) > .gc-top-acts,#gcodeView:not(.gc-fs) #gc_prog_name,#gcodeView:not(.gc-fs) #gc_sub{display:none!important;}
+#gcodeView:not(.gc-fs) > .gc-head-compact{margin:0;padding:0 12px;flex:none;}
 
-/* нижняя панель */
-#gcodeView:not(.gc-fs) .lab-dock{position:fixed;z-index:1400;left:0;right:0;bottom:0;background:#050506;border-top:1px solid #30333a;padding:6px 14px calc(2px + env(safe-area-inset-bottom,0px));}
-#gcodeView:not(.gc-fs) .lab-dock .cnc3d-timeline{margin:0 0 6px;min-height:20px;padding:0;gap:8px;font-size:12px;}
-#gcodeView:not(.gc-fs) .lab-transport{display:grid;grid-template-columns:44px minmax(0,1fr) 76px;gap:8px;align-items:center;margin:0 0 4px;}
+/* вкладки программ */
+#gcodeView:not(.gc-fs) .lab-tabbar{display:flex;align-items:center;gap:2px;flex:none;height:46px;padding:0 6px;border-bottom:1px solid #30333a;}
+#gcodeView .lab-tabbar button{margin:0;min-width:0;min-height:40px;border:0;background:transparent;box-shadow:none;color:#9297a1;font-size:14px;}
+#gcodeView .lab-tabbar .lab-back,#gcodeView .lab-tabbar .lab-plus{flex:none;width:40px;padding:0;font-size:22px;color:#f4f5f7;}
+#gcodeView .lab-strip{flex:1;display:flex;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none;}
+#gcodeView .lab-strip::-webkit-scrollbar{display:none;}
+#gcodeView .lab-tab{display:flex;align-items:center;flex:none;border-radius:10px;}
+#gcodeView .lab-tab > .t{max-width:150px;padding:0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#gcodeView .lab-tab.sel{background:#1b1d21;}
+#gcodeView .lab-tab.sel > .t{color:#f4f5f7;font-weight:650;padding-right:4px;}
+#gcodeView .lab-tab > .x{width:36px;padding:0;font-size:13px;}
+
+/* карточка: окно, чипсы, время, пуск, программа */
+#gcodeView:not(.gc-fs) .cnc3d-card{display:flex;flex-direction:column;flex:1;min-height:0;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;overflow:hidden;}
+#gcodeView:not(.gc-fs) .cnc3d-stage{position:relative;flex:1 1 0;height:auto!important;min-height:180px;overflow:hidden;margin:0;border-radius:0;}
+#gcodeView:not(.gc-fs) #gcCanvas{width:100%;height:100%!important;min-height:0!important;border-radius:0;}
+#gcodeView:not(.gc-fs) .cnc3d-stage .gc-coords-line{position:absolute;left:10px;bottom:8px;top:auto;right:60px;z-index:3;margin:0!important;padding:0!important;pointer-events:none;white-space:normal;line-height:1.5;font-size:11.5px;text-shadow:0 1px 2px #000;}
+#gcodeView:not(.gc-fs) .lab-badge.on{display:block;position:absolute;right:8px;top:8px;z-index:4;margin:0;min-height:32px;padding:0 12px;border:1px solid #d8b36a;border-radius:999px;background:#17130b;color:#d8b36a;font-size:12px;}
+#gcodeView:not(.gc-fs) .cnc3d-card > .gc-tools{position:static;flex:none;display:flex;gap:8px;margin:0;padding:8px 12px 0!important;}
+#gcodeView:not(.gc-fs) .cnc3d-card > .gc-tools button{flex:none;min-height:42px;min-width:58px;padding:0 14px;border-radius:10px;border:1px solid #30333a;background:transparent;color:#b1b5bd;font-size:14px;font-weight:600;box-shadow:none;}
+#gcodeView:not(.gc-fs) .cnc3d-card > .gc-tools button.cur{background:#1b1d21;color:#f4f5f7;}
+#gcodeView:not(.gc-fs) .cnc3d-card > .gc-tools button.sel{border-color:#aab0b9;box-shadow:inset 0 0 0 1px #aab0b9;color:#f4f5f7;font-weight:700;}
+#gcodeView:not(.gc-fs) .cnc3d-card > .gc-wcs{flex:none;margin:6px 12px 0;}
+#gcodeView:not(.gc-fs) .cnc3d-card > .gc-wcs:empty{display:none;}
+#gcodeView:not(.gc-fs) .cnc3d-card > .cnc3d-timeline{flex:none;margin:6px 12px 0;padding:0;height:30px;min-height:30px;gap:8px;font-size:12px;}
+#gcodeView:not(.gc-fs) .lab-transport{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;flex:none;margin:6px 12px 0;}
 #gcodeView:not(.gc-fs) .lab-transport .gc-ctl-main{display:contents;}
-#gcodeView:not(.gc-fs) .lab-transport #gcResetBtn{grid-column:1;grid-row:1;width:44px;min-height:44px;border-radius:12px;background:transparent;border:1px solid #30333a;color:#f4f5f7;font-size:18px;text-align:center;}
-#gcodeView:not(.gc-fs) .lab-transport #gcPlay{grid-column:2;grid-row:1;width:100%;min-height:44px;background:#e8e9eb;color:#111;border:0;border-radius:14px;font-weight:700;}
-#gcodeView:not(.gc-fs) .lab-transport #gcSpeed{grid-column:3;grid-row:1;width:76px;min-width:0;min-height:44px;border-radius:12px;background:transparent;border:1px solid #30333a;color:#f4f5f7;text-align:center;padding:0 4px;}
-#gcodeView:not(.gc-fs) .lab-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 -6px;}
-#gcodeView:not(.gc-fs) .lab-tabs button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:48px;padding:4px 2px;border:0;border-radius:0;background:transparent;color:#858b95;font-size:11.5px;font-weight:500;}
-#gcodeView:not(.gc-fs) .lab-tabs button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
-#gcodeView:not(.gc-fs) .lab-tabs button[aria-expanded="true"]{color:#f4f5f7;font-weight:650;}
-#gcodeView:not(.gc-fs) .lab-tabs button[aria-expanded="true"]::after{content:"";position:absolute;left:30%;right:30%;top:0;height:2px;border-radius:2px;background:#aab0b9;}
+#gcodeView:not(.gc-fs) .lab-transport button,#gcodeView:not(.gc-fs) .lab-transport select{width:100%;min-width:0;height:48px;min-height:48px;margin:0;padding:0;border:1px solid #30333a;border-radius:12px;background:#1b1d21;color:#f4f5f7;font-size:18px;text-align:center;text-align-last:center;box-shadow:none;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+#gcodeView:not(.gc-fs) .lab-transport select{font-size:16px;font-weight:600;}
+#gcodeView:not(.gc-fs) .lab-transport #gcResetBtn{grid-column:1;grid-row:1;}
+#gcodeView:not(.gc-fs) .lab-transport .lab-prev{grid-column:2;grid-row:1;}
+#gcodeView:not(.gc-fs) .lab-transport #gcPlay{grid-column:3;grid-row:1;background:#e8e9eb;border-color:#e8e9eb;color:#111;font-size:13px;line-height:1.2;font-weight:700;white-space:normal;}
+#gcodeView:not(.gc-fs) .lab-transport .lab-next{grid-column:4;grid-row:1;}
+#gcodeView:not(.gc-fs) .lab-transport #gcSpeed{grid-column:5;grid-row:1;}
+#gcodeView:not(.gc-fs) .cnc3d-card > .gc-code-panel{flex:none;margin:8px 12px 6px!important;border-radius:12px;}
+#gcodeView:not(.gc-fs) .gc-code-head{position:absolute;right:0;top:0;z-index:2;padding:0;border:0;}
+#gcodeView:not(.gc-fs) #gcCodeHead{display:none;}
+#gcodeView:not(.gc-fs) .gc-code-exp{width:40px;height:36px;margin:0;border:0;background:#0b0c0e;border-radius:0 11px 0 10px;}
+#gcodeView:not(.gc-fs) .gc-code-list{height:128px;max-height:128px!important;box-sizing:border-box;}
+@media(max-height:700px){#gcodeView:not(.gc-fs) .gc-code-list{height:88px;max-height:88px!important;}}
+@media(max-height:600px){#gcodeView:not(.gc-fs) .cnc3d-stage{min-height:120px;}#gcodeView:not(.gc-fs) .gc-code-list{height:68px;max-height:68px!important;}}
+#gcodeView.gc-model-only:not(.gc-fs) .lab-transport,#gcodeView.gc-model-only:not(.gc-fs) .gc-code-panel{display:none!important;}
 
-/* лист над панелью */
-#gcodeView:not(.gc-fs) .lab-panel-scrim{position:fixed;z-index:1290;inset:0;background:rgba(0,0,0,.4);}
-#gcodeView:not(.gc-fs) .lab-panel{position:fixed;z-index:1300;left:10px;right:10px;bottom:calc(var(--lab-dock-h,140px) + 8px);max-height:min(54dvh,470px);display:flex;flex-direction:column;overflow:hidden;background:#101114;border:1px solid #30333a;border-radius:18px;}
-#gcodeView:not(.gc-fs) .lab-panel[hidden],#gcodeView:not(.gc-fs) .lab-panel-scrim[hidden]{display:none;}
-#gcodeView:not(.gc-fs) .lab-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:0 6px 0 16px;border-bottom:1px solid #30333a;flex:none;}
-#gcodeView:not(.gc-fs) .lab-panel-title{font-size:14px;font-weight:700;color:#f4f5f7;}
-#gcodeView:not(.gc-fs) .lab-panel-close{width:40px;height:40px;min-height:40px;border:0;border-radius:10px;background:transparent;color:#aeb3bc;font-size:22px;}
-#gcodeView:not(.gc-fs) .lab-panel-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));}
-#gcodeView:not(.gc-fs) .lab-sec{margin:0 0 16px;}
-#gcodeView:not(.gc-fs) .lab-sec:last-child{margin-bottom:0;}
-#gcodeView:not(.gc-fs) .lab-sec-t{margin:0 0 7px;font-size:12px;color:#9297a1;}
-#gcodeView:not(.gc-fs) .lab-note{margin:7px 0 0;font-size:12px;line-height:1.4;color:#9297a1;}
-#gcodeView:not(.gc-fs) .lab-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0;}
-#gcodeView:not(.gc-fs) .lab-seg.two{grid-template-columns:repeat(2,minmax(0,1fr));}
-#gcodeView:not(.gc-fs) .lab-panel .lab-seg button{min-width:0;min-height:42px;margin:0;padding:6px 4px;border-radius:12px;background:transparent;border:1px solid #30333a;color:#b1b5bd;font-size:13px;font-weight:600;box-shadow:none;}
-#gcodeView:not(.gc-fs) .lab-panel .lab-seg button.active{background:transparent;border-color:#aab0b9;color:#f4f5f7;font-weight:700;box-shadow:inset 0 0 0 1px #aab0b9;}
-#gcodeView:not(.gc-fs) .lab-panel .lab-seg button.wide{grid-column:1/-1;}
-#gcodeView:not(.gc-fs) .lab-panel .gc-alpha-row{margin:0 0 12px;padding:0;}
-#gcodeView:not(.gc-fs) .lab-panel .gc-sw-row{margin:2px 0 0;}
-#gcodeView:not(.gc-fs) .lab-panel .gc-model{margin:0;padding:0;border:0;background:transparent;}
-#gcodeView:not(.gc-fs) .lab-panel .gc-axis{margin:0;padding:0;border:0;background:transparent;}
-#gcodeView:not(.gc-fs) .lab-panel .gc-stock{grid-template-columns:repeat(2,minmax(0,1fr));}
-#gcodeView:not(.gc-fs) .lab-panel-more .gc-more-menu{display:block;position:static;min-width:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;margin:0 0 16px;}
-#gcodeView:not(.gc-fs) .lab-panel-more .gc-more-menu button{min-height:44px;padding:10px 2px;border-bottom:1px solid #30333a;border-radius:0;background:transparent;color:#f4f5f7;}
-#gcodeView:not(.gc-fs) .lab-panel-more .gc-more-menu button:last-child{border-bottom:0;}
-#gcodeView.gc-fs .lab-dock,#gcodeView.gc-fs .lab-panel,#gcodeView.gc-fs .lab-panel-scrim{display:none!important;}
-@media(max-width:360px){
-  #gcodeView:not(.gc-fs) .lab-transport{grid-template-columns:42px minmax(0,1fr) 70px;}
-  #gcodeView:not(.gc-fs) .lab-transport #gcResetBtn{width:42px;}
-  #gcodeView:not(.gc-fs) .lab-transport #gcSpeed{width:70px;}
-  #gcodeView:not(.gc-fs) .lab-dock{padding-left:10px;padding-right:10px;}
-}
-@media(prefers-reduced-motion:reduce){#gcodeView:not(.gc-fs) .lab-panel{scroll-behavior:auto;}}
+/* только модель, без программы: окно не растягивается на весь экран, чтобы под ним помещались настройки и обнуление */
+#gcodeView.gc-model-only:not(.gc-fs) .cnc3d-stage{flex:0 0 auto;height:56dvh!important;}
+
+/* нижнее меню */
+#gcodeView:not(.gc-fs) .lab-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:none;border-top:1px solid #30333a;}
+#gcodeView .lab-nav button{margin:0;min-width:0;min-height:50px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:#9297a1;font-size:13px;font-weight:500;}
+#gcodeView .lab-nav button[aria-expanded="true"]{color:#f4f5f7;font-weight:700;}
+
+/* разделы и обнуление занимают место под окном просмотра */
+#gcodeView:not(.gc-fs) .lab-panel{position:fixed;z-index:60;left:0;right:0;top:var(--lab-under,55%);bottom:0;display:flex;flex-direction:column;overflow:hidden;background:#050506;border-top:1px solid #30333a;padding-bottom:env(safe-area-inset-bottom,0px);}
+#gcodeView .lab-panel[hidden]{display:none;}
+#gcodeView.gc-fs .lab-panel{display:none!important;}
+#gcodeView .lab-panel-head{display:flex;align-items:center;justify-content:space-between;flex:none;min-height:44px;padding:0 6px 0 16px;border-bottom:1px solid #30333a;}
+#gcodeView .lab-panel-title{font-size:15px;font-weight:700;color:#f4f5f7;}
+#gcodeView .lab-panel .lab-done{width:auto;margin:0;min-height:44px;padding:0 10px;border:0;background:transparent;box-shadow:none;color:#4b90d0;font-size:15px;font-weight:650;}
+#gcodeView .lab-panel-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:10px 16px 16px;}
+#gcodeView .lab-sec{margin:0 0 16px;}
+#gcodeView .lab-sec-t{margin:0 0 7px;font-size:12px;color:#9297a1;}
+#gcodeView .lab-note{margin:7px 0 0;font-size:12px;line-height:1.4;color:#9297a1;}
+#gcodeView .lab-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0;}
+#gcodeView .lab-seg.two{grid-template-columns:repeat(2,minmax(0,1fr));}
+#gcodeView .lab-panel .lab-seg button{min-width:0;min-height:44px;margin:0;padding:6px 4px;border-radius:12px;background:transparent;border:1px solid #30333a;color:#b1b5bd;font-size:13px;font-weight:600;box-shadow:none;}
+#gcodeView .lab-panel .lab-seg button.active{border-color:#aab0b9;color:#f4f5f7;font-weight:700;box-shadow:inset 0 0 0 1px #aab0b9;}
+#gcodeView .lab-panel .lab-seg button.wide{grid-column:1/-1;}
+#gcodeView .lab-panel .gc-alpha-row{margin:0 0 8px;padding:0;min-height:36px;}
+#gcodeView .lab-panel .gc-sw-row{margin:2px 0 14px;}
+#gcodeView .lab-panel .gc-model,#gcodeView .lab-panel .gc-axis{margin:0;padding:0;border:0;background:transparent;}
+#gcodeView .lab-panel .gc-stock{grid-template-columns:repeat(2,minmax(0,1fr));}
+#gcodeView .lab-panel .gc-more-menu{display:block;position:static;min-width:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;}
+#gcodeView .lab-panel .gc-more-menu button{display:block;width:100%;min-height:44px;margin:0;padding:10px 2px;text-align:left;border:0;border-bottom:1px solid #30333a;border-radius:0;background:transparent;color:#f4f5f7;font-size:14px;}
+#gcodeView .lab-panel-notes .gc-check,#gcodeView .lab-panel-notes .gc-tool-name{margin:0 0 12px!important;}
+#gcodeView.active.gc-binding:not(.gc-fs) .gc-bp{position:fixed;z-index:70;left:0;right:0;top:var(--lab-under,55%);bottom:0;height:auto;border-radius:0;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));}
 </style>
 
 </head>
@@ -9101,7 +9129,6 @@ function gcBindOpen(){
   var m=gc.model;if(!m){gcToast('Сначала загрузите модель',4000,'warn');return;}
   if(!m.tri||!m.tri.length){gcToast('Для привязки нужна объёмная модель (STL, STEP или OBJ), контур DXF не подходит.',8000,'warn');return;}
   gcStopAnim();if(m.mode==='off'){m.mode='solid';}
-  if(!gc.fs){try{gcEnterFs();}catch(e){}}
   gcBindSync(m);gc.binding=true;gc.zoom=1;gc.panX=0;gc.panY=0;
   var sc=document.getElementById('gcodeView');if(sc)sc.classList.add('gc-binding');
   try{gcFsClean(false);}catch(e){}
@@ -9375,7 +9402,7 @@ function gcBScenePlace(P,place){
 function gcBSceneSig(){var s=gcBSceneState();return s?s.key+'|'+(gc.zoom>3.5):'';}
 function gcBToolSig(P){var s=gcBSceneState();return s&&s.look.spindle&&P.tool?P.tool.join():'';}
 // при открытой панели вид отдаляется, чтобы было видно стол и шпиндель
-function gcBViewK(H){if(!gc.binding)return 1;var s=gcBSceneState(),k=Math.max(.55,(H-gcBPanelH())/H*1.15);return k*(s?(s.look.spindle?.7:.85):1);}
+function gcBViewK(H){if(!gc.binding)return 1;var s=gcBSceneState(),k=gc.fs?Math.max(.55,(H-gcBPanelH())/H*1.15):1;return k*(s?(s.look.spindle?.7:.85):1);}
 function gcBTableOn(){var s=gcBSceneState();return !!(s&&s.look.table);}
 // ---------- привязка модели по её элементам: ось → X, торец → X0, линия через два отверстия → A ----------
 function v3sub(a,b){return [a[0]-b[0],a[1]-b[1],a[2]-b[2]];}
@@ -9495,7 +9522,7 @@ function gcStartInertia(){
 }
 // середина области просмотра на экране
 function gcCenterPx(){var c=document.getElementById('gcCanvas'),W=c.clientWidth,H=c.clientHeight;return {x:W/2,y:(H-gcBPanelH())/2+(gc.fs?0:10)};}
-function gcBPanelH(){var p=gc.binding&&document.getElementById('gcBp');return p?p.offsetHeight:0;}
+function gcBPanelH(){var p=gc.binding&&gc.fs&&document.getElementById('gcBp');return p?p.offsetHeight:0;}
 // ---------- вид, свет, переключатели ----------
 function gcLook(){
   if(!gc.look){
@@ -9988,7 +10015,6 @@ function gcStepLoad(buf,inf){
   },function(e){gcOcct=null;throw e;});
 }
 function gcOnModelOpened(){
-  if(!gc.fs){try{gcEnterFs();}catch(e){}}
   var m=gc.model;if(!m)return;
   // новая для этой вкладки модель: без привязки открываем панель, с готовыми операциями — предлагаем выбрать
   if(!(m.al&&m.al.wizSkip)&&m.tri&&m.tri.length)gcBindOpen();else gcDraw();
@@ -12845,133 +12871,166 @@ if('serviceWorker' in navigator){
 
 <script>
 (function(){
-  var ICON={
-    view:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
-    pass:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18c0-6 4-4 8-6s4-6 8-6"/><circle cx="4" cy="18" r="1.6"/><circle cx="20" cy="6" r="1.6"/></svg>',
-    model:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>',
-    more:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>'
-  };
   function el(tag,cls,html){var e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;}
-  function makePanel(root,key,title){
-    var panel=el('section','lab-panel lab-panel-'+key);panel.hidden=true;panel.setAttribute('aria-label',title);
-    var head=el('div','lab-panel-head');
-    head.appendChild(el('div','lab-panel-title',title));
-    var close=el('button','lab-panel-close','×');close.type='button';close.setAttribute('aria-label','Закрыть');close.addEventListener('click',labPanelClose);
-    head.appendChild(close);
-    var body=el('div','lab-panel-body');
-    panel.appendChild(head);panel.appendChild(body);root.appendChild(panel);
-    return {panel:panel,body:body};
-  }
-  function sec(body,title){var s=el('div','lab-sec');if(title)s.appendChild(el('div','lab-sec-t',title));body.appendChild(s);return s;}
-  function seg(cls){return el('div','lab-seg'+(cls?' '+cls:''));}
+  function btn(cls,text,fn,label){var b=el('button',cls,text);b.type='button';if(fn)b.addEventListener('click',fn);if(label)b.setAttribute('aria-label',label);return b;}
+  function $(id){return document.getElementById(id);}
+  var root,strip,badge;
+
+  function under(){var st=root&&root.querySelector('.cnc3d-stage');if(!st||gc.fs)return;var y=st.getBoundingClientRect().bottom;if(y>0)root.style.setProperty('--lab-under',Math.round(y)+'px');}
   window.labPanelClose=function(){
-    var root=document.getElementById('gcodeView');if(!root)return;
+    if(!root)return;
     root.querySelectorAll('.lab-panel').forEach(function(p){p.hidden=true;});
-    var scrim=root.querySelector('.lab-panel-scrim');if(scrim)scrim.hidden=true;
-    root.querySelectorAll('.lab-tabs button').forEach(function(b){b.setAttribute('aria-expanded','false');});
-    var menu=document.getElementById('gcMoreMenu');if(menu)menu.classList.remove('on');
+    root.querySelectorAll('.lab-nav button').forEach(function(b){b.setAttribute('aria-expanded','false');});
   };
   window.labPanelOpen=function(key){
-    var root=document.getElementById('gcodeView');if(!root)return;
-    var target=root.querySelector('.lab-panel-'+key);if(!target)return;
-    var wasOpen=!target.hidden;
-    labPanelClose();
-    if(wasOpen)return;
-    target.hidden=false;
-    var scrim=root.querySelector('.lab-panel-scrim');if(scrim)scrim.hidden=false;
-    var tab=root.querySelector('.lab-tabs button[data-panel="'+key+'"]');if(tab)tab.setAttribute('aria-expanded','true');
-    if(key==='more'){var menu=document.getElementById('gcMoreMenu');if(menu)menu.classList.add('on');}
+    var t=root&&root.querySelector('.lab-panel-'+key);if(!t)return;
+    var was=!t.hidden;labPanelClose();if(gc.binding)gcBindClose(true);
+    if(was)return;
+    under();t.hidden=false;
+    var n=root.querySelector('.lab-nav button[data-panel="'+key+'"]');if(n)n.setAttribute('aria-expanded','true');
   };
-  function labInitViewerLayout(){
-    var root=document.getElementById('gcodeView');if(!root||root.dataset.labLayoutReady)return;
-    var card=root.querySelector('.cnc3d-card');
-    var timeline=card&&card.querySelector('.cnc3d-timeline');
-    var ctl=card&&card.querySelector('.gc-ctl');
-    var settings=document.getElementById('gcSettings');
-    if(!card||!timeline||!ctl||!settings)return;
+  function makePanel(key,title){
+    var p=el('section','lab-panel lab-panel-'+key);p.hidden=true;p.setAttribute('aria-label',title);
+    var h=el('div','lab-panel-head');h.appendChild(el('div','lab-panel-title',title));h.appendChild(btn('lab-done','Готово',labPanelClose));
+    var body=el('div','lab-panel-body');p.appendChild(h);p.appendChild(body);root.appendChild(p);return body;
+  }
+  function sec(body,title){var s=el('div','lab-sec');if(title)s.appendChild(el('div','lab-sec-t',title));body.appendChild(s);return s;}
+  function seg(s,cls){var g=el('div','lab-seg'+(cls?' '+cls:''));s.appendChild(g);return g;}
+
+  /* вкладки программ */
+  function tabsDraw(){
+    if(!strip)return;
+    var fl=gc.files||[];strip.textContent='';
+    fl.forEach(function(f,i){
+      var sel=i===(gc.act||0),w=el('span','lab-tab'+(sel?' sel':''));
+      var t=btn('t',null,function(){tabPick(i);});t.textContent=gcTabLabel(f,i);if(sel)t.setAttribute('aria-current','true');w.appendChild(t);
+      if(sel&&(fl.length>1||String(f.text||'').trim()))w.appendChild(btn('x','✕',tabClose,'Закрыть вкладку'));
+      strip.appendChild(w);
+    });
+    var s=strip.querySelector('.sel');
+    if(s){var l=s.offsetLeft-strip.offsetLeft,r=l+s.offsetWidth;if(l<strip.scrollLeft)strip.scrollLeft=l;else if(r>strip.scrollLeft+strip.clientWidth)strip.scrollLeft=r-strip.clientWidth;}
+  }
+  function reload(){var f=gc.files[gc.act],code=String(f&&f.text||'');gcLoad(code,gc.files,gc.act);try{gcApplyTitle(code);}catch(e){}gcDraw();tabsDraw();}
+  function tabPick(i){
+    if(!gc.files||!gc.files[i]||i===gc.act)return;
+    if(gc.binding)gcBindClose(true);
+    gcStopAnim();gc.act=i;reload();
+  }
+  /* закрытие и добавление идут через функции редактора: вопрос о несохранённом тот же */
+  function edSync(){var ta=$('gcEdTa'),fl=gc.files;if(!ta||!fl||!fl.length)return false;gc.edTab=gc.act||0;ta.value=String(fl[gc.edTab].text||'');return true;}
+  function tabClose(){
+    if(!edSync())return;
+    if(gc.binding)gcBindClose(true);
+    gcStopAnim();
+    var was=gc.files[gc.act],n=gc.files.length;
+    gcEdTabClose(gc.act);
+    if(gc.files.length!==n||gc.files[gc.act]!==was)reload();
+  }
+  function tabAdd(){
+    labPanelClose();if(gc.binding)gcBindClose(true);gcStopAnim();
+    var f=gc.files&&gc.files[gc.act];
+    gcCodeExpand();
+    if(f&&String(f.text||'').trim())gcEdTabAdd();
+  }
+
+  function init(){
+    root=$('gcodeView');if(!root||root.dataset.labLayoutReady)return;
+    var card=root.querySelector('.cnc3d-card'),stage=card&&card.querySelector('.cnc3d-stage');
+    var timeline=card&&card.querySelector('.cnc3d-timeline'),ctl=card&&card.querySelector('.gc-ctl'),settings=$('gcSettings');
+    if(!card||!stage||!timeline||!ctl||!settings)return;
     root.dataset.labLayoutReady='1';
 
-    var view=makePanel(root,'view','Вид');
-    var pass=makePanel(root,'pass','Проходы');
-    var model=makePanel(root,'model','Модель');
-    var more=makePanel(root,'more','Ещё');
-    var scrim=el('div','lab-panel-scrim');scrim.hidden=true;scrim.addEventListener('click',labPanelClose);root.appendChild(scrim);
+    var bar=el('div','lab-tabbar');
+    bar.appendChild(btn('lab-back','‹',function(){gcBack();},'Назад'));
+    strip=el('div','lab-strip');bar.appendChild(strip);
+    bar.appendChild(btn('lab-plus','＋',tabAdd,'Новая вкладка'));
+    root.insertBefore(bar,root.firstChild);
 
-    /* части старого блока настроек: берём по порядку, движок находит их по id и data-атрибутам */
+    var view=makePanel('view','Вид'),pass=makePanel('pass','Проходы'),more=makePanel('more','Ещё'),notes=makePanel('notes','Замечания и инструмент');
+
     var rows=settings.querySelectorAll(':scope > .cnc3d-views');
     var looks=rows[0],light=rows[1],edgesOcc=rows[2];
-    var sliders=settings.querySelectorAll(':scope > .gc-alpha-row');
-    var swatch=settings.querySelector(':scope > .gc-sw-row');
-    var modelBox=document.getElementById('gcModelBox');
-    var axis=document.getElementById('gcAxisBox');
-    var menu=document.getElementById('gcMoreMenu');
-    var ctlViews=ctl.querySelector('.gc-ctl-views');
-    var ctlSel=ctl.querySelector('.gc-ctl-sel');
-    var ctlMain=ctl.querySelector('.gc-ctl-main');
-    var btnEdges=edgesOcc&&edgesOcc.querySelector('[data-look="edges"]');
-    var btnOcc=edgesOcc&&edgesOcc.querySelector('[data-look="occ"]');
+    var btnEdges=edgesOcc&&edgesOcc.querySelector('[data-look="edges"]'),btnOcc=edgesOcc&&edgesOcc.querySelector('[data-look="occ"]');
+    var ctlSel=ctl.querySelector('.gc-ctl-sel'),ctlMain=ctl.querySelector('.gc-ctl-main');
 
     /* Вид */
-    var s1=sec(view.body,'Проекция');var g1=seg();s1.appendChild(g1);
-    if(ctlSel)while(ctlSel.firstChild)g1.appendChild(ctlSel.firstChild);
-    var s2=sec(view.body,'Освещение');var g2=seg();s2.appendChild(g2);
-    if(light)while(light.firstChild)g2.appendChild(light.firstChild);
-    var s3=sec(view.body,'Сцена');var g3=seg('two');s3.appendChild(g3);
-    if(looks)while(looks.firstChild)g3.appendChild(looks.firstChild);
-    if(btnEdges)g3.appendChild(btnEdges);
-    var s4=sec(view.body,'Станок вокруг детали');var g4=seg('two');s4.appendChild(g4);
-    [['Стол','table'],['Шпиндель','spindle']].forEach(function(it){
-      var b=el('button',null,it[0]);b.type='button';b.dataset.scn=it[1];b.addEventListener('click',function(){gcBLookToggle(it[1]);});g4.appendChild(b);
-    });
+    var v0=sec(view,null);
+    settings.querySelectorAll(':scope > .gc-alpha-row').forEach(function(r){v0.appendChild(r);});
+    var sw=settings.querySelector(':scope > .gc-sw-row');if(sw)v0.appendChild(sw);
+    var g1=seg(sec(view,'Проекция'));if(ctlSel)while(ctlSel.firstChild)g1.appendChild(ctlSel.firstChild);
+    var g2=seg(sec(view,'Освещение'));if(light)while(light.firstChild)g2.appendChild(light.firstChild);
+    var g3=seg(sec(view,'Сцена'),'two');if(looks)while(looks.firstChild)g3.appendChild(looks.firstChild);if(btnEdges)g3.appendChild(btnEdges);
+    var g4=seg(sec(view,'Станок вокруг детали'),'two');
+    [['Стол','table'],['Шпиндель','spindle']].forEach(function(it){var b=btn(null,it[0],function(){gcBLookToggle(it[1]);});b.dataset.scn=it[1];g4.appendChild(b);});
 
     /* Проходы */
-    var p1=sec(pass.body,'Что показывать');var h1=seg('two');p1.appendChild(h1);
-    var rapid=document.getElementById('gcVRapid'),rest=document.getElementById('gcVRest');
-    if(rapid)h1.appendChild(rapid);
-    if(rest)h1.appendChild(rest);
-    if(btnOcc){btnOcc.classList.add('wide');h1.appendChild(btnOcc);}
-    p1.appendChild(el('div','lab-note','G0 — быстрые ходы. Вторая кнопка: остальные проходы скрыть, серым или цветом.'));
-
-    /* Модель */
-    var m1=sec(model.body,'Поверхность');
-    sliders.forEach(function(r){m1.appendChild(r);});
-    if(swatch)m1.appendChild(swatch);
-    if(modelBox){var m2=sec(model.body,null);m2.appendChild(modelBox);}
+    var s=sec(pass,'Что показывать'),h=seg(s,'two');
+    if($('gcVRapid'))h.appendChild($('gcVRapid'));
+    if($('gcVRest'))h.appendChild($('gcVRest'));
+    if(btnOcc){btnOcc.classList.add('wide');h.appendChild(btnOcc);}
+    s.appendChild(el('div','lab-note','G0: быстрые ходы. Вторая кнопка: остальные проходы скрыть, серым или цветом.'));
 
     /* Ещё */
-    if(menu){var e1=sec(more.body,null);e1.appendChild(menu);}
-    if(axis){var e2=sec(more.body,null);e2.appendChild(axis);}
+    var o=seg(sec(more,'Открыть'),'two');
+    o.appendChild(btn(null,'Программа',function(){labPanelClose();gcActFileMenu();}));
+    o.appendChild(btn(null,'Модель',function(){labPanelClose();gcActLoadModel();}));
+    var menu=$('gcMoreMenu');
+    if(menu){
+      menu.appendChild(btn(null,'Закрыть несколько вкладок',function(){labPanelClose();if(edSync())gcEdTabsManageOpen();}));
+      menu.appendChild(btn(null,'Замечания и инструмент',function(){labPanelOpen('notes');}));
+      menu.appendChild(btn(null,'Записать баг',function(){labPanelClose();bugOpen();}));
+      sec(more,null).appendChild(menu);
+    }
+    if($('gcModelBox'))sec(more,null).appendChild($('gcModelBox'));
+    if($('gcAxisBox'))sec(more,null).appendChild($('gcAxisBox'));
 
-    /* нижняя панель */
-    var dock=el('div','lab-dock');
-    dock.appendChild(timeline);
+    /* замечания */
+    ['gcToolName','gcCheckBox','gcWarn'].forEach(function(id){if($(id))notes.appendChild($(id));});
+    var status=card.querySelector('.cnc3d-status');if(status)notes.appendChild(status);
+
+    /* окно просмотра: координаты и счётчик замечаний поверх, обнуление уходит под окно */
+    if($('gcCoordsLine'))stage.appendChild($('gcCoordsLine'));
+    badge=btn('lab-badge',null,function(){labPanelOpen('notes');});stage.appendChild(badge);
+    if($('gcBp'))root.appendChild($('gcBp'));
+
+    /* порядок под окном: чипсы, время, пуск, программа */
+    var code=$('gcCodePanel');
     var transport=el('div','lab-transport');
     if(ctlMain)transport.appendChild(ctlMain);
-    dock.appendChild(transport);
-    var tabs=el('nav','lab-tabs');tabs.setAttribute('aria-label','Разделы 3D Viewer');
-    [['view','Вид'],['pass','Проходы'],['model','Модель'],['more','Ещё']].forEach(function(it){
-      var b=el('button',null,ICON[it[0]]+'<span>'+it[1]+'</span>');b.type='button';b.dataset.panel=it[0];b.setAttribute('aria-expanded','false');b.addEventListener('click',function(){labPanelOpen(it[0]);});tabs.appendChild(b);
+    [['lab-prev','‹',-1,'Строка назад'],['lab-next','›',1,'Строка вперёд']].forEach(function(it){
+      var b=btn(it[0],it[1],null,it[3]);
+      b.addEventListener('pointerdown',function(e){gcHoldStart(it[2],e);});
+      ['pointerup','pointercancel','lostpointercapture'].forEach(function(n){b.addEventListener(n,function(e){gcHoldStop(e);});});
+      transport.appendChild(b);
     });
-    dock.appendChild(tabs);
-    root.appendChild(dock);
+    [$('gcToolChips'),$('gcWcsChips'),timeline,transport,code].forEach(function(n){if(n)card.appendChild(n);});
 
-    if(ctlViews&&ctlViews.parentNode)ctlViews.remove();
-    if(ctl.parentNode)ctl.remove();
-    settings.style.display='none';
-    root.querySelectorAll('.lab-panel').forEach(function(p){p.hidden=true;});
-
-    /* высота нижней панели нужна листам и отступу экрана */
-    function dockH(){root.style.setProperty('--lab-dock-h',Math.ceil(dock.getBoundingClientRect().height)+'px');}
-    dockH();
-    if(window.ResizeObserver)new ResizeObserver(dockH).observe(dock);else window.addEventListener('resize',dockH);
-
-    root.querySelectorAll('.lab-panel').forEach(function(panel){
-      panel.addEventListener('touchstart',function(e){panel._touchY=e.touches&&e.touches[0]?e.touches[0].clientY:0;},{passive:true});
-      panel.addEventListener('touchend',function(e){var y=e.changedTouches&&e.changedTouches[0]?e.changedTouches[0].clientY:0;if(panel._touchY&&y-panel._touchY>70&&panel.querySelector('.lab-panel-body').scrollTop<=0)labPanelClose();panel._touchY=0;},{passive:true});
+    var nav=el('nav','lab-nav');nav.setAttribute('aria-label','Разделы 3D Viewer');
+    [['view','Вид'],['pass','Проходы'],['bind','Обнуление'],['more','Ещё']].forEach(function(it){
+      var b=btn(null,it[1],function(){
+        if(it[0]!=='bind'){labPanelOpen(it[0]);return;}
+        labPanelClose();under();gcBindOpen();
+      });
+      if(it[0]!=='bind'){b.dataset.panel=it[0];b.setAttribute('aria-expanded','false');}
+      nav.appendChild(b);
     });
+    root.appendChild(nav);
+    ctl.remove();settings.style.display='none';
+
+    function badgeDraw(){
+      var box=$('gcCheckBox'),n=box&&box.style.display!=='none'?box.querySelectorAll('#gcIssues .gc-issue-row:not(.dim)').length:0;
+      badge.textContent='Замечания: '+n;badge.classList.toggle('on',n>0);
+    }
+    if($('gcCheckBox'))new MutationObserver(badgeDraw).observe($('gcCheckBox'),{childList:true,subtree:true,attributes:true,attributeFilter:['style']});
+    if(window.ResizeObserver)new ResizeObserver(function(){under();if(root.classList.contains('active'))requestAnimationFrame(function(){gcDraw();});}).observe(stage);
+
+    var load0=window.gcLoad;window.gcLoad=function(){var r=load0.apply(this,arguments);tabsDraw();return r;};
+    var save0=window.tabsSave;window.tabsSave=function(){var r=save0.apply(this,arguments);tabsDraw();return r;};
+    var open0=window.gcOpenViewer;window.gcOpenViewer=function(){labPanelClose();var r=open0.apply(this,arguments);tabsDraw();badgeDraw();return r;};
+    tabsDraw();badgeDraw();
   }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',labInitViewerLayout,{once:true});
-  else labInitViewerLayout();
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});
+  else init();
 })();
 </script>
 

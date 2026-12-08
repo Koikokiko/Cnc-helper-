@@ -77,3 +77,7 @@ with sync_playwright() as p:
 - Посмотри `git log` и последние записи журнала в начале `viewer-lab.html`: там написано, что уже сделано.
 - Если не знаешь, что владелец ожидает, спроси одним коротким вопросом. Не переписывай движок и не меняй формат хранения.
 - Подсказка для запроса новому ИИ: «Прочитай VIEWER-LAB.md, AGENTS.md и DESIGN.md в репозитории Koikokiko/Cnc-helper-, потом продолжай переделку экрана 3D Viewer в viewer-lab.html. index.html не трогать. Отвечай по-русски, коротко».
+
+## 9. lab-4 (08.12.2026)
+
+Текущая оболочка лаба: блок `<style id="viewer-lab-v4">` и последний `<script>` в `viewer-lab.html`. В движке лаба изменены `gcBindOpen`, `gcOnModelOpened` (не включают полный экран), `gcBPanelH`, `gcBViewK`: при переносе в `index.html` взять и эти правки. Откат: ветка `backup-lab-3-before-lab-4`.
