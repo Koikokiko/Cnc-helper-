@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/nx-prt-import
+      - feature/nx-prt-displayjt-legacy-index
     paths:
       - "wasm/nx-prt/Cargo.toml"
       - "wasm/nx-prt/src/**"
