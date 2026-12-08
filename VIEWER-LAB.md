@@ -81,3 +81,5 @@ with sync_playwright() as p:
 ## 9. lab-4 (08.12.2026)
 
 Текущая оболочка лаба: блок `<style id="viewer-lab-v4">` и последний `<script>` в `viewer-lab.html`. В движке лаба изменены `gcBindOpen`, `gcOnModelOpened` (не включают полный экран), `gcBPanelH`, `gcBViewK`: при переносе в `index.html` взять и эти правки. Откат: ветка `backup-lab-3-before-lab-4`.
+
+lab-5 (08.12.2026): «＋» открывает окно `.lab-add` (программа или модель, затем источник). Откат: `backup-lab-4-before-lab-5`.

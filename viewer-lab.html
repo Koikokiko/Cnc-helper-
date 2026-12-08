@@ -64,6 +64,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.03-lab-5 | Claude Sonnet 5.5 | 08.12.2026 | Кнопки управления ниже (40px), «Пуск» шире. «＋» открывает компактный выбор «Программу / Модель», затем источник; редактор не открывается. Программа из Local storage добавляется вкладкой, а не заменяет все. Номер в названии вкладки не повторяется. Откат: ветка backup-lab-4-before-lab-5. Не проверено на iPhone.
   v146.03-lab-4 | Claude Sonnet 5.5 | 08.12.2026 | 3D Viewer (только лаб): сверху вкладки программ (✕ на открытой, ＋), окно просмотра занимает всю свободную высоту, под ним чипсы, время, ↺ ‹ пуск › скорость, программа на 6 строк, меню Вид / Проходы / Обнуление / Ещё. «Программа» и «Модель» в «Ещё». Настройки и обнуление открываются под окном, большой экран сам не включается (в движке изменены gcBindOpen, gcOnModelOpened, gcBPanelH, gcBViewK). Кнопка бага на этом экране перенесена в «Ещё». Откат: ветка backup-lab-3-before-lab-4. Не проверено на iPhone.
   лаб-3 | Claude Sonnet 5.5 | 07.12.2026 | Нижняя панель 3D Viewer заново: таймлайн, ↺ ▶ скорость и вкладки «Вид / Проходы / Модель / Ещё» (листы над панелью, без дублей настроек); «Программа / Модель / Обнуление» остались наверху; старые вкладки лаб-1/лаб-2 убраны. Полный экран не менялся. Откат: ветка backup-lab-2-before-dock. Не проверено на iPhone.
   лаб-2 | GPT-6 | 07.12.2026 | Кнопка «Пуск» уменьшена до компактной ширины, кнопка скорости получила фиксированную ширину; нижняя навигация упрощена: фон слит с экраном, убрана тяжёлая активная плашка, выбранная вкладка отмечается тонкой линией. Откат: backup-lab-02-play-button-nav-style. Не проверено на iPhone.
@@ -2409,13 +2410,14 @@ body[data-screen="gcodeView"]:not(.gc-fs-on):not(.ed-open) .bug-fab{display:none
 #gcodeView:not(.gc-fs) .cnc3d-card > .gc-wcs{flex:none;margin:6px 12px 0;}
 #gcodeView:not(.gc-fs) .cnc3d-card > .gc-wcs:empty{display:none;}
 #gcodeView:not(.gc-fs) .cnc3d-card > .cnc3d-timeline{flex:none;margin:6px 12px 0;padding:0;height:30px;min-height:30px;gap:8px;font-size:12px;}
-#gcodeView:not(.gc-fs) .lab-transport{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;flex:none;margin:6px 12px 0;}
+#gcodeView:not(.gc-fs) .lab-transport{display:grid;grid-template-columns:44px 44px minmax(0,1fr) 44px 60px;gap:6px;flex:none;margin:6px 12px 0;}
 #gcodeView:not(.gc-fs) .lab-transport .gc-ctl-main{display:contents;}
-#gcodeView:not(.gc-fs) .lab-transport button,#gcodeView:not(.gc-fs) .lab-transport select{width:100%;min-width:0;height:48px;min-height:48px;margin:0;padding:0;border:1px solid #30333a;border-radius:12px;background:#1b1d21;color:#f4f5f7;font-size:18px;text-align:center;text-align-last:center;box-shadow:none;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
-#gcodeView:not(.gc-fs) .lab-transport select{font-size:16px;font-weight:600;}
+#gcodeView:not(.gc-fs) .lab-transport button,#gcodeView:not(.gc-fs) .lab-transport select{width:100%;min-width:0;height:40px;min-height:40px;margin:0;padding:0;border:1px solid #30333a;border-radius:10px;background:#1b1d21;color:#f4f5f7;font-size:18px;text-align:center;text-align-last:center;box-shadow:none;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+#gcodeView:not(.gc-fs) .lab-transport select{font-size:16px;font-weight:600;-webkit-appearance:none;appearance:none;background-image:none!important;padding:0!important;}
 #gcodeView:not(.gc-fs) .lab-transport #gcResetBtn{grid-column:1;grid-row:1;}
 #gcodeView:not(.gc-fs) .lab-transport .lab-prev{grid-column:2;grid-row:1;}
-#gcodeView:not(.gc-fs) .lab-transport #gcPlay{grid-column:3;grid-row:1;background:#e8e9eb;border-color:#e8e9eb;color:#111;font-size:13px;line-height:1.2;font-weight:700;white-space:normal;}
+#gcodeView:not(.gc-fs) .lab-transport #gcPlay{grid-column:3;grid-row:1;background:#e8e9eb;border-color:#e8e9eb;color:#111;font-size:14px;line-height:1.15;font-weight:700;white-space:normal;}
+@media(max-width:360px){#gcodeView:not(.gc-fs) .lab-transport{grid-template-columns:38px 38px minmax(0,1fr) 38px 54px;}#gcodeView:not(.gc-fs) .lab-transport #gcPlay{font-size:12.5px;}}
 #gcodeView:not(.gc-fs) .lab-transport .lab-next{grid-column:4;grid-row:1;}
 #gcodeView:not(.gc-fs) .lab-transport #gcSpeed{grid-column:5;grid-row:1;}
 #gcodeView:not(.gc-fs) .cnc3d-card > .gc-code-panel{flex:none;margin:8px 12px 6px!important;border-radius:12px;}
@@ -2429,6 +2431,16 @@ body[data-screen="gcodeView"]:not(.gc-fs-on):not(.ed-open) .bug-fab{display:none
 
 /* только модель, без программы: окно не растягивается на весь экран, чтобы под ним помещались настройки и обнуление */
 #gcodeView.gc-model-only:not(.gc-fs) .cnc3d-stage{flex:0 0 auto;height:56dvh!important;}
+
+/* окно «Добавить» */
+#gcodeView .lab-add{position:fixed;inset:0;z-index:1750;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.6);}
+#gcodeView .lab-add[hidden]{display:none;}
+#gcodeView .lab-add-card{width:100%;max-width:300px;max-height:70dvh;overflow:auto;background:#101114;border:1px solid #30333a;border-radius:16px;}
+#gcodeView .lab-add-head{display:flex;align-items:center;min-height:44px;border-bottom:1px solid #30333a;}
+#gcodeView .lab-add-title{flex:1;padding-left:14px;font-size:14px;font-weight:700;color:#f4f5f7;}
+#gcodeView .lab-add button{display:block;width:100%;min-height:44px;margin:0;padding:0 14px;border:0;border-radius:0;background:transparent;box-shadow:none;color:#f4f5f7;font-size:15px;text-align:left;}
+#gcodeView .lab-add-list button + button{border-top:1px solid #23262c;}
+#gcodeView .lab-add-head button{flex:none;width:44px;padding:0;text-align:center;font-size:18px;color:#9297a1;}
 
 /* нижнее меню */
 #gcodeView:not(.gc-fs) .lab-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:none;border-top:1px solid #30333a;}
@@ -12903,7 +12915,7 @@ if('serviceWorker' in navigator){
     var fl=gc.files||[];strip.textContent='';
     fl.forEach(function(f,i){
       var sel=i===(gc.act||0),w=el('span','lab-tab'+(sel?' sel':''));
-      var t=btn('t',null,function(){tabPick(i);});t.textContent=gcTabLabel(f,i);if(sel)t.setAttribute('aria-current','true');w.appendChild(t);
+      var t=btn('t',null,function(){tabPick(i);});t.textContent=gcTabLabel(f,i).split(' · ').filter(function(x,n,a){return a.indexOf(x)===n;}).join(' · ');if(sel)t.setAttribute('aria-current','true');w.appendChild(t);
       if(sel&&(fl.length>1||String(f.text||'').trim()))w.appendChild(btn('x','✕',tabClose,'Закрыть вкладку'));
       strip.appendChild(w);
     });
@@ -12926,11 +12938,57 @@ if('serviceWorker' in navigator){
     gcEdTabClose(gc.act);
     if(gc.files.length!==n||gc.files[gc.act]!==was)reload();
   }
-  function tabAdd(){
+  /* «＋»: что добавить, затем откуда. Редактор не открывается */
+  var add,addTitle,addList,addBack;
+  function addClose(){if(add)add.hidden=true;}
+  function addShow(title,items,back){
+    addTitle.textContent=title;addList.textContent='';
+    items.forEach(function(it){var b=btn(null,null,it[1]);b.textContent=it[0];addList.appendChild(b);});
+    addBack.style.visibility=back?'visible':'hidden';addBack.onclick=back||null;
+    add.hidden=false;
+  }
+  function addStart(){
     labPanelClose();if(gc.binding)gcBindClose(true);gcStopAnim();
+    addShow('Добавить',[['Программу',addProg],['Модель',addModel]]);
+  }
+  function addProg(){
+    addShow('Программа: откуда',[
+      ['Из облака',function(){addClose();gcFileFromCloud();}],
+      ['Local storage',addProgLocal],
+      ['С телефона',function(){addClose();gcFileFromPhone();}],
+      ['Пустая вкладка',addEmpty]
+    ],addStart);
+  }
+  /* сохранённая программа открывается новой вкладкой, остальные вкладки остаются */
+  function addProgLocal(){
+    var list=gcPickerPrograms();
+    var items=list.map(function(x){return [x.name||'Без имени',function(){
+      addClose();
+      gcTabsIncoming([{name:x.name||'',text:x.code||''}],0,true);
+      gcApplyTitle(String(gc.files[gc.act].text||''));gcCodeBuild();gcDraw();tabsDraw();
+    }];});
+    addShow(items.length?'Local storage':'Нет сохранённых программ',items,addProg);
+  }
+  function addEmpty(){
+    addClose();
     var f=gc.files&&gc.files[gc.act];
-    gcCodeExpand();
-    if(f&&String(f.text||'').trim())gcEdTabAdd();
+    if(!f||!String(f.text||'').trim())return;
+    gc.files.push({name:'',text:''});gc.act=gc.files.length-1;reload();tabsSave();
+  }
+  function addModel(){
+    addShow('Модель в открытую вкладку',[
+      ['Из облака',function(){addClose();gcModelFromCloud();}],
+      ['Local storage',function(){addClose();gcModelFromApp();}],
+      ['С телефона',function(){addClose();gcModelFromPhone();}]
+    ],addStart);
+  }
+  function addMake(){
+    add=el('div','lab-add');add.hidden=true;add.setAttribute('role','dialog');add.setAttribute('aria-modal','true');
+    add.addEventListener('click',function(e){if(e.target===add)addClose();});
+    var card=el('div','lab-add-card'),head=el('div','lab-add-head');
+    addBack=btn(null,'‹',null,'Назад');addTitle=el('div','lab-add-title');
+    head.appendChild(addBack);head.appendChild(addTitle);head.appendChild(btn(null,'✕',addClose,'Закрыть'));
+    addList=el('div','lab-add-list');card.appendChild(head);card.appendChild(addList);add.appendChild(card);root.appendChild(add);
   }
 
   function init(){
@@ -12943,8 +13001,9 @@ if('serviceWorker' in navigator){
     var bar=el('div','lab-tabbar');
     bar.appendChild(btn('lab-back','‹',function(){gcBack();},'Назад'));
     strip=el('div','lab-strip');bar.appendChild(strip);
-    bar.appendChild(btn('lab-plus','＋',tabAdd,'Новая вкладка'));
+    bar.appendChild(btn('lab-plus','＋',addStart,'Добавить программу или модель'));
     root.insertBefore(bar,root.firstChild);
+    addMake();
 
     var view=makePanel('view','Вид'),pass=makePanel('pass','Проходы'),more=makePanel('more','Ещё'),notes=makePanel('notes','Замечания и инструмент');
 
@@ -12972,8 +13031,8 @@ if('serviceWorker' in navigator){
 
     /* Ещё */
     var o=seg(sec(more,'Открыть'),'two');
-    o.appendChild(btn(null,'Программа',function(){labPanelClose();gcActFileMenu();}));
-    o.appendChild(btn(null,'Модель',function(){labPanelClose();gcActLoadModel();}));
+    o.appendChild(btn(null,'Программа',function(){labPanelClose();addStart();addProg();}));
+    o.appendChild(btn(null,'Модель',function(){labPanelClose();addStart();addModel();}));
     var menu=$('gcMoreMenu');
     if(menu){
       menu.appendChild(btn(null,'Закрыть несколько вкладок',function(){labPanelClose();if(edSync())gcEdTabsManageOpen();}));
