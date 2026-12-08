@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050506">
+<title>CNC Helper — проверка PRT</title>
+<style>
+:root{color-scheme:dark;--bg:#050506;--card:#151619;--line:#34363b;--text:#f2f3f5;--muted:#9a9da5;--accent:#4b90d0;--ok:#a5c9ad;--warn:#e0c18b}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{padding:calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 24px);max-width:760px;margin:auto}
+h1{font-size:22px;letter-spacing:-.03em;margin:0 0 7px;font-weight:700}
+.sub{font-size:13px;color:var(--muted);line-height:1.5;margin:0 0 20px}
+.card{border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0;background:var(--card)}
+.card h2{font-size:14px;margin:0 0 12px;font-weight:650}
+.pick{display:flex;align-items:center;justify-content:center;min-height:54px;width:100%;border:1px solid #777b83;border-radius:15px;background:#202125;color:#fff;font-size:15px;font-weight:650}
+.pick:active{background:#2b2d32}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.note{font-size:12px;line-height:1.5;color:var(--muted);margin:10px 0 0}
+.status{font-size:13px;line-height:1.5;color:var(--muted)}
+.status strong{color:var(--text)}
+.result{display:none}
+.result.show{display:block}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.metric{padding:11px;border:1px solid var(--line);border-radius:12px;min-width:0}
+.metric span{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}
+.metric b{display:block;font-size:13px;overflow-wrap:anywhere;font-weight:600}
+.row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #292b30;font-size:13px;line-height:1.4}
+.row:last-child{border-bottom:0;padding-bottom:0}
+.row span:first-child{color:var(--muted);flex:0 0 40%}
+.row b{font-weight:550;text-align:right;overflow-wrap:anywhere}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:9px;padding:4px 7px;font-size:11px;color:var(--muted)}
+.tag.ok{color:var(--ok);border-color:#526b58}
+.tag.warn{color:var(--warn);border-color:#776447}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b0c0e;border:1px solid var(--line);border-radius:12px;padding:11px;font:11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#c7cbd2;max-height:180px;overflow:auto;margin:8px 0 0}
+button.secondary{width:100%;border:1px solid var(--line);border-radius:13px;background:#202125;color:var(--text);padding:12px;font-size:13px;font-weight:600;margin-top:10px}
+.warning{color:var(--warn)}
+.footer{font-size:11px;color:#777b83;line-height:1.5;margin:18px 2px}
+@media(max-width:380px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<h1>Проверка Siemens NX PRT</h1>
+<p class="sub">Тестовый модуль CNC Helper. Проверяет файл прямо на iPhone и формирует технический отчёт. Файл никуда не отправляется.</p>
+
+<section class="card">
+ <h2>Выбрать модель</h2>
+ <label class="pick" for="file">Выбрать файл .PRT</label>
+ <input id="file" type="file" accept=".prt,.PRT,application/octet-stream">
+ <p class="note">Откройте «Файлы» → выберите модель Siemens NX. Для первой проверки лучше взять одну обычную деталь, не сборку.</p>
+ <p class="status" id="status" aria-live="polite">Файл ещё не выбран.</p>
+</section>
+
+<section class="card result" id="result">
+ <h2>Результат проверки</h2>
+ <div class="grid">
+  <div class="metric"><span>Файл</span><b id="name">—</b></div>
+  <div class="metric"><span>Размер</span><b id="size">—</b></div>
+  <div class="metric"><span>Предполагаемый тип</span><b id="format">—</b></div>
+  <div class="metric"><span>Уверенность определения</span><b id="confidence">—</b></div>
+ </div>
+ <div id="details" style="margin-top:12px"></div>
+ <h2 style="margin-top:18px">Начало файла (HEX)</h2>
+ <pre id="hex">—</pre>
+ <h2 style="margin-top:18px">Найденные текстовые фрагменты</h2>
+ <pre id="strings">—</pre>
+ <button class="secondary" id="save">Сохранить технический отчёт</button>
+</section>
+
+<section class="card">
+ <h2>Что именно проверяет этот тест</h2>
+ <p class="status">Он определяет контейнерные признаки и ищет читаемые служебные строки. Это предварительная диагностика, а не полноценное чтение CAD-геометрии. На этом этапе модуль ещё не извлекает тела, точные поверхности, отверстия или координаты.</p>
+</section>
+<p class="footer">CNC Helper · PRT diagnostic · локальная обработка в браузере · тестовая ветка, основное приложение не изменено.</p>
+
+<script>
+(function(){
+'use strict';
+var input=document.getElementById('file'),status=document.getElementById('status'),result=document.getElementById('result');
+var lastReport='';
+function fmtSize(n){if(n<1024)return n+' Б';if(n<1048576)return (n/1024).toFixed(1)+' КБ';return (n/1048576).toFixed(2)+' МБ';}
+function hex(bytes){return Array.from(bytes.slice(0,64)).map(function(b){return b.toString(16).padStart(2,'0');}).join(' ').toUpperCase();}
+function ascii(bytes){var out='';for(var i=0;i<bytes.length;i++){var c=bytes[i];out+=c>=32&&c<=126?String.fromCharCode(c):' ';}return out;}
+function extractStrings(bytes){
+ var s=ascii(bytes),matches=s.match(/[A-Za-z][A-Za-z0-9_ .:/\\-]{5,}/g)||[],seen=new Set(),out=[];
+ matches.forEach(function(v){v=v.trim().replace(/\s+/g,' ');if(v.length>=6&&v.length<=100&&!seen.has(v)){seen.add(v);out.push(v);}});
+ return out.slice(0,35);
+}
+function find(bytes,needle){
+ var n=new TextEncoder().encode(needle);
+ outer:for(var i=0;i<=bytes.length-n.length;i++){for(var j=0;j<n.length;j++)if(bytes[i+j]!==n[j])continue outer;return i;}
+ return -1;
+}
+function detect(file,bytes,head,tail){
+ var first8=Array.from(head.slice(0,8)).map(function(x){return x.toString(16).padStart(2,'0');}).join(' ').toUpperCase();
+ var sig='',confidence='Низкая',kind='Не определён',notes=[];
+ if(head[0]===0xD0&&head[1]===0xCF&&head[2]===0x11&&head[3]===0xE0&&head[4]===0xA1&&head[5]===0xB1&&head[6]===0x1A&&head[7]===0xE1){
+  sig='Compound File Binary (CFB)';kind='Контейнер CFB — возможен старый NX/UG';confidence='Средняя';
+  notes.push('Обнаружена сигнатура OLE/CFB. Это совместимо с некоторыми старыми файлами NX, но само по себе не доказывает, что файл создан в NX.');
+ }else if(ascii(head.slice(0,16)).startsWith('#UGC')){
+  sig='Текстовый заголовок #UGC';kind='Вероятно PTC Creo / ProENGINEER';confidence='Высокая';
+  notes.push('Заголовок #UGC обычно связан с PRT из Creo/ProENGINEER, а не с Siemens NX. Нужно подтвердить происхождение файла.');
+ }else if(find(bytes,'SPLMSSTR')>=0||find(head,'SPLMSSTR')>=0||find(tail,'SPLMSSTR')>=0){
+  sig='SPLMSSTR';kind='Контейнер Siemens PLM — вероятен Siemens NX';confidence='Высокая';
+  notes.push('Найдена строка SPLMSSTR — характерный признак контейнера Siemens PLM. Для подтверждения нужно разобрать внутренние потоки.');
+ }else if(find(bytes,'UG_PART')>=0||find(head,'UG_PART')>=0||find(tail,'UG_PART')>=0){
+  sig='UG_PART';kind='Возможен старый формат Unigraphics / NX';confidence='Средняя';
+  notes.push('Найдена строка UG_PART. Это полезный признак, но без проверки структуры контейнера недостаточно для точного вывода.');
+ }else{
+  notes.push('В проверенных областях не найдены известные сигнатуры. Файл может быть другой версией контейнера, сборкой, повреждённым или не NX PRT.');
+ }
+ var p=find(bytes,'PARASOLID');if(p>=0){notes.push('Найдена строка PARASOLID в области сканирования.');}
+ var si=find(bytes,'Siemens');if(si>=0){notes.push('Найдена строка Siemens в области сканирования.');}
+ return {sig:sig||'Не обнаружена',kind:kind,confidence:confidence,notes:notes,first8:first8,parasolid:p>=0,siemens:si>=0};
+}
+input.addEventListener('change',async function(){
+ var file=input.files&&input.files[0];if(!file)return;
+ status.textContent='Читаю файл локально…';result.classList.remove('show');lastReport='';
+ try{
+  var headBuf=await file.slice(0,2*1024*1024).arrayBuffer(),head=new Uint8Array(headBuf);
+  var tailBuf=file.size>2*1024*1024?await file.slice(Math.max(0,file.size-512*1024),file.size).arrayBuffer():new ArrayBuffer(0);
+  var tail=new Uint8Array(tailBuf),combined=new Uint8Array(head.length+tail.length);combined.set(head);combined.set(tail,head.length);
+  var d=detect(file,combined,head,tail),strings=extractStrings(head);
+  if(tail.length)strings=strings.concat(extractStrings(tail).filter(function(x){return strings.indexOf(x)<0;})).slice(0,45);
+  document.getElementById('name').textContent=file.name;
+  document.getElementById('size').textContent=fmtSize(file.size);
+  document.getElementById('format').textContent=d.kind;
+  document.getElementById('confidence').textContent=d.confidence;
+  document.getElementById('hex').textContent=d.first8+'\n\n'+hex(head);
+  document.getElementById('strings').textContent=strings.length?strings.join('\n'):'Читаемые текстовые строки не найдены.';
+  var details=document.getElementById('details');
+  details.innerHTML='';
+  [['Контейнерная сигнатура',d.sig],['Первые 8 байт',d.first8],['Строка PARASOLID',d.parasolid?'найдена':'не найдена'],['Строка Siemens',d.siemens?'найдена':'не найдена']].forEach(function(pair){
+   var row=document.createElement('div');row.className='row';var a=document.createElement('span'),b=document.createElement('b');a.textContent=pair[0];b.textContent=pair[1];row.append(a,b);details.appendChild(row);
+  });
+  d.notes.forEach(function(n){var row=document.createElement('div');row.className='row';var a=document.createElement('span'),b=document.createElement('b');a.textContent='Примечание';b.textContent=n;row.append(a,b);details.appendChild(row);});
+  lastReport=[
+   'CNC Helper — PRT diagnostic',
+   'File: '+file.name,
+   'Size: '+file.size+' bytes ('+fmtSize(file.size)+')',
+   'Detected: '+d.kind,
+   'Confidence: '+d.confidence,
+   'Container signature: '+d.sig,
+   'First 8 bytes: '+d.first8,
+   'PARASOLID string: '+(d.parasolid?'yes':'no'),
+   'Siemens string: '+(d.siemens?'yes':'no'),
+   '',
+   'Notes:',
+   d.notes.map(function(n){return '- '+n;}).join('\n'),
+   '',
+   'Extracted strings:',
+   strings.join('\n'),
+   '',
+   'HEX (first 64 bytes):',
+   hex(head),
+   '',
+   'Privacy: file bytes were read locally in this browser and were not uploaded.'
+  ].join('\n');
+  result.classList.add('show');
+  status.textContent='Проверка завершена. Исходный файл не отправлялся.';
+  result.scrollIntoView({behavior:'smooth',block:'start'});
+ }catch(e){status.textContent='Не удалось прочитать файл: '+(e&&e.message||e);}
+});
+document.getElementById('save').addEventListener('click',function(){
+ if(!lastReport)return;
+ var blob=new Blob([lastReport],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='prt-diagnostic-report.txt';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},30000);
+});
+})();
+</script>
+</body>
+</html>
