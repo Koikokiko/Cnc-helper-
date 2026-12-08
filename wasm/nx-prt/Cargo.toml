@@ -1,0 +1,22 @@
+[package]
+name = "cnc-helper-nx-prt"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "Apache-2.0"
+description = "Local WebAssembly adapter for Siemens NX PRT import in CNC Helper"
+repository = "https://github.com/Koikokiko/Cnc-helper-"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+cadmpeg-codec-nx = "=0.6.3"
+cadmpeg-ir = "=0.6.3"
+# Keep shared crates on the same release; newer compatible patch releases currently expose an incompatible Parasolid dialect enum.
+cadmpeg-core = "=0.6.3"
+cadmpeg-container = "=0.6.3"
+cadmpeg-parasolid = "=0.6.3"
+js-sys = "0.3"
+serde_json = "1"
+wasm-bindgen = "0.2"
