@@ -40,3 +40,6 @@ All coordinates and lengths exposed by the decoder are in millimetres.
 ## Dependency and license
 
 The NX decoder comes from `cadmpeg-codec-nx 0.6.3` and `cadmpeg-ir 0.6.3`, Apache-2.0. The license text is included in `third_party/cadmpeg/LICENSE`; attribution is in `THIRD_PARTY_NOTICES.md`.
+## Assembly warning interpretation
+
+The upstream 0.6.3 diagnostic currently emits `assembly.components-external` when an `ExternalReferences` directory entry exists and no inline Parasolid stream was recognized. This is a heuristic, not proof that the document is an assembly: an ordinary part can also contain external-reference metadata, and a legacy Parasolid storage variant may not be recognized. The standalone `prt-test.html` therefore presents this condition as **external references found; part/assembly type unconfirmed**. It does not suppress the underlying decoder loss or claim that geometry was extracted. A confirmed assembly classification requires validating the referenced component records and their dependency structure.
