@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111214">
+<title>CNC Helper — тест Siemens NX PRT</title>
+<style>
+:root{color-scheme:dark;--bg:#090a0c;--panel:#151619;--line:#303238;--text:#f1f2f4;--muted:#a1a5ad;--accent:#8d969f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:980px;margin:0 auto;padding:18px 14px 36px}
+h1{font-size:20px;margin:4px 0 6px}p{color:var(--muted);line-height:1.45;margin:6px 0 14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select,button{font:inherit;border:1px solid #44474e;border-radius:12px;background:#202226;color:var(--text);padding:11px 13px;min-height:44px}
+select{flex:1;min-width:220px}button{cursor:pointer}button.primary{background:#d9dde1;color:#17191c;border-color:#d9dde1;font-weight:650}button:disabled{opacity:.5;cursor:default}
+#status{font-size:13px;color:#c5c9ce;min-height:20px;margin-top:10px;white-space:pre-wrap}
+#viewport{height:min(62vh,560px);min-height:280px;background:#101317;border:1px solid var(--line);border-radius:14px;overflow:hidden;position:relative}
+#view{width:100%;height:100%;display:block;touch-action:none}
+#summary{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#d1d5da;max-height:300px;overflow:auto}
+.small{font-size:12px;color:var(--muted)}.warning{color:#e2c48a}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/babylonjs@9.38.0/babylon.js"></script>
+</head>
+<body>
+<main>
+<h1>Проверка Siemens NX PRT</h1>
+<p>Отдельная тестовая страница. Файл берётся напрямую из CNC Helper Cloud; загружать его в ChatGPT или на телефон не требуется. Основной 3D Viewer не затрагивается.</p>
+<section class="panel">
+  <div class="row">
+    <select id="files" aria-label="PRT-файл"><option>Загружаю список PRT…</option></select>
+    <button id="refresh">Обновить список</button>
+  </div>
+  <div class="row" style="margin-top:9px">
+    <button class="primary" id="open">Получить и проверить PRT</button>
+    <span class="small" id="fileInfo"></span>
+  </div>
+  <div id="status">Проверяю подключение к облаку…</div>
+</section>
+<section class="panel">
+  <div id="viewport"><canvas id="view"></canvas></div>
+  <p class="small">Управление: вращение одним пальцем или мышью, масштаб двумя пальцами или колёсиком, перемещение — правой кнопкой мыши.</p>
+</section>
+<section class="panel">
+  <b>Результат декодирования</b>
+  <p id="resultNote" class="small">Пока файл не проверялся.</p>
+  <pre id="summary">Ожидание файла…</pre>
+</section>
+</main>
+<script>
+(function(){
+'use strict';
+var API_DEFAULT='https://script.google.com/macros/s/AKfycbyzCI2iuva2kadzteJDoOThwgjVedEgPo7mUijjHlN87kp7RO_p1Dh_EE6bajDzp5Azpg/exec';
+var $=function(id){return document.getElementById(id);};
+var status=$('status'),select=$('files'),openBtn=$('open'),refreshBtn=$('refresh'),worker=null,engine=null,scene=null;
+function say(t,bad){status.textContent=t;status.style.color=bad?'#e4a0a0':'#c5c9ce';}
+function config(){
+  var c;try{c=JSON.parse(localStorage.getItem('cncCloudApi')||'null');}catch(e){}
+  if(!c||!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(c.url||'')||!(c.key||c.deviceToken))throw new Error('На этом адресе не найдено подключение к облаку. Сначала открой CNC Helper, подключи облако и затем вернись сюда.');
+  return c;
+}
+async function api(action,extra){
+  var c=config(),body=Object.assign({key:c.key||'',deviceToken:c.deviceToken||'',action:action},extra||{}),res,raw,payload;
+  try{res=await fetch(c.url||API_DEFAULT,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});raw=await res.text();}
+  catch(e){throw new Error('Нет связи с облаком. Проверь интернет.');}
+  try{payload=JSON.parse(raw);}catch(e){throw new Error('Облако вернуло не JSON (HTTP '+res.status+'). Проверь публикацию API.');}
+  if(!res.ok||!payload||!payload.ok)throw new Error((payload&&payload.error)||('Ошибка API HTTP '+res.status));
+  return payload.result;
+}
+function fmt(n){return n>=1048576?(n/1048576).toFixed(2)+' МБ':Math.round(n/1024)+' КБ';}
+async function listFiles(){
+  refreshBtn.disabled=true;openBtn.disabled=true;select.innerHTML='<option>Загружаю список…</option>';
+  try{
+    var data=await api('listFiles',{category:'Все файлы'}),files=(data.files||[]).filter(function(f){return /\.prt$/i.test(f.name||'');});
+    files.sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ru',{numeric:true});});
+    select.innerHTML='';
+    if(!files.length){select.innerHTML='<option value="">В облаке не найдено файлов .prt</option>';say('Подключение работает, но в доступных папках нет файлов PRT.',true);return;}
+    files.forEach(function(f){var o=document.createElement('option');o.value=f.id;o.textContent=f.name+' · '+fmt(Number(f.size)||0);o.dataset.name=f.name;o.dataset.size=f.size;select.appendChild(o);});
+    var preferred=files.findIndex(function(f){return f.name==='ISMIA_301_156_023_KORPUS_op135.prt';});
+    if(preferred>=0)select.selectedIndex=preferred;
+    $('fileInfo').textContent=files.length+' файлов PRT';
+    say('Облако подключено. Выбери файл и нажми «Получить и проверить PRT».');
+  }catch(e){select.innerHTML='<option value="">Не удалось получить список</option>';say(e.message,true);}
+  finally{refreshBtn.disabled=false;openBtn.disabled=false;}
+}
+function decodeBase64(s){
+  var raw=atob(s),out=new Uint8Array(raw.length),step=65536;
+  for(var i=0;i<raw.length;i+=step){var end=Math.min(raw.length,i+step);for(var j=i;j<end;j++)out[j]=raw.charCodeAt(j);}
+  return out;
+}
+function runWorker(buffer){
+  return new Promise(function(resolve,reject){
+    try{worker=new Worker('./nx-prt-worker.js',{type:'module'});}catch(e){reject(new Error('Не удалось запустить WebAssembly Worker: '+e.message));return;}
+    var finished=false,timer=setTimeout(function(){done(new Error('Истекло время декодирования (3 минуты).'));},180000);
+    function done(err,value){if(finished)return;finished=true;clearTimeout(timer);try{worker.terminate();}catch(e){}worker=null;err?reject(err):resolve(value);}
+    worker.onmessage=function(ev){
+      var d=ev.data||{};
+      if(d.stage==='init'){say('Исходный файл получен. Загружаю NX-декодер WebAssembly…');return;}
+      if(d.stage==='decode'){say('Разбираю контейнер и геометрию PRT…');return;}
+      if(!d.ok){done(new Error('Декодер: '+String(d.error||'неизвестная ошибка')));return;}
+      done(null,d.result||{});
+    };
+    worker.onerror=function(e){done(new Error('Ошибка Worker: '+(e.message||'неизвестная')));};
+    worker.onmessageerror=function(){done(new Error('Не удалось передать результат декодера.'));};
+    try{worker.postMessage({id:1,buffer:buffer},[buffer]);}catch(e){done(e);}
+  });
+}
+function clearScene(){
+  if(scene){scene.meshes.slice().forEach(function(m){try{m.dispose(false,true);}catch(e){}});}
+}
+function renderMeshes(meshes){
+  if(!window.BABYLON)throw new Error('Не загрузилась библиотека 3D.');
+  var B=window.BABYLON,canvas=$('view');
+  if(!engine){engine=new B.Engine(canvas,true,{antialias:true,stencil:true,preserveDrawingBuffer:false});}
+  if(scene){scene.dispose();scene=null;}
+  scene=new B.Scene(engine);scene.clearColor=new B.Color4(.055,.065,.08,1);
+  var camera=new B.ArcRotateCamera('camera',-Math.PI/2.5,Math.PI/2.6,100,B.Vector3.Zero(),scene);
+  camera.attachControl(canvas,true);camera.wheelPrecision=35;camera.panningSensibility=75;camera.lowerRadiusLimit=1;
+  new B.HemisphericLight('ambient',new B.Vector3(0,1,0),scene).intensity=.9;
+  var key=new B.DirectionalLight('key',new B.Vector3(-.6,-.8,-1),scene);key.intensity=1.1;
+  var min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity],valid=[];
+  (meshes||[]).forEach(function(m){var p=m&&m.positions;if(!p||p.length<9)return;valid.push(p);for(var i=0;i<p.length;i+=3){for(var a=0;a<3;a++){var v=p[i+a];if(v<min[a])min[a]=v;if(v>max[a])max[a]=v;}}});
+  if(!valid.length)return 0;
+  var center=min.map(function(v,i){return (v+max[i])/2;}),diag=Math.hypot(max[0]-min[0],max[1]-min[1],max[2]-min[2])||1,total=0;
+  valid.forEach(function(src,index){
+    var positions=new Float32Array(src.length);
+    for(var i=0;i<src.length;i+=3){positions[i]=src[i]-center[0];positions[i+1]=src[i+1]-center[1];positions[i+2]=src[i+2]-center[2];}
+    var count=positions.length/3,indices=new Uint32Array(count);for(var j=0;j<count;j++)indices[j]=j;
+    var normals=[];B.VertexData.ComputeNormals(positions,indices,normals);
+    var mesh=new B.Mesh('NX body '+(index+1),scene),vd=new B.VertexData();vd.positions=positions;vd.indices=indices;vd.normals=normals;vd.applyToMesh(mesh,true);
+    var mat=new B.StandardMaterial('NX material '+index,scene);mat.diffuseColor=new B.Color3(.67,.70,.73);mat.specularColor=new B.Color3(.16,.16,.16);mesh.material=mat;total+=count/3;
+  });
+  camera.radius=diag*1.8;camera.lowerRadiusLimit=Math.max(.1,diag*.02);camera.upperRadiusLimit=diag*30;
+  engine.runRenderLoop(function(){if(scene)scene.render();});
+  window.addEventListener('resize',function(){if(engine)engine.resize();});
+  return total;
+}
+function summarize(result,triangles){
+  var meta={};try{meta=JSON.parse(result.summaryJson||'{}');}catch(e){meta={summaryJson:result.summaryJson||'не удалось разобрать JSON'};}
+  var report=meta.report||{};if(typeof report==='string'){try{report=JSON.parse(report);}catch(e){report={raw:report};}}
+  var losses=Array.isArray(report.losses)?report.losses:[];
+  var lines=[
+    'Тел: '+(meta.bodyCount||0),
+    'Грани: '+(meta.faceCount||0),
+    'Поверхности: '+(meta.surfaceCount||0),
+    'Треугольников по факту: '+triangles,
+    'Треугольников в сводке: '+(meta.triangleCount||0),
+    'Цилиндрических поверхностей: '+((meta.cylinders||[]).length),
+    'Плоскостей: '+((meta.planes||[]).length)
+  ];
+  if(losses.length){lines.push('','ПРЕДУПРЕЖДЕНИЯ ДЕКОДЕРА');losses.slice(0,30).forEach(function(x){lines.push(typeof x==='string'?x:JSON.stringify(x));});}
+  $('summary').textContent=lines.join('\n');
+  $('resultNote').textContent=triangles?'Сетка построена. Модель отображается в тестовом окне.':'Декодер обработал файл, но не вернул треугольную сетку. Ниже показаны доступные метаданные.';
+  return meta;
+}
+async function openSelected(){
+  var id=select.value;if(!id){say('Сначала обнови список и выбери PRT.',true);return;}
+  openBtn.disabled=true;refreshBtn.disabled=true;$('summary').textContent='Получение исходного файла…';$('resultNote').textContent='';
+  try{
+    var data=await api('getFileContent',{fileId:id});
+    if(!data||!data.base64)throw new Error('Облако не вернуло содержимое файла.');
+    if(Number(data.size)>10*1024*1024)throw new Error('Файл превышает лимит облачного API 10 МБ.');
+    say('Получен '+data.name+' ('+fmt(data.size)+'). Подготавливаю декодер…');
+    var bytes=decodeBase64(data.base64),buffer=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
+    var result=await runWorker(buffer),meshes=result.meshes||[],triangles=0;
+    meshes.forEach(function(m){if(m&&m.positions)triangles+=m.positions.length/9;});
+    var meta=summarize(result,Math.floor(triangles));
+    if(triangles>600000)throw new Error('Получено '+Math.floor(triangles)+' треугольников — выше безопасного лимита тестового окна (600 000). Метаданные сохранены ниже.');
+    if(triangles){var shown=renderMeshes(meshes);say('Готово: '+data.name+' · '+Math.floor(shown)+' треугольников.');}
+    else{if(scene){scene.dispose();scene=null;}say('Файл прочитан, но сетка не построена. Смотри метаданные и предупреждения ниже.',true);}
+  }catch(e){say(e.message||'Не удалось открыть PRT.',true);$('resultNote').textContent='Проверка завершилась ошибкой.';}
+  finally{openBtn.disabled=false;refreshBtn.disabled=false;}
+}
+refreshBtn.addEventListener('click',listFiles);openBtn.addEventListener('click',openSelected);
+listFiles();
+})();
+</script>
+</body>
+</html>
