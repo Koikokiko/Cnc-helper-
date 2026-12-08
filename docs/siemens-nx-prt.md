@@ -10,6 +10,12 @@
 - Triangle meshes are returned to the existing `gcModelBuild` and Babylon rendering path.
 - The compact geometry summary is stored with the model in IndexedDB and restored with the model.
 
+## Legacy CFB DisplayJT v8
+
+Some older NX CFB files store the `DisplayJT` outer index in a compact v8 layout: a reserved `u32`, then rows containing `value:u32` and `header_offset:u32`. The upstream 0.6.3 reader expects the expanded word-swapped `u64` row layout. The WASM adapter now recognizes this exact compact layout, validates every indexed JT 9.4 document and its segment table, expands the index in a temporary in-memory CFB copy, updates only that copy's stream length, and then passes it to the normal NX decoder. The original PRT bytes are never changed or uploaded.
+
+This compatibility path is deliberately strict: it is used only when the CFB directory contains one `DisplayJT` stream with version 8, a zero reserved word, nonzero row values, monotone offsets, and fully bounded JT documents. Other variants continue through the original decoder unchanged.
+
 ## Geometry data
 
 The decoder returns:

@@ -3,7 +3,16 @@ name: Build NX PRT WebAssembly
 on:
   push:
     branches:
+      - main
       - feature/nx-prt-import
+      - feature/nx-prt-displayjt-legacy-index
+    paths:
+      - "wasm/nx-prt/Cargo.toml"
+      - "wasm/nx-prt/src/**"
+      - ".github/workflows/build-nx-prt-wasm.yml"
+  pull_request:
+    branches:
+      - main
     paths:
       - "wasm/nx-prt/Cargo.toml"
       - "wasm/nx-prt/src/**"
@@ -46,6 +55,7 @@ jobs:
           wasm-pack build --target web --release --out-dir ../../nx-wasm --out-name cnc_helper_nx_prt
 
       - name: Commit generated WebAssembly
+        if: github.event_name == 'push'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
