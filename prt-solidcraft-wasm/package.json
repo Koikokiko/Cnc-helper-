@@ -1,0 +1,17 @@
+{
+  "name": "cnc-helper-prt-solidcraft",
+  "type": "module",
+  "description": "Experimental local WebAssembly adapter for NX PRT import using xtopen-core",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "files": [
+    "prt_solidcraft_bg.wasm",
+    "prt_solidcraft.js",
+    "prt_solidcraft.d.ts"
+  ],
+  "main": "prt_solidcraft.js",
+  "types": "prt_solidcraft.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}
