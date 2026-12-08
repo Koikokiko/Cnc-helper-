@@ -5544,8 +5544,19 @@ function cloudDocRow(box,info){
           var result=await cloudApiRun('diagnoseNxPrt',[file.id]);
           if(!result||!result.success)throw new Error('Облако не подтвердило диагностику.');
           await cloudRefresh();
-          cloudStatus('Отчёт создан: '+result.reportName+' · категория «Архивы».');
-          try{gcToast('PRT проверен. Отчёт находится в «Архивах».',7000);}catch(e){}
+          if(result.assistantReadUrl){
+            copyToClipboard(result.assistantReadUrl,function(ok){
+              if(ok){
+                cloudStatus('Отчёт создан: '+result.reportName+'. Временная ссылка для ChatGPT скопирована — вставь её сюда в чат.');
+                try{gcToast('Ссылка на отчёт скопирована. Вставь её в чат ChatGPT.',7000);}catch(e){}
+              }else{
+                cloudStatus('Отчёт создан: '+result.reportName+'. Не удалось скопировать ссылку: '+result.assistantReadUrl);
+                try{window.prompt('Скопируй временную ссылку на отчёт и отправь её в чат ChatGPT:',result.assistantReadUrl);}catch(e){}
+              }
+            });
+          }else{
+            cloudStatus('Отчёт создан: '+result.reportName+' · категория «Архивы». Обнови облачный API для временной ссылки.');
+          }
         }catch(error){cloudStatus(error.message||'Не удалось проверить PRT.',true);}
         finally{checkPrt.disabled=false;checkPrt.textContent='Проверить PRT';}
       };
