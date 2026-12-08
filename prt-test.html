@@ -139,6 +139,9 @@ function summarize(result,triangles){
   var meta={};try{meta=JSON.parse(result.summaryJson||'{}');}catch(e){meta={summaryJson:result.summaryJson||'не удалось разобрать JSON'};}
   var report=meta.report||{};if(typeof report==='string'){try{report=JSON.parse(report);}catch(e){report={raw:report};}}
   var losses=Array.isArray(report.losses)?report.losses:[];
+  var notes=Array.isArray(report.notes)?report.notes:[];
+  function lossCode(x){var c=x&&x.code;if(typeof c==='string')return c;if(c&&typeof c==='object')return [c.namespace,c.code].filter(Boolean).join('.');return '';}
+  var externalRefsHeuristic=losses.some(function(x){return lossCode(x)==='nx.assembly.components-external'||lossCode(x)==='assembly.components-external';});
   var lines=[
     'Тел: '+(meta.bodyCount||0),
     'Грани: '+(meta.faceCount||0),
@@ -148,9 +151,18 @@ function summarize(result,triangles){
     'Цилиндрических поверхностей: '+((meta.cylinders||[]).length),
     'Плоскостей: '+((meta.planes||[]).length)
   ];
-  if(losses.length){lines.push('','ПРЕДУПРЕЖДЕНИЯ ДЕКОДЕРА');losses.slice(0,30).forEach(function(x){lines.push(typeof x==='string'?x:JSON.stringify(x));});}
-  $('summary').textContent=lines.join('\n');
-  $('resultNote').textContent=triangles?'Сетка построена. Модель отображается в тестовом окне.':'Декодер обработал файл, но не вернул треугольную сетку. Ниже показаны доступные метаданные.';
+  if(externalRefsHeuristic){
+    lines.push('','КЛАССИФИКАЦИЯ СБОРКИ: НЕ ПОДТВЕРЖДЕНА');
+    lines.push('Найдены внешние ссылки и не найден inline Parasolid. Это эвристика декодера, а не доказательство, что файл является сборкой.');
+  }
+  if(notes.length){lines.push('','СВЕДЕНИЯ О КОНТЕЙНЕРЕ');notes.slice(0,20).forEach(function(x){lines.push(typeof x==='string'?x:JSON.stringify(x));});}
+  if(losses.length){lines.push('','ПРЕДУПРЕЖДЕНИЯ ДЕКОДЕРА');losses.slice(0,30).forEach(function(x){
+    if(externalRefsHeuristic&&lossCode(x).indexOf('assembly.components-external')>=0){
+      lines.push('Внешние ссылки обнаружены; геометрия Parasolid внутри основного потока не распознана. Тип файла (деталь/сборка) не установлен.');
+    }else lines.push(typeof x==='string'?x:JSON.stringify(x));
+  });}
+  $('summary').textContent=lines.join('\\n');
+  $('resultNote').textContent=triangles?'Сетка построена. Модель отображается в тестовом окне.':externalRefsHeuristic?'Сетка не получена. Важно: сообщение о сборке было эвристическим; по этому результату нельзя утверждать, что файл — сборка.':'Декодер обработал файл, но не вернул треугольную сетку. Ниже показаны доступные метаданные.';
   return meta;
 }
 async function openSelected(){
