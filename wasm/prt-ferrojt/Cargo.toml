@@ -1,0 +1,16 @@
+[package]
+name = "cnc-helper-prt-ferrojt"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "Experimental NX PRT embedded-JT reader using FerroJT"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+ferrojt = { git = "https://github.com/jriegel/FerroJT.git", rev = "6636980f56929c6d9aed66b785a63c22430b920f" }
+xtopen-core = { git = "https://github.com/41Opty41/solidcraft-parasolid.git", rev = "aff3d7869e85960893a16a6e9547f4ee547fe69f" }
+wasm-bindgen = "0.2"
+js-sys = "0.3"
