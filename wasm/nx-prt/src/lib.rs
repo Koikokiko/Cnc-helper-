@@ -143,7 +143,7 @@ pub fn decode_nx(data: &[u8]) -> Result<JsValue, JsValue> {
                 let origin = cylinder.origin().get();
                 let axis = cylinder.frame().axis().as_raw();
                 let attached_faces: Vec<_> = ir
-                    .geometry
+                    .model
                     .faces
                     .iter()
                     .filter(|face| face.surface == surface.id)
@@ -181,7 +181,7 @@ pub fn decode_nx(data: &[u8]) -> Result<JsValue, JsValue> {
                 let origin = plane.origin().get();
                 let normal = plane.frame().axis().as_raw();
                 let face_ids: Vec<String> = ir
-                    .geometry
+                    .model
                     .faces
                     .iter()
                     .filter(|face| face.surface == surface.id)
