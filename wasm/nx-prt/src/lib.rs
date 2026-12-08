@@ -39,22 +39,18 @@ fn face_axis_extent(
     let mut min = f64::INFINITY;
     let mut max = f64::NEG_INFINITY;
 
-    for coedge in &ir.geometry.coedges {
+    for coedge in &ir.model.coedges {
         if !loop_ids.contains(&coedge.owner_loop) {
             continue;
         }
-        let Some(edge) = ir.geometry.edges.iter().find(|edge| edge.id == coedge.edge) else {
+        let Some(edge) = ir.model.edges.iter().find(|edge| edge.id == coedge.edge) else {
             continue;
         };
-        let Some(ends) = &edge.ends else {
-            continue;
-        };
-
-        for vertex_id in [&ends.start, &ends.end] {
-            let Some(vertex) = ir.geometry.vertices.iter().find(|vertex| vertex.id == *vertex_id) else {
+        for vertex_id in [&edge.start, &edge.end] {
+            let Some(vertex) = ir.model.vertices.iter().find(|vertex| vertex.id == *vertex_id) else {
                 continue;
             };
-            let Some(point) = ir.geometry.points.iter().find(|point| point.id == vertex.point) else {
+            let Some(point) = ir.model.points.iter().find(|point| point.id == vertex.point) else {
                 continue;
             };
             let p = point.position().get();
@@ -136,7 +132,7 @@ pub fn decode_nx(data: &[u8]) -> Result<JsValue, JsValue> {
     let mut nurbs = 0usize;
     let mut other_surfaces = 0usize;
 
-    for surface in &ir.geometry.surfaces {
+    for surface in &ir.model.surfaces {
         let solved = surface
             .geometry
             .solved()
@@ -212,9 +208,9 @@ pub fn decode_nx(data: &[u8]) -> Result<JsValue, JsValue> {
     let summary = json!({
         "format": "Siemens NX PRT",
         "units": "mm",
-        "bodyCount": ir.geometry.bodies.len(),
-        "faceCount": ir.geometry.faces.len(),
-        "surfaceCount": ir.geometry.surfaces.len(),
+        "bodyCount": ir.model.bodies.len(),
+        "faceCount": ir.model.faces.len(),
+        "surfaceCount": ir.model.surfaces.len(),
         "tessellationCount": meshes.length(),
         "triangleCount": triangle_total,
         "cylinders": cylinders,
@@ -229,8 +225,8 @@ pub fn decode_nx(data: &[u8]) -> Result<JsValue, JsValue> {
     set(&out, "meshes", &meshes.into())?;
     set(&out, "summaryJson", &JsValue::from_str(&summary.to_string()))?;
     set(&out, "triangleCount", &JsValue::from_f64(triangle_total as f64))?;
-    set(&out, "bodyCount", &JsValue::from_f64(ir.geometry.bodies.len() as f64))?;
-    set(&out, "faceCount", &JsValue::from_f64(ir.geometry.faces.len() as f64))?;
-    set(&out, "surfaceCount", &JsValue::from_f64(ir.geometry.surfaces.len() as f64))?;
+    set(&out, "bodyCount", &JsValue::from_f64(ir.model.bodies.len() as f64))?;
+    set(&out, "faceCount", &JsValue::from_f64(ir.model.faces.len() as f64))?;
+    set(&out, "surfaceCount", &JsValue::from_f64(ir.model.surfaces.len() as f64))?;
     Ok(out.into())
 }
