@@ -5,12 +5,17 @@ on:
     branches:
       - feature/nx-prt-import
     paths:
-      - "wasm/nx-prt/**"
+      - "wasm/nx-prt/Cargo.toml"
+      - "wasm/nx-prt/src/**"
       - ".github/workflows/build-nx-prt-wasm.yml"
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: nx-prt-wasm-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -39,10 +44,12 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add nx-wasm
+          git add nx-wasm wasm/nx-prt/Cargo.lock
           if git diff --cached --quiet; then
             echo "No generated files changed."
           else
             git commit -m "Build Siemens NX PRT WebAssembly decoder"
+            git fetch origin "${{ github.ref_name }}"
+            git rebase "origin/${{ github.ref_name }}"
             git push origin HEAD:${{ github.ref_name }}
           fi
