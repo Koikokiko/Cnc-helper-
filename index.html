@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.09 | GPT-6 | 08.12.2026 | Cloud API: исправлена диагностика не-JSON ответов; теперь показываются HTTP-код, тип ответа и текст ошибки сервера вместо «Облако ответило непонятно».
   v146.08 | GPT-6 | 08.12.2026 | Siemens NX PRT: если декодер не находит сетку, приложение показывает число тел/граней/поверхностей и первые причины отказа вместо потери отчёта. Это диагностическое улучшение, не заявление о готовом импорте.
   v146.06 | GPT-6 | 08.12.2026 | Cloud: добавлена диагностика Siemens NX PRT через CNC Helper API, отчёт сохраняется в «Архивы»; PRT распознаётся как модель и может открываться в локальном NX-декодере. Проверка на iPhone ожидается.
   v146.05 | GPT-6 | 08.12.2026 | 3D Viewer: исправлен выбор моделей на iPhone — убран фильтр accept для загрузчика, который мог блокировать Siemens NX PRT как неизвестный тип файла; проверка расширения перенесена после выбора. Проверка на реальном iPhone ожидается.
@@ -4073,14 +4074,29 @@ async function cloudApiRun(functionName,parameters,config){
   else if(functionName==='archiveFile'||functionName==='trashFile'||functionName==='restoreTrash'){body.fileId=p[0];if(functionName==='trashFile')body.force=p[1]===true;}
   else if(functionName==='applyCommentRename')body.items=p[0];
   else if(/Parts?$/.test(functionName)&&p[0])Object.assign(body,p[0]);
-  var response,payload;
+  var response,payload,raw='';
   try{
     // text/plain: без предварительного запроса браузера, который Apps Script не принимает
     response=await fetch(c.url,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',
       headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
+    raw=await response.text();
   }catch(e){throw new Error('Нет связи с облаком. Проверь интернет.');}
-  try{payload=await response.json();}catch(e){throw new Error('Облако ответило непонятно (HTTP '+response.status+'). Проверь публикацию API.');}
-  if(!payload||!payload.ok)throw new Error((payload&&payload.error)||'Ошибка облака.');
+  try{payload=JSON.parse(raw);}catch(e){
+    var sample=String(raw||'').replace(/<script[\s\S]*?<\/script>/gi,' ')
+      .replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]*>/g,' ')
+      .replace(/\s+/g,' ').trim().slice(0,220);
+    var finalUrl=String(response.url||c.url);
+    if(/accounts\.google\.com/i.test(finalUrl)||/ServiceLogin|Войдите в аккаунт|Sign in/i.test(sample))
+      throw new Error('Google запросил вход вместо ответа API. Проверь доступ «Anyone» у веб-приложения и обновление API.');
+    throw new Error('API вернул не JSON (HTTP '+response.status+', '+(response.headers.get('content-type')||'тип неизвестен')+'). Ответ: '+(sample||'пусто'));
+  }
+  if(!response.ok)throw new Error('Ошибка HTTP '+response.status+': '+((payload&&payload.error)||'API отклонил запрос.'));
+  if(!payload||!payload.ok){
+    var reason=(payload&&payload.error)||'Ошибка облака.';
+    if(payload&&payload.details&&payload.details!==reason)reason+=' Детали: '+payload.details;
+    if(payload&&payload.action)reason+=' Команда: '+payload.action+'.';
+    throw new Error(reason);
+  }
   return payload.result;
 }
 /* v142.60: Детали — карточки хранятся в облаке (CNC Helper API) */
@@ -12709,7 +12725,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.08',APP_DATE='08.12.2026';
+var APP_VERSION='v146.09',APP_DATE='08.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
