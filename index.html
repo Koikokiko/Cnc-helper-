@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.11 | GPT-6 | 08.12.2026 | Siemens NX PRT: исправлена потеря подробной ошибки при отсутствии сетки (nxnomesh с диагностикой); IGES/IGS временно исключён из доступных форматов до реализации чтения. Проверка реальной геометрии ещё требуется.
   v146.10 | GPT-6 | 08.12.2026 | Siemens NX PRT: добавлена нормализация компактного индекса DisplayJT v8; на исходном PRT проверены 56 JT 9.4 документов и границы сегментов. Сборка WASM прошла.
   v146.09 | GPT-6 | 08.12.2026 | Cloud API: исправлена диагностика не-JSON ответов; теперь показываются HTTP-код, тип ответа и текст ошибки сервера вместо «Облако ответило непонятно».
   v146.08 | GPT-6 | 08.12.2026 | Siemens NX PRT: если декодер не находит сетку, приложение показывает число тел/граней/поверхностей и первые причины отказа вместо потери отчёта. Это диагностическое улучшение, не заявление о готовом импорте.
@@ -9985,8 +9986,13 @@ function gcNxDetailsOpen(){
 function gcModelPick(inp){
   var f=inp.files&&inp.files[0];if(!f)return;
   var ext=(f.name.split('.').pop()||'').toLowerCase();
-  if(!['stl','obj','step','stp','dxf','prt','iges','igs'].includes(ext)){
-    gcToast('Формат не поддерживается. Выбери STL, OBJ, STEP, DXF, IGES или PRT.',7000);
+  if(ext==='iges'||ext==='igs'){
+    gcToast('IGES пока не поддерживается: в приложении ещё нет декодера этого формата.',7000);
+    if(inp&&typeof inp.value==='string')inp.value='';
+    return;
+  }
+  if(!['stl','obj','step','stp','dxf','prt'].includes(ext)){
+    gcToast('Формат не поддерживается. Выбери STL, OBJ, STEP, DXF или Siemens NX PRT.',7000);
     if(inp&&typeof inp.value==='string')inp.value='';
     return;
   }
@@ -10029,6 +10035,7 @@ function gcModelPick(inp){
         em==='empty'?'Не удалось прочитать модель: файл пуст или формат не распознан.':
         em==='nxworker'?'Не удалось запустить локальный декодер Siemens NX. Обновите приложение и попробуйте ещё раз.':
         em==='nxtimeout'?'Декодирование Siemens NX заняло больше 3 минут.':
+        em.indexOf('nxnomesh:')===0?'PRT прочитан, но сетка не извлечена. '+em.slice(9):
         em==='nxnomesh'?'PRT распознан, но декодер не извлёк пригодную сетку для 3D Viewer. Нужен разбор этого файла.':
         em==='nxmessage'?'Не удалось передать результат декодирования NX в приложение.':
         em.indexOf('nxdecode:')===0?'Ошибка декодирования NX: '+em.slice(9):
@@ -10036,7 +10043,7 @@ function gcModelPick(inp){
       if(inf)inf.textContent=msg;gcToast(msg,30000);
     }).then(function(){inp.value='';});
   };
-  rd.onerror=function(){if(inf)inf.textContent='Не удалось открыть файл.';};
+  rd.onerror=function(){var cause=rd.error&&rd.error.name?rd.error.name:'ошибка чтения';var msg='Не удалось прочитать файл '+(f.name||'')+': '+cause+'.';if(inf)inf.textContent=msg;gcToast(msg,12000);};
   rd.readAsArrayBuffer(f);
 }
 function gcModelUi(){
@@ -12726,7 +12733,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.10',APP_DATE='08.12.2026';
+var APP_VERSION='v146.11',APP_DATE='08.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
