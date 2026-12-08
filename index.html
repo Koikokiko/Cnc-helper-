@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.11 | GPT-6 | 08.12.2026 | Облако: после проверки PRT создаётся временная ссылка только на этот диагностический TXT (10 минут); добавлена кнопка копирования ссылки для передачи отчёта в ChatGPT. Доступ к остальным файлам не открывается.
   v146.10 | GPT-6 | 08.12.2026 | Siemens NX PRT: добавлена нормализация компактного индекса DisplayJT v8; на исходном PRT проверены 56 JT 9.4 документов и границы сегментов. Сборка WASM прошла.
   v146.09 | GPT-6 | 08.12.2026 | Cloud API: исправлена диагностика не-JSON ответов; теперь показываются HTTP-код, тип ответа и текст ошибки сервера вместо «Облако ответило непонятно».
   v146.08 | GPT-6 | 08.12.2026 | Siemens NX PRT: если декодер не находит сетку, приложение показывает число тел/граней/поверхностей и первые причины отказа вместо потери отчёта. Это диагностическое улучшение, не заявление о готовом импорте.
@@ -5545,6 +5546,37 @@ function cloudDocRow(box,info){
           if(!result||!result.success)throw new Error('Облако не подтвердило диагностику.');
           await cloudRefresh();
           cloudStatus('Отчёт создан: '+result.reportName+' · категория «Архивы».');
+          if(result.assistantReadUrl){
+            var reportRows=Array.prototype.slice.call(document.querySelectorAll('.cloud-file-row'));
+            var reportRow=reportRows.filter(function(r){
+              var title=r.querySelector('.cloud-file-meta strong');
+              return title&&title.textContent===file.name;
+            })[0];
+            var shareActions=reportRow&&reportRow.querySelector('.cloud-file-actions');
+            if(shareActions){
+              var shareReport=document.createElement('button');
+              shareReport.type='button';shareReport.textContent='Ссылка для ChatGPT';
+              shareReport.title='Скопировать временную ссылку на диагностический TXT (10 минут)';
+              shareReport.onclick=async function(){
+                try{
+                  if(navigator.clipboard&&navigator.clipboard.writeText){
+                    await navigator.clipboard.writeText(result.assistantReadUrl);
+                    cloudStatus('Ссылка на отчёт скопирована. Вставь её сюда в ChatGPT.');
+                    try{gcToast('Ссылка скопирована · действует 10 минут.',5000);}catch(e){}
+                  }else{
+                    window.prompt('Скопируй временную ссылку на отчёт (действует 10 минут):',result.assistantReadUrl);
+                  }
+                }catch(copyError){
+                  window.prompt('Скопируй временную ссылку на отчёт (действует 10 минут):',result.assistantReadUrl);
+                }
+              };
+              shareActions.appendChild(shareReport);
+            }else{
+              window.prompt('Скопируй временную ссылку на отчёт (действует 10 минут):',result.assistantReadUrl);
+            }
+          }else{
+            cloudStatus('Отчёт создан, но API не выдал временную ссылку. Проверь обновление облачного API.',true);
+          }
           try{gcToast('PRT проверен. Отчёт находится в «Архивах».',7000);}catch(e){}
         }catch(error){cloudStatus(error.message||'Не удалось проверить PRT.',true);}
         finally{checkPrt.disabled=false;checkPrt.textContent='Проверить PRT';}
@@ -12726,7 +12758,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.10',APP_DATE='08.12.2026';
+var APP_VERSION='v146.11',APP_DATE='08.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
