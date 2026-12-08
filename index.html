@@ -5394,7 +5394,7 @@ async function cloudRefresh(){
 
 // ===== v142.38: группы по номерам, поиск, «Недавние», распознавание программ =====
 var CNC_CLOUD_RECENT_KEY='cncCloudRecent';
-var CLOUD_PAGE=30,CLOUD_PROG_EXT=/^(nc|tap|cnc|txt|eia|mpf|spf|h|min|gcode|nc1)$/,CLOUD_MODEL_EXT=/^(stl|obj|step|stp)$/;
+var CLOUD_PAGE=30,CLOUD_PROG_EXT=/^(nc|tap|cnc|txt|eia|mpf|spf|h|min|gcode|nc1)$/,CLOUD_MODEL_EXT=/^(stl|obj|step|stp|prt)$/;
 // имя без хвостов « 2», « (1)», «.copy»; на Диске ничего не переименовывается
 function cloudCleanName(name){
   var s=String(name||'').trim(),prev;
@@ -5654,7 +5654,7 @@ async function cloudOpenInViewer(file,kind){
     var parsed;
     if(ext==='prt')parsed=await gcNxPrtLoad(buf,info);
     else if(ext==='step'||ext==='stp')parsed={tri:await gcStepLoad(buf,info)};
-    else if(ext==='dxf'{var d=gcDxfParse(new TextDecoder('latin1').decode(bytes));parsed={tri:new Float32Array(0),seg:d.seg,skipped:d.skipped};}
+    else if(ext==='dxf'){var d=gcDxfParse(new TextDecoder('latin1').decode(bytes));parsed={tri:new Float32Array(0),seg:d.seg,skipped:d.skipped};}
     else if(ext==='obj')parsed={tri:gcObjParse(new TextDecoder('utf-8').decode(bytes))};
     else if(ext==='stl')parsed={tri:gcStlParse(buf)};
     else throw new Error('Этот формат модели пока не поддерживается просмотрщиком.');
