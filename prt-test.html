@@ -161,7 +161,7 @@ function summarize(result,triangles){
       lines.push('Внешние ссылки обнаружены; геометрия Parasolid внутри основного потока не распознана. Тип файла (деталь/сборка) не установлен.');
     }else lines.push(typeof x==='string'?x:JSON.stringify(x));
   });}
-  $('summary').textContent=lines.join('\\n');
+  $('summary').textContent=lines.join('\n');
   $('resultNote').textContent=triangles?'Сетка построена. Модель отображается в тестовом окне.':externalRefsHeuristic?'Сетка не получена. Важно: сообщение о сборке было эвристическим; по этому результату нельзя утверждать, что файл — сборка.':'Декодер обработал файл, но не вернул треугольную сетку. Ниже показаны доступные метаданные.';
   return meta;
 }
