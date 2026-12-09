@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.13 | Claude Sonnet 5.5 | 09.12.2026 | 3D Viewer: кнопка «Замер» (рядом с «Обнуление»), полный экран с панелью внизу. Касание отверстия, цилиндра, плоскости или кромки отверстия даёт Ø, центр, глубину, положение плоскости; два касания A и B — расстояние между осями, стенку, расстояние и угол между плоскостями, от плоскости до отверстия. Значения в координатах программы (с привязкой) или в системе модели (без неё). Перенос из viewer-lab.html (lab-7). Не проверено на iPhone.
   v146.12 | Claude Sonnet 5.5 | 09.12.2026 | По просьбе пользователя откат всех изменений по Siemens NX PRT (v146.04–146.11, тестовые страницы prt-*), включая правку диагностики облака v146.09: код возвращён к v146.03. Прежнее состояние: ветка backup-before-prt-rollback.
   v146.03 | Claude Sonnet 5.5 | 07.12.2026 | 3D Viewer (не полный экран): убрана общая подложка-рамка вокруг экрана и плашки у блоков (строка координат, плашка ползунка времени, «T50…», «Замечания», строки замечаний, панель ⚙); секции разделены тонкими линиями и отступами, рамка осталась только у окна с кодом; освободившееся место (около 30 px по ширине) занято, окно кода стало выше (до 34% высоты экрана, не больше 280 px); номер инструмента не синий. Откат: ветка backup-v146-02-before-flat. Не проверено на iPhone.
   v146.02 | Claude Sonnet 5.5 | 07.12.2026 | 3D Viewer, ⚙: убраны синие выделения (выбранные кнопки — плотная рамка и жирный текст, у переключателей «✓»; ползунки со светлым бегунком; заголовки секций без капса); «Яркость модели» стала ползунком в той же группе, что «Прозрачность», «Сглаживание», «Блеск» (id gcMdBr и логика те же). Откат: ветка backup-v146-01-before-settings. Не проверено на iPhone.
@@ -1257,7 +1258,7 @@ button:disabled { opacity: .42; cursor: not-allowed; transform: none; }
 .gc-prog-name{font-size:.82rem;font-weight:650;color:#dce8f6;margin:4px 0 2px;line-height:1.3;word-break:break-word}
 .gc-head-compact h1{margin:0}
 
-.gc-top-acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:0 0 10px;padding:0 2px}
+.gc-top-acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 10px;padding:0 2px}
 .gc-act{display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px 6px;font-size:.8rem;font-weight:650}
 .gc-zero-grid1{grid-template-columns:1fr}
 .gc-zero-row{display:flex;gap:6px}
@@ -1699,6 +1700,25 @@ body.gc-fs-on .screen:not(#gcodeView){display:none!important}
 #gcodeView.gc-fs .gc-wcs{display:none!important}
 #gcodeView.gc-fs #gcCanvas{position:absolute;z-index:1;inset:0;height:100%!important;width:100%;flex:1;border-radius:0;min-height:0;touch-action:none}
 body.gc-fs-on .bug-fab{display:none}
+
+/* ── панель замеров (отверстия и плоскости) ── */
+.gc-mp{display:none}
+#gcodeView.gc-measuring .gc-mp{display:flex;flex-direction:column;position:absolute;left:0;right:0;bottom:0;height:46%;z-index:9;background:rgba(18,19,21,.97);border-top:1px solid #313337;border-radius:16px 16px 0 0;padding:0 14px calc(8px + env(safe-area-inset-bottom));color:#e8ecf1;text-align:left;box-sizing:border-box}
+#gcodeView.gc-measuring .gc-fs-bottom,#gcodeView.gc-measuring .gc-fs-top,#gcodeView.gc-measuring .gc-fs-corner{display:none!important}
+.gc-mp-head{display:flex;align-items:center;justify-content:space-between;flex:none;padding:12px 0 8px;font-size:15px;font-weight:700}
+#gcodeView .gc-mp-head button{min-height:40px;padding:0 14px;margin:0;border:1px solid #313337;border-radius:11px;background:transparent;color:#e8ecf1;font:inherit;font-size:14px;font-weight:600}
+.gc-mp-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.gc-m-hint{margin:0 0 12px;font-size:13px;line-height:1.45;color:#9297a1}
+.gc-m-hint.bad{color:#d8b36a}
+.gc-m-grp{margin:0 0 16px}
+.gc-m-h{display:flex;align-items:center;gap:10px;padding:0 0 8px;border-bottom:1px solid #30333a;font-size:14px;font-weight:700;color:#f4f5f7}
+.gc-m-tag{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid #f4f5f7;font-size:11px;font-weight:700;color:#f4f5f7}
+.gc-m-tag.b{border-color:#d8b36a;color:#d8b36a}
+.gc-m-r{display:flex;align-items:baseline;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px solid #23262c;font-size:14px;color:#9297a1}
+.gc-m-r b{flex:none;font-weight:650;color:#f4f5f7;font-variant-numeric:tabular-nums}
+.gc-m-r.key b{font-size:16px}
+.gc-m-acts{display:flex;gap:8px;margin:4px 0 0}
+#gcodeView .gc-m-acts button{flex:1;min-height:44px;margin:0;border:1px solid #30333a;border-radius:10px;background:transparent;box-shadow:none;color:#f4f5f7;font:inherit;font-size:14px;font-weight:600}
 
 /* ── панель привязки модели ── */
 .gc-bp{display:none}
@@ -3170,6 +3190,7 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
     <button type="button" class="gc-act" onclick="gcActFileMenu()" title="Открыть программу"><span>Программа</span></button>
     <button type="button" class="gc-act" onclick="gcActLoadModel()" title="Загрузить модель"><span>Модель</span></button>
     <button type="button" class="gc-act" onclick="gcBindOpen()" title="Обнуление модели"><span>Обнуление</span></button>
+    <button type="button" class="gc-act" onclick="gcMeasOpen()" title="Замеры отверстий и плоскостей"><span>Замер</span></button>
   </div>
   <input type="file" id="gcProgFile" hidden multiple accept=".nc,.cnc,.txt,.mpf,.h,.min,.NC,.TXT,.CNC,text/plain,*/*" onchange="gcActFilePicked(this)">
   <input type="file" id="gcProgAdd" hidden multiple accept=".nc,.cnc,.txt,.mpf,.h,.min,.NC,.TXT,.CNC,text/plain,*/*" onchange="gcSetAddPicked(this)">
@@ -3259,6 +3280,10 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
     <div class="cnc3d-stage">
       <canvas id="gcBg" aria-hidden="true" style="display:none"></canvas>
       <canvas id="gcCanvas" aria-label="Траектория инструмента по G-коду"></canvas>
+      <div class="gc-mp" id="gcMp">
+        <div class="gc-mp-head"><span>Замер</span><button type="button" onclick="gcMeasDone()">Готово</button></div>
+        <div class="gc-mp-body" id="gcMpBody"></div>
+      </div>
       <div class="gc-bp" id="gcBp">
         <div class="gc-bp-bar">
           <button type="button" id="gcBpTable" onclick="gcBLookToggle('table')">Стол</button>
@@ -12649,7 +12674,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.12',APP_DATE='09.12.2026';
+var APP_VERSION='v146.13',APP_DATE='09.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
@@ -12764,6 +12789,238 @@ document.body.setAttribute('data-screen','home');
   var storage=document.getElementById('appStorage');
   if(storage&&navigator.storage&&navigator.storage.estimate){navigator.storage.estimate().then(function(info){if(info&&Number.isFinite(info.usage)){var label='Память: ~'+memoryFmt(info.usage);if(storage.textContent!==label)storage.textContent=label;}}).catch(function(){if(storage)storage.textContent='Память: статистика';});}
   bugBadge();
+})();
+</script>
+<script>
+/* v146.13: «Замер» (перенос из viewer-lab.html lab-7). Точка касания берётся тем же способом, что и при обнулении (gcBHit, gcBSurface), значения считаются в координатах программы */
+(function(){
+  var S={on:false,sel:[],model:null,msg:'',bad:false,body:null};
+  var AX=['X','Y','Z'];
+  function f3(x){var s=(Math.round(x*1000)/1000).toFixed(3);return s==='-0.000'?'0.000':s;}
+  function f2(x){return (Math.round(x*100)/100).toFixed(2);}
+  function ang(c){return Math.acos(Math.min(1,Math.abs(c)))*180/Math.PI;}
+  function mdl(){return gc.model;}
+  function PT(p){return mdl().xf(p);}                                   // точка модели -> координаты программы
+  function DR(v){var m=mdl(),a=m.xf([0,0,0]),b=m.xf(v);return v3norm(v3sub(b,a));}
+  function axOf(v){var i=0;if(Math.abs(v[1])>Math.abs(v[i]))i=1;if(Math.abs(v[2])>Math.abs(v[i]))i=2;return Math.abs(v[i])>0.9995?i:-1;}
+  function others(i){return [0,1,2].filter(function(j){return j!==i;});}
+  function sgn(x){return x<0?'−':'+';}
+
+  /* поверхность модели -> описание в координатах программы */
+  function make(f){
+    if(f.type==='plane')return {k:'plane',c:PT(f.c),n:DR(f.n),mf:f};
+    var o={k:f.edge?'edge':(f.inner?'hole':'shaft'),c:PT(f.c),a:DR(f.a),r:f.r,mf:f};
+    if(f.tris&&f.tris.length&&gcBM){
+      var pts=gcBVerts(f.tris),lo=1e18,hi=-1e18;
+      pts.forEach(function(p){var h=v3dot(v3sub(p,f.c),f.a);if(h<lo)lo=h;if(h>hi)hi=h;});
+      if(hi>lo){o.len=hi-lo;o.p0=PT(gcBAdd(f.c,gcBMul(f.a,lo)));o.p1=PT(gcBAdd(f.c,gcBMul(f.a,hi)));}
+    }
+    return o;
+  }
+  function title(o){
+    if(o.k==='plane')return 'Плоскость';
+    if(o.k==='hole')return 'Отверстие';
+    if(o.k==='shaft')return 'Цилиндр снаружи';
+    return 'Кромка отверстия';
+  }
+  /* строки одного замера: [подпись, значение, главная] */
+  function rowsOne(o){
+    var r=[],i;
+    if(o.k==='plane'){
+      i=axOf(o.n);
+      if(i>=0){
+        r.push([AX[i]+' плоскости',f3(o.c[i]),1]);
+        r.push(['Смотрит в сторону',sgn(o.n[i])+AX[i]]);
+      }else{
+        var d=0,j;for(j=1;j<3;j++)if(Math.abs(o.n[j])>Math.abs(o.n[d]))d=j;
+        r.push(['Наклон к плоскости, ближней по нормали',f2(ang(o.n[d]))+'°',1]);
+        r.push(['Нормаль X / Y / Z',f3(o.n[0])+' / '+f3(o.n[1])+' / '+f3(o.n[2])]);
+        r.push(['От нуля вдоль нормали',f3(v3dot(o.n,o.c))]);
+      }
+      return r;
+    }
+    r.push(['Диаметр',f3(o.r*2),1]);
+    i=axOf(o.a);
+    if(i>=0){
+      others(i).forEach(function(j){r.push([AX[j]+' центра',f3(o.c[j]),1]);});
+      if(o.p0){
+        var z0=Math.min(o.p0[i],o.p1[i]),z1=Math.max(o.p0[i],o.p1[i]);
+        r.push([AX[i]+' от',f3(z0)]);r.push([AX[i]+' до',f3(z1)]);
+        r.push([o.k==='hole'?'Глубина':'Длина',f3(o.len)]);
+      }else r.push([AX[i]+' плоскости кромки',f3(o.c[i])]);
+    }else{
+      r.push(['X / Y / Z центра',f3(o.c[0])+' / '+f3(o.c[1])+' / '+f3(o.c[2])]);
+      var t=0,j;for(j=1;j<3;j++)if(Math.abs(o.a[j])>Math.abs(o.a[t]))t=j;
+      r.push(['Ось наклонена от '+AX[t],f2(ang(o.a[t]))+'°']);
+      if(o.len)r.push([o.k==='hole'?'Глубина':'Длина',f3(o.len)]);
+    }
+    return r;
+  }
+  /* строки пары A -> B */
+  function rowsPair(a,b){
+    var r=[],pa=a.k==='plane',pb=b.k==='plane',d=v3sub(b.c,a.c);
+    if(pa&&pb){
+      var dot=v3dot(a.n,b.n);
+      if(Math.abs(dot)>0.9999){
+        var n=a.n,dd=Math.abs(v3dot(n,d));
+        r.push(['Расстояние между плоскостями',f3(dd),1]);
+        var i=axOf(n);if(i>=0)r.push(['По '+AX[i]+' от A к B',f3(d[i])]);
+      }else{
+        r.push(['Угол между плоскостями',f2(ang(dot))+'°',1]);
+        r.push(['Острый / тупой',f2(ang(dot))+'° / '+f2(180-ang(dot))+'°']);
+      }
+      return r;
+    }
+    if(!pa&&!pb){
+      var par=Math.abs(v3dot(a.a,b.a))>0.9999;
+      if(par){
+        var perp=v3sub(d,gcBMul(a.a,v3dot(d,a.a))),dist=v3len(perp);
+        r.push(['Между осями',f3(dist),1]);
+        var i2=axOf(a.a);
+        if(i2>=0)others(i2).forEach(function(j){r.push(['Δ'+AX[j]+' от A к B',f3(d[j]),1]);});
+        else r.push(['Δ X / Y / Z',f3(d[0])+' / '+f3(d[1])+' / '+f3(d[2])]);
+        if(a.k==='hole'&&b.k==='hole')r.push(['Стенка между отверстиями',f3(dist-a.r-b.r)]);
+        else if(a.k==='shaft'&&b.k==='shaft')r.push(['Зазор между цилиндрами',f3(dist-a.r-b.r)]);
+        r.push(['Разница диаметров',f3(Math.abs(a.r-b.r)*2)]);
+      }else{
+        r.push(['Между центрами',f3(v3len(d)),1]);
+        r.push(['Δ X / Y / Z',f3(d[0])+' / '+f3(d[1])+' / '+f3(d[2])]);
+        r.push(['Угол между осями',f2(ang(v3dot(a.a,b.a)))+'°']);
+      }
+      return r;
+    }
+    var pl=pa?a:b,cy=pa?b:a,off=v3dot(pl.n,v3sub(cy.c,pl.c));
+    if(Math.abs(v3dot(pl.n,cy.a))>0.9995){
+      r.push(['Центр от плоскости',f3(Math.abs(off)),1]);
+      if(cy.p0){
+        var q0=v3dot(pl.n,v3sub(cy.p0,pl.c)),q1=v3dot(pl.n,v3sub(cy.p1,pl.c)),lo=Math.min(Math.abs(q0),Math.abs(q1)),hi=Math.max(Math.abs(q0),Math.abs(q1));
+        r.push([cy.k==='hole'?'Ближний край отверстия':'Ближний торец',f3(lo)]);r.push([cy.k==='hole'?'Дальний край отверстия':'Дальний торец',f3(hi)]);
+      }
+    }else if(Math.abs(v3dot(pl.n,cy.a))<0.05){
+      r.push(['От плоскости до оси',f3(Math.abs(off)),1]);
+      r.push(['До ближней кромки',f3(Math.abs(off)-cy.r)]);
+    }else{
+      r.push(['От плоскости до центра',f3(Math.abs(off)),1]);
+      r.push(['Угол оси к плоскости',f2(90-ang(v3dot(pl.n,cy.a)))+'°']);
+    }
+    return r;
+  }
+
+  /* панель */
+  function node(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+  function rowEl(x){var e=node('div','gc-m-r'+(x[2]?' key':''));e.appendChild(node('span',null,x[0]));e.appendChild(node('b',null,x[1]));return e;}
+  function group(tag,head,rows){
+    var g=node('div','gc-m-grp'),h=node('div','gc-m-h');
+    if(tag){var t=node('span','gc-m-tag'+(tag==='B'?' b':''),tag);h.appendChild(t);}
+    h.appendChild(node('span',null,head));g.appendChild(h);
+    rows.forEach(function(x){g.appendChild(rowEl(x));});return g;
+  }
+  function render(){
+    var b=S.body;if(!b)return;b.textContent='';
+    var hint=S.msg||(S.sel.length===0?'Коснитесь отверстия, плоскости или кромки отверстия. Второе касание даст расстояние между ними.':S.sel.length===1?'Коснитесь второго элемента, чтобы получить расстояние.':'Следующее касание начнёт новый замер.');
+    b.appendChild(node('p','gc-m-hint'+(S.bad?' bad':''),hint));
+    if(gc.model&&gcBM){
+      var its=S.sel.map(function(f){return make(f);});
+      if(its.length===2)b.appendChild(group(null,'От A к B',rowsPair(its[0],its[1])));   // итог сверху: на телефоне панель невысокая
+      its.forEach(function(o,i){b.appendChild(group(i?'B':'A',title(o),rowsOne(o)));});
+    }
+    var acts=node('div','gc-m-acts'),c=node('button',null,'Очистить');c.type='button';c.onclick=function(){S.sel=[];S.msg='';S.bad=false;render();gcDraw();};
+    acts.appendChild(c);
+    var u=node('button',null,'Убрать последний');u.type='button';u.onclick=function(){S.sel.pop();S.msg='';S.bad=false;render();gcDraw();};
+    if(S.sel.length)acts.appendChild(u);
+    b.appendChild(acts);
+  }
+  function say(t,bad){S.msg=t;S.bad=!!bad;render();}
+
+  /* кромка отверстия берётся, только если касание рядом с ней; внутри круга (дно глухого отверстия) и вдали остаётся плоскость */
+  function circNear(f,h){
+    var best=null,bd=1e18,sl=Math.max(h.slack,0.3);
+    gcBCircles(f).forEach(function(c){var e=Math.abs(v3len(v3sub(h.hit,c.c))-c.r);if(e<=sl&&e<bd){bd=e;best=c;}});
+    return best;
+  }
+  /* касание */
+  function at(cx,cy){
+    var m=mdl();if(!m||!m.tx||!gc.lastSP||!gc.lastDepth)return;
+    if(!m.tri||!m.tri.length)return say('Для замеров нужна объёмная модель (STL, STEP или OBJ), контур DXF не подходит.',true);
+    var h=gcBHit(m,gcRel(cx,cy));if(!h)return say('Коснитесь детали.',true);
+    gcBM=gcBBuild(m);
+    var f=gcBSurface(h.tri);
+    if(f.type==='plane'){var c=circNear(f,h);if(c)f=c;}
+    var o=make(f),dup=S.sel.some(function(q){var p=make(q);return p.k===o.k&&v3len(v3sub(p.c,o.c))<1e-3&&Math.abs(v3dot(p.k==='plane'?p.n:p.a,o.k==='plane'?o.n:o.a))>0.9999;});
+    if(dup)return say('Этот элемент уже выбран. Коснитесь другого.',true);
+    if(S.sel.length>=2)S.sel=[];
+    S.sel.push(f);S.msg='';S.bad=false;render();gcDraw();
+  }
+  var pick0=window.gcPickAt;
+  window.gcPickAt=function(cx,cy){
+    if(!S.on)return pick0.apply(this,arguments);
+    if(!gc.fs){stop(true);return;}
+    at(cx,cy);
+  };
+
+  /* метки на холсте: A светлым, B янтарным */
+  function marks(ctx,SP,P){
+    var m=gc.model;if(!m||!m.xf||m.mode==='off'||!S.sel.length)return;
+    var cols=['255,255,255','216,179,106'],Rv=P.R;
+    var facing=function(n){var a=m.xf([0,0,0]),b=m.xf(n),w=v3sub(b,a);return gcMv3(Rv,w)[2]>0.02;};
+    var scr=function(p){var w=m.xf(p);return SP(w[0],w[1],w[2]);};
+    var M=gcBBuild(m);
+    ctx.save();
+    S.sel.forEach(function(f,idx){
+      var col=cols[idx],at=null;
+      if(f.type==='plane'){
+        if(!facing(f.n))return;
+        var tris=gcBPlaneTris(M,f);ctx.beginPath();
+        tris.forEach(function(t){for(var j=0;j<3;j++){var s=scr(M.V[M.vid[t*3+j]]);if(j)ctx.lineTo(s[0],s[1]);else ctx.moveTo(s[0],s[1]);}ctx.closePath();});
+        ctx.fillStyle='rgba('+col+',.38)';ctx.fill();at=scr(f.c);
+      }else{
+        var ref=Math.abs(f.a[0])<0.9?[1,0,0]:[0,1,0],u=v3norm(v3cross(f.a,ref)),v=v3cross(f.a,u),i;ctx.beginPath();
+        for(i=0;i<=48;i++){var t=i/48*Math.PI*2,s=scr(gcBAdd(f.c,gcBAdd(gcBMul(u,f.r*Math.cos(t)),gcBMul(v,f.r*Math.sin(t)))));if(i)ctx.lineTo(s[0],s[1]);else ctx.moveTo(s[0],s[1]);}
+        ctx.strokeStyle='rgb('+col+')';ctx.lineWidth=2.4;ctx.stroke();at=scr(f.c);
+      }
+      if(at){
+        ctx.font='700 13px -apple-system,system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.85)';ctx.strokeText(idx?'B':'A',at[0],at[1]);
+        ctx.fillStyle='rgb('+col+')';ctx.fillText(idx?'B':'A',at[0],at[1]);
+      }
+    });
+    ctx.restore();
+  }
+  var draw0=window.gcModelDraw;
+  window.gcModelDraw=function(ctx,SP,P){
+    draw0.apply(this,arguments);
+    if(S.on&&S.model===gc.model){try{marks(ctx,SP,P);}catch(e){}}
+  };
+
+  function bodyEl(){return document.getElementById('gcMpBody');}
+  function open(){
+    var m=gc.model;
+    if(!m){gcToast('Сначала загрузите модель',4000,'warn');return;}
+    if(!m.tri||!m.tri.length){gcToast('Для замеров нужна объёмная модель (STL, STEP или OBJ), контур DXF не подходит.',8000,'warn');return;}
+    if(gc.binding)gcBindClose(true);
+    gcStopAnim();if(m.mode==='off')m.mode='solid';
+    if(!gc.fs){try{gcEnterFs();}catch(e){}}
+    try{gcFsClean(false);}catch(e){}
+    if(S.model!==m){S.sel=[];S.model=m;}
+    S.body=bodyEl();gcBM=gcBBuild(m);
+    var sc=document.getElementById('gcodeView');if(sc)sc.classList.add('gc-measuring');
+    S.on=true;gc.pick='meas';S.msg='';S.bad=false;render();gcDraw();
+  }
+  function stop(keepFs){
+    if(!S.on)return;
+    S.on=false;S.sel=[];if(gc.pick==='meas')gc.pick=null;
+    var sc=document.getElementById('gcodeView');if(sc)sc.classList.remove('gc-measuring');
+    gcDraw();
+  }
+  function done(){stop(true);if(gc.fs)gcExitFs();}
+  /* выход из полного экрана и «Обнуление» закрывают замер */
+  var ex0=window.gcExitFs;
+  window.gcExitFs=function(){if(S.on)stop(true);return ex0.apply(this,arguments);};
+  var bo0=window.gcBindOpen;
+  window.gcBindOpen=function(){if(S.on)stop(true);return bo0.apply(this,arguments);};
+  window.gcMeasOpen=open;window.gcMeasDone=done;
+  window.gcMeasClear=function(){S.sel=[];S.msg='';S.bad=false;render();gcDraw();};
+  window.gcMeasUndo=function(){S.sel.pop();S.msg='';S.bad=false;render();gcDraw();};
 })();
 </script>
 <script>
