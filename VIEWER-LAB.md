@@ -83,3 +83,5 @@ with sync_playwright() as p:
 Текущая оболочка лаба: блок `<style id="viewer-lab-v4">` и последний `<script>` в `viewer-lab.html`. В движке лаба изменены `gcBindOpen`, `gcOnModelOpened` (не включают полный экран), `gcBPanelH`, `gcBViewK`: при переносе в `index.html` взять и эти правки. Откат: ветка `backup-lab-3-before-lab-4`.
 
 lab-5 (08.12.2026): «＋» открывает окно `.lab-add` (программа или модель, затем источник). Откат: `backup-lab-4-before-lab-5`.
+
+lab-7 (09.12.2026): вкладка «Замер» в нижнем меню (`.lab-panel-meas`, блоки `<style id="viewer-lab-v7">` и скрипт `labMeas` перед скриптом оболочки). Касание берёт поверхность движком обнуления (`gcBHit`, `gcBSurface`), значения считаются через `m.xf` в координатах программы. Режим касания — `gc.pick='meas'`, включается только пока панель открыта. Откат: `backup-lab-6-before-lab-7`.
