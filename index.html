@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.14 | Claude Sonnet 5.5 | 09.12.2026 | 3D Viewer: проходы больше не обрезаются сверху полосой подписей (клип был по y=40 px); подписи («T · S · F», «Строка N», «Только T») рисуются под проходами с тёмным контуром; в текущем чипе пройденное и текущее — цветом, то, что впереди, — тонкая бесцветная линия-призрак с тёмной подложкой (раньше — тусклый цвет 18 %). Не проверено на iPhone.
   v146.13 | Claude Sonnet 5.5 | 09.12.2026 | 3D Viewer: кнопка «Замер» (рядом с «Обнуление»), полный экран с панелью внизу. Касание отверстия, цилиндра, плоскости или кромки отверстия даёт Ø, центр, глубину, положение плоскости; два касания A и B — расстояние между осями, стенку, расстояние и угол между плоскостями, от плоскости до отверстия. Значения в координатах программы (с привязкой) или в системе модели (без неё). Перенос из viewer-lab.html (lab-7). Не проверено на iPhone.
   v146.12 | Claude Sonnet 5.5 | 09.12.2026 | По просьбе пользователя откат всех изменений по Siemens NX PRT (v146.04–146.11, тестовые страницы prt-*), включая правку диагностики облака v146.09: код возвращён к v146.03. Прежнее состояние: ветка backup-before-prt-rollback.
   v146.03 | Claude Sonnet 5.5 | 07.12.2026 | 3D Viewer (не полный экран): убрана общая подложка-рамка вокруг экрана и плашки у блоков (строка координат, плашка ползунка времени, «T50…», «Замечания», строки замечаний, панель ⚙); секции разделены тонкими линиями и отступами, рамка осталась только у окна с кодом; освободившееся место (около 30 px по ширине) занято, окно кода стало выше (до 34% высоты экрана, не больше 280 px); номер инструмента не синий. Откат: ветка backup-v146-02-before-flat. Не проверено на iPhone.
@@ -10852,7 +10853,9 @@ function gcDraw(){
     var r3=gcRotPt(axL3,cL,sL,x,y,z,ayL,azL);
     return S(r3[0],r3[1],r3[2]);
   };
-  ctx.save();ctx.beginPath();ctx.rect(0,padT-6,W,H-padT+6);ctx.clip();
+  // v146.14: полоса подписей больше не обрезает проходы — отсекается только верхний бар полного экрана
+  var clipT=gc.fs?gcSafeTop():0;
+  ctx.save();ctx.beginPath();ctx.rect(0,clipT,W,H-clipT);ctx.clip();
   // фон, сетка пола и модель — на нижнем холсте Babylon
   var maxS=Math.max(bf.x1-bf.x0,bf.y1-bf.y0,bf.z1-bf.z0,1);
   var VP={tool:(!gc.modelOnly&&gcAxis.on!==undefined)?[curM.x,curM.y,curM.z]:null,W:W,H:H,dpr:dpr,ox:ox,oy:oy,scale:scale,R:Rv,D:D,c:cen,k:120/maxS,persp:persp,liveA:liveA,home:gcHomeR()};
@@ -10884,6 +10887,7 @@ function gcDraw(){
     var q=view3(x,y,z);return persp?q[2]/Math.max(.15,(D-q[2])/D):q[2];
   };
   gcModelDraw(ctx,SP,VP);
+  gcDrawHud(ctx,p0,curM,W);   // подписи рисуются под проходами, чтобы не закрывать их
   // Путь: весь — приглушённо, пройденная часть — ярко.
   gcGroupMeta();
   var curSeq=gc._seqAt&&gc._seqAt.length?gc._seqAt[Math.min(upto,gc._seqAt.length-1)]:0,fadeOn=(gc.toolFilter==null);
@@ -10914,11 +10918,12 @@ function gcDraw(){
       if((g.rapid?1:0)!==ph)return;
       if(g.rapid&&!gc.showRapids)return;
       var focus=gcMatchTool(g.tool)&&gcInSeg(g.a,g.b)&&gcMatchWcs(g);
-      var isCur=focus&&(!fadeOn||(ro[g.seq]||0)===curRun),a0,col,lw,dash=null;
+      var isCur=focus&&(!fadeOn||(ro[g.seq]||0)===curRun),a0,col,lw,dash=null,ghost=false;
       if(isCur){
         if(traveled&&g.a>upto)return;
         a0=alpha;
         if(g.rapid){col='rgb(203,213,225)';lw=0.9;a0*=traveled?0.7:0.4;dash=[5,4];}
+        else if(!traveled){col='rgb(236,242,250)';lw=0.9;a0=0.5;ghost=true;}   // v146.14: то, что ещё впереди, — тонкая бесцветная линия-призрак (не тусклый цвет)
         else{col=gcColor(g);lw=2;}
       }else{
         if(traveled||g.rapid||restM===0)return;          // остальные рисуются один раз, целиком
@@ -10940,6 +10945,7 @@ function gcDraw(){
       for(var i=g.a;i<=end;i++){var q=SP(P[i].x,P[i].y,P[i].z);if(i===g.a)ctx.moveTo(q[0],q[1]);else ctx.lineTo(q[0],q[1]);}
       if(traveled&&isCur&&g.b>=upto&&upto<P.length-1&&g.a<=upto){var qc=SP(cur.x,cur.y,cur.z);ctx.lineTo(qc[0],qc[1]);}
       }
+      if(ghost){ctx.strokeStyle='rgba(10,16,24,.9)';ctx.lineWidth=2.2;ctx.globalAlpha=a0*.5;ctx.stroke();ctx.globalAlpha=a0;}   // тёмная подложка, чтобы призрак читался и на светлой модели
       ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.stroke();
     });
     });
@@ -10963,31 +10969,36 @@ function gcDraw(){
     ctx.font='12px -apple-system, sans-serif';ctx.fillStyle='#9fb2c8';ctx.textAlign='center';ctx.fillText(msg,W/2,H-(gc.fs?190:10));ctx.textAlign='left';
   }
   if(gcB.state==='idle'||(gcB.state==='fail'&&Date.now()-gcB.failT>8000))gcBjsLoad();
-  // Подписи. v142.11 (B1): в полном экране сдвиг вниз на safe-area, чтобы верхние строки не уходили под верхний бар.
+  // Подписи рисует gcDrawHud (выше, под проходами)
+  gcUpdateToolChips(p0.tool);gcCodeSync();
+  gcReadouts(p0,tNow,curM);
+}
+// v146.14: подписи в окне 3D — с тёмным контуром для читаемости на светлой модели и под проходами, чтобы не закрывать их.
+// v142.11 (B1): в полном экране сдвиг вниз на safe-area, чтобы верхние строки не уходили под верхний бар.
+function gcDrawHud(ctx,p0,curM,W){
   var hy=gc.fs?gcSafeTop():0;
-  if(gc.modelOnly){ctx.font='11px -apple-system, sans-serif';ctx.fillStyle='#d7e3f0';ctx.textAlign='left';ctx.fillText('Модель: '+((gc.model&&gc.model.name)||''),10,18+hy);}
+  ctx.save();
+  ctx.lineJoin='round';ctx.lineWidth=3;ctx.strokeStyle='rgba(8,12,18,.8)';ctx.textAlign='left';
+  var put=function(txt,x,y,col,font,al){ctx.font=font||'11px -apple-system, sans-serif';ctx.textAlign=al||'left';ctx.strokeText(txt,x,y);ctx.fillStyle=col;ctx.fillText(txt,x,y);};
+  if(gc.modelOnly){put('Модель: '+((gc.model&&gc.model.name)||''),10,18+hy,'#d7e3f0');}
   else{
-  var sparts=[];if(p0.tool){var tinf=gcToolInfoAt(p0.line,p0.tool);sparts.push('T'+p0.tool+(tinf?' · '+tinf.label:''));}if(p0.s>0)sparts.push('S'+Math.round(p0.s));sparts.push(p0.rapid?'быстрый ход':'F'+Math.round((p0.f||0)*10)/10);if(gcAxis.on&&p0.a!==undefined)sparts.push((gcAxis.letter||'A')+(Math.round(p0.a*10)/10)+'°');
-  ctx.font='11px -apple-system, sans-serif';ctx.fillStyle='#d7e3f0';ctx.fillText(sparts.join(' · '),10,18+hy);
-  ctx.fillStyle='#9fb2c8';var ltxt=(gc.lines[p0.line]||'');if(ltxt.length>46)ltxt=ltxt.slice(0,45)+'…';
-  ctx.fillText('Строка '+(p0.line+1)+': '+ltxt,10,34+hy);
-  if(gc.fs){
-    var f2c=function(v){return (Math.round(v*100)/100).toFixed(2);};
-    ctx.font='11px -apple-system, sans-serif';
-    ctx.fillStyle='#9fb2c8';
-    ctx.fillText('X '+f2c(curM.x),10,52+hy);
-    ctx.fillText('Y '+f2c(curM.y),10,68+hy);
-    ctx.fillText('Z '+f2c(curM.z),10,84+hy);
-    if(gcAxis.on)ctx.fillText((gcAxis.letter||'A')+' '+f2c(curM.a)+'°',10,100+hy);
-  }
+    var sparts=[];if(p0.tool){var tinf=gcToolInfoAt(p0.line,p0.tool);sparts.push('T'+p0.tool+(tinf?' · '+tinf.label:''));}if(p0.s>0)sparts.push('S'+Math.round(p0.s));sparts.push(p0.rapid?'быстрый ход':'F'+Math.round((p0.f||0)*10)/10);if(gcAxis.on&&p0.a!==undefined)sparts.push((gcAxis.letter||'A')+(Math.round(p0.a*10)/10)+'°');
+    put(sparts.join(' · '),10,18+hy,'#e6eef7');
+    var ltxt=(gc.lines[p0.line]||'');if(ltxt.length>46)ltxt=ltxt.slice(0,45)+'…';
+    put('Строка '+(p0.line+1)+': '+ltxt,10,34+hy,'#c3d1e1');
+    if(gc.fs){
+      var f2c=function(v){return (Math.round(v*100)/100).toFixed(2);};
+      put('X '+f2c(curM.x),10,52+hy,'#c3d1e1');
+      put('Y '+f2c(curM.y),10,68+hy,'#c3d1e1');
+      put('Z '+f2c(curM.z),10,84+hy,'#c3d1e1');
+      if(gcAxis.on)put((gcAxis.letter||'A')+' '+f2c(curM.a)+'°',10,100+hy,'#c3d1e1');
+    }
   }
   if(gc.toolFilter!=null){
     var names=gc.tools.filter(function(t){return gc.toolSet[String(t)];}).map(function(t){return 'T'+t;});
-    ctx.font='bold 11px -apple-system, sans-serif';ctx.fillStyle='#7cc4ff';ctx.textAlign='right';
-    ctx.fillText('Только '+names.join(' + '),W-10,18+hy);ctx.textAlign='left';
+    put('Только '+names.join(' + '),W-10,18+hy,'#7cc4ff','bold 11px -apple-system, sans-serif','right');
   }
-  gcUpdateToolChips(p0.tool);gcCodeSync();
-  gcReadouts(p0,tNow,curM);
+  ctx.restore();
 }
 function gcReadouts(p,tNow,cur){
   var set=function(id,v){var el=document.getElementById(id);if(el)el.textContent=v;};
@@ -12674,7 +12685,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.13',APP_DATE='09.12.2026';
+var APP_VERSION='v146.14',APP_DATE='09.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
