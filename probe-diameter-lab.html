@@ -110,30 +110,40 @@ footer{padding:12px 0 4px;color:#777d87;font-size:11px;line-height:1.45}
   // Траектория касаний по внутреннему диаметру
   const path=[];for(let i=0;i<=64;i++){const a=i/64*TAU;path.push(P(Math.cos(a)*31,Math.sin(a)*31,3));}
   line(path,'rgba(94,234,212,.45)',1,[3,4]);
-  const elapsed=((t-start)/8000)%1,stage=Math.min(3,Math.floor(elapsed*4)),within=(elapsed*4)%1;
-  const ease=within<.24?within/.24:within>.78?(1-within)/.22:1;
-  const angles=[Math.PI,Math.PI/2,0,-Math.PI/2],a=angles[stage],rad=31+4*ease;
-  const bx=Math.cos(a)*rad,by=Math.sin(a)*rad,bz=4;
-  // Щуп сверху: корпус, втулка, стержень и шарик — всё в общей 3D-проекции
-  const top=P(bx,by,93),neck=P(bx,by,73),ball=P(bx,by,bz);
-  const tip=P(bx,by,bz-5);
-  const vx=top[0]-neck[0],vy=top[1]-neck[1];
-  line([P(bx,by,103),top],'#cbd2da',5);
+  // Один цикл = подвод по Z, радиальное перемещение, касание и отход.
+  // Щуп непрерывно перемещается между точками, а не перескакивает между ними.
+  const elapsed=((t-start)/12000)%1,stage=Math.min(3,Math.floor(elapsed*4)),u=(elapsed*4)%1;
+  const angles=[Math.PI,Math.PI/2,0,-Math.PI/2],a=angles[stage];
+  const smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);};
+  let travel,z;
+  if(u<.22){const k=smooth(u/.22);travel=0;z=88+(12-88)*k;}
+  else if(u<.68){const k=smooth((u-.22)/.46);travel=k;z=12;}
+  else if(u<.82){travel=1;z=12;}
+  else{const k=smooth((u-.82)/.18);travel=1-k;z=12+(88-12)*k;}
+  const radius=34*travel,bx=Math.cos(a)*radius,by=Math.sin(a)*radius;
+  const ballZ=z,tipZ=z-5;
+  // Корпус, втулка и стержень перемещаются вместе с шариком по всей траектории.
+  const top=P(bx,by,ballZ+58),neck=P(bx,by,ballZ+32),ball=P(bx,by,ballZ);
+  const tip=P(bx,by,tipZ);
+  line([P(bx,by,ballZ+66),top],'#cbd2da',5);
   line([top,neck],'#d7dce3',7);
-  line([neck,tip],'#e1e6ec',2.4);
-  // тёмная тень от стержня для читаемости
+  line([neck,tip],'#e1e6ec',2.8);
   line([[neck[0]+2,neck[1]+1],[tip[0]+2,tip[1]+1]],'#4b515b',1);
   ctx.beginPath();ctx.arc(ball[0],ball[1],5.2*scale,0,TAU);ctx.fillStyle='#5eead4';ctx.fill();ctx.strokeStyle='#eafffb';ctx.lineWidth=1.3;ctx.stroke();
   ctx.beginPath();ctx.arc(ball[0]-1.4*scale,ball[1]-1.6*scale,1.4*scale,0,TAU);ctx.fillStyle='#fff';ctx.fill();
-  // активная точка касания
+  // Маркер вспыхивает только в момент касания стенки.
   const touch=P(Math.cos(a)*35,Math.sin(a)*35,4);
-  ctx.beginPath();ctx.arc(touch[0],touch[1],(4+3*ease)*scale,0,TAU);ctx.fillStyle='rgba(94,234,212,.2)';ctx.fill();
-  ctx.beginPath();ctx.arc(touch[0],touch[1],2.7*scale,0,TAU);ctx.fillStyle='#5eead4';ctx.fill();
+  if(u>=.68&&u<.82){
+   const pulse=.5+.5*Math.sin((u-.68)/.14*Math.PI*4);
+   ctx.beginPath();ctx.arc(touch[0],touch[1],(5+3*pulse)*scale,0,TAU);ctx.fillStyle='rgba(94,234,212,.24)';ctx.fill();
+   ctx.beginPath();ctx.arc(touch[0],touch[1],2.7*scale,0,TAU);ctx.fillStyle='#5eead4';ctx.fill();
+  }
   // Оси ориентации
   const ox=P(-107,85,0),xx=P(-72,85,0),yy=P(-107,50,0);
   line([ox,xx],'#929ba7',1);line([ox,yy],'#929ba7',1);
   ctx.fillStyle='#aeb6c0';ctx.font='10px -apple-system, sans-serif';ctx.fillText('X',xx[0]+2,xx[1]+2);ctx.fillText('Y',yy[0]-9,yy[1]-3);
-  const names=['X−','Y−','X+','Y+'];if(stage!==lastStage){lastStage=stage;label.textContent=(stage+1)+' / 4 · Касание '+names[stage];}
+  const names=['X−','Y−','X+','Y+'],phase=u<.22?'Подвод по Z':u<.68?'Радиальное перемещение':u<.82?'Касание стенки':'Отвод щупа';
+  const labelText=(stage+1)+' / 4 · '+phase+' · '+names[stage];if(label.textContent!==labelText)label.textContent=labelText;lastStage=stage;
   raf=requestAnimationFrame(draw);
  }
  function render(){code.textContent='G65 P9103 A91 W'+w+' D20;';summary.innerHTML='<b>Hexagon</b> · G5'+(3+w)+' · <b>Отверстие</b><br>Ø20 внутренний<br><span style="color:var(--muted);font-size:.82rem">Цикл G65 P9103</span>';}
