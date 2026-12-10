@@ -32,20 +32,18 @@ header p{margin:7px 0 0;color:var(--muted);font-size:.88rem;letter-spacing:-.01e
 .subtle-note{margin:0 0 12px}
 .hint{min-height:18px;margin:8px 0}
 .animation{margin:12px 0 14px;padding:10px 0 8px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.animation-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 5px;color:var(--muted);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase}
-.animation-head strong{color:var(--text);font-size:.78rem;font-weight:650;letter-spacing:0;text-transform:none}
-#probe3d{display:block;width:100%;height:250px;touch-action:none;cursor:grab}
-#probe3d:active{cursor:grabbing}
-.viewer-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:5px 0 8px}
-.viewer-modes,.viewer-actions{display:flex;gap:6px}.cycle-selector{display:flex;flex-wrap:wrap;gap:6px;margin:7px 0 9px}.cycle-selector button{min-height:33px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:#111316;color:var(--text2);font-size:.73rem}.cycle-selector button.on{background:#292d33;border-color:#7a8491;color:#fff}
-.viewer-tools button{min-height:34px;padding:0 11px;border:1px solid var(--line);border-radius:10px;background:#111316;color:var(--text2);font-size:.76rem}
-.viewer-tools button.on{background:#292d33;border-color:#7a8491;color:#fff}
-.viewer-help{margin:5px 0 0;color:var(--muted);font-size:11px;line-height:1.4}
-.animation-caption{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:3px;color:var(--muted);font-size:.72rem}
-.animation-caption b{color:var(--text2);font-weight:550}
+.cycle-selector{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 8px}
+.cycle-selector button,.tools button{min-height:40px;padding:0 6px;border:1px solid var(--line);border-radius:10px;background:#111316;color:var(--text2);font-size:.8rem}
+.cycle-selector button.on,.tools button.on{border-color:#aab0b9;color:#fff;font-weight:700}
+.stage{position:relative;height:300px}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#overlay{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.caption{min-height:20px;margin:4px 0 8px;color:var(--text);font-size:.86rem;text-align:center}
+.tools{display:flex;gap:6px}.tools button{flex:1}
+#dirRow{margin:0 0 6px}#dirRow[hidden]{display:none}
+.viewer-help{margin:8px 0 0;color:var(--muted);font-size:11px;line-height:1.4}
 footer{padding:12px 0 4px;color:#777d87;font-size:11px;line-height:1.45}
 @media(max-width:380px){.screen{padding-left:14px;padding-right:14px}.card{padding:14px}}
-@media(prefers-reduced-motion:reduce){.animation-caption{transition:none}}
 </style>
 </head>
 <body>
@@ -56,16 +54,13 @@ footer{padding:12px 0 4px;color:#777d87;font-size:11px;line-height:1.45}
  <div class="card"><div class="ob-summary" id="summary"><b>Hexagon</b> · G54 · <b>Отверстие</b><br>Ø20 внутренний<br><span style="color:var(--muted);font-size:.82rem">Цикл G65 P9103</span></div></div>
  <div class="result-box" id="code">G65 P9103 A91 W1 D20;</div>
 
- <section class="animation" aria-label="Интерактивный 3D-просмотрщик детали">
-  <div class="animation-head"><strong>3D · Просмотр модели</strong><span>Свободный ракурс</span></div>
-  <div class="viewer-tools">
-   <div class="viewer-modes"><span style="font-size:.75rem;color:var(--muted)">Цикл измерения</span></div>
-   <div class="viewer-actions"><button type="button" id="playPause">Пауза</button><button type="button" id="viewReset">Сброс</button></div>
-  </div>
-  <div class="cycle-selector" id="cycleSelector"><button class="on" data-cycle="x">Обнуление X</button><button data-cycle="y">Обнуление Y</button><button data-cycle="z">Обнуление Z</button><button data-cycle="bore">Отверстие X/Y</button></div>
-  <canvas id="probe3d" role="img" aria-label="Интерактивная трёхмерная модель куба. Её можно вращать и масштабировать пальцами."></canvas>
-  <div class="animation-caption"><b id="stageLabel">Куб · оси X, Y, Z</b><span id="viewScale">100%</span></div>
-  <p class="viewer-help">Щуп движется автоматически. Один палец — вращение модели; два пальца — масштаб и перемещение.</p>
+ <section class="animation" aria-label="Анимация цикла обнуления">
+  <div class="cycle-selector" id="cycleSelector"></div>
+  <div class="tools" id="dirRow" hidden><button type="button" data-dir="1"></button><button type="button" data-dir="-1"></button></div>
+  <div class="stage"><canvas id="gl"></canvas><canvas id="overlay" role="img"></canvas></div>
+  <div class="caption" id="stageLabel"></div>
+  <div class="tools"><button type="button" id="playPause">Пауза</button><button type="button" id="restart">Сначала</button><button type="button" id="viewReset">Вид спереди</button></div>
+  <p class="viewer-help">Один палец вращает, два пальца меняют масштаб. Схема без размеров: порядок касаний на станке может отличаться.</p>
  </section>
 
  <button class="btn" id="copy">Скопировать</button>
@@ -75,118 +70,289 @@ footer{padding:12px 0 4px;color:#777d87;font-size:11px;line-height:1.45}
  <p class="subtle-note">То же самое на другой системе координат — одним нажатием, остальное не меняется.</p>
  <button class="btn btn-secondary" id="reset">Новое обнуление</button>
  <div class="hint" id="status" aria-live="polite"></div>
- <footer>Тестовая версия экрана результата. Компоновка и размеры элементов повторяют оригинальный экран «Готовый код». Под кодом добавлена только 3D-анимация.</footer>
+ <footer>Тестовая страница: экран «Готовый код» с анимацией цикла под кодом. Числа в коде взяты для примера.</footer>
 </main>
 <script>
 (function(){
- const canvas=document.getElementById('probe3d'),ctx=canvas.getContext('2d');
- const code=document.getElementById('code'),status=document.getElementById('status'),summary=document.getElementById('summary');
- const label=document.getElementById('stageLabel'),scaleLabel=document.getElementById('viewScale');
- const playButton=document.getElementById('playPause');
- const TAU=Math.PI*2,H=1,R=.34,BR=.075;
- const cycles={
-  x:{name:'Обнуление X',kind:'face',contact:[-1,0,0],normal:[-1,0,0],face:'Касание боковой поверхности по X−',axis:'X'},
-  y:{name:'Обнуление Y',kind:'face',contact:[0,-1,0],normal:[0,-1,0],face:'Касание передней поверхности по Y−',axis:'Y'},
-  z:{name:'Обнуление Z',kind:'face',contact:[0,0,1],normal:[0,0,1],face:'Касание верхней плоскости сверху по Z+',axis:'Z'},
-  bore:{name:'Центр внутреннего отверстия',kind:'bore',face:'Щуп остаётся на рабочей глубине; касания только по X/Y'}
+const $=id=>document.getElementById(id);
+const glc=$('gl'),over=$('overlay'),g2=over.getContext('2d');
+const gl=glc.getContext('webgl',{antialias:true,alpha:true});
+const code=$('code'),status=$('status'),summary=$('summary'),label=$('stageLabel'),playButton=$('playPause');
+
+/* ---------- Циклы. Строки кода как в приложении (Hexagon, G65 P9103) ---------- */
+const CYCLES={
+ Z:{tab:'Z верх',title:'Плоскость Z',code:w=>`G65 P9103 A91 W${w} Z-10;`},
+ X:{tab:'X бок',title:'Плоскость X',code:(w,d)=>`G65 P9103 A91 W${w} X${10*d};`},
+ Y:{tab:'Y бок',title:'Плоскость Y',code:(w,d)=>`G65 P9103 A91 W${w} Y${10*d};`},
+ D:{tab:'Отверстие',title:'Отверстие',code:w=>`G65 P9103 A91 W${w} D20;`},
+ B:{tab:'Бобышка',title:'Бобышка',code:w=>`G65 P9103 A91 W${w} D-40 Z-10;`},
+ M4X:{tab:'Паз X',title:'Паз по X',code:w=>`G65 P9103 A91 D100. W${w}. X1.;`},
+ M4Y:{tab:'Паз Y',title:'Паз по Y',code:w=>`G65 P9103 A91 D100. W${w}. Y1.;`},
+ M5X:{tab:'Выступ X',title:'Выступ по X',code:w=>`G65 P9103 A91 D-100. W${w}. X1. Z-10.;`},
+ M5Y:{tab:'Выступ Y',title:'Выступ по Y',code:w=>`G65 P9103 A91 D-100. W${w}. Y1. Z-10.;`}
+};
+let cycle='D',dir=1,w=1;
+
+/* ---------- Геометрия. X вправо, Y от оператора, Z вверх; верх детали z=0 ---------- */
+const RB=.09,SAFE=.75,DEEP=-.3;
+const TOP=[.34,.37,.42],SIDE=[.25,.28,.33],INNER=[.19,.22,.27];
+let tri=[],lin=[];
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const norm=a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l);};
+function face(pts,color){
+ const u=sub(pts[1],pts[0]),v=sub(pts[2],pts[0]);
+ const n=norm([u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]);
+ for(let i=1;i<pts.length-1;i++)for(const p of [pts[0],pts[i],pts[i+1]])tri.push(...p,...n,...color);
+}
+const edge=(a,b)=>lin.push(...a,0,0,0,.55,.59,.66,...b,0,0,0,.55,.59,.66);
+function box(x0,x1,y0,y1,z0,z1){
+ const p=(i,j,k)=>[i?x1:x0,j?y1:y0,k?z1:z0];
+ face([p(0,0,1),p(1,0,1),p(1,1,1),p(0,1,1)],TOP);
+ face([p(0,0,0),p(0,1,0),p(1,1,0),p(1,0,0)],SIDE);
+ face([p(0,0,0),p(1,0,0),p(1,0,1),p(0,0,1)],SIDE);
+ face([p(1,1,0),p(0,1,0),p(0,1,1),p(1,1,1)],SIDE);
+ face([p(0,1,0),p(0,0,0),p(0,0,1),p(0,1,1)],SIDE);
+ face([p(1,0,0),p(1,1,0),p(1,1,1),p(1,0,1)],SIDE);
+ for(const k of [0,1]){edge(p(0,0,k),p(1,0,k));edge(p(1,0,k),p(1,1,k));edge(p(1,1,k),p(0,1,k));edge(p(0,1,k),p(0,0,k));}
+ for(const [i,j] of [[0,0],[1,0],[1,1],[0,1]])edge(p(i,j,0),p(i,j,1));
+}
+const ring=(r,z,i,n)=>{const a=i/n*Math.PI*2;return [Math.cos(a)*r,Math.sin(a)*r,z];};
+function bore(half,r,h){
+ const N=72,out=(i,z)=>{const [x,y]=ring(1,0,i,N),k=half/Math.max(Math.abs(x),Math.abs(y));return [x*k,y*k,z];};
+ for(let i=0;i<N;i++){
+  face([ring(r,0,i,N),out(i,0),out(i+1,0),ring(r,0,i+1,N)],TOP);
+  face([ring(r,0,i,N),ring(r,0,i+1,N),ring(r,-h,i+1,N),ring(r,-h,i,N)],INNER);
+  face([out(i,0),out(i,-h),out(i+1,-h),out(i+1,0)],SIDE);
+  face([ring(r,-h,i,N),ring(r,-h,i+1,N),out(i+1,-h),out(i,-h)],INNER);
+  edge(ring(r,0,i,N),ring(r,0,i+1,N));
+ }
+ const c=[[-half,-half],[half,-half],[half,half],[-half,half]];
+ c.forEach((a,i)=>{const b=c[(i+1)%4];edge([...a,0],[...b,0]);edge([...a,-h],[...b,-h]);edge([...a,0],[...a,-h]);});
+}
+function cylinder(r,z0,z1,color,edges){
+ const N=48;
+ for(let i=0;i<N;i++){
+  face([ring(r,z0,i,N),ring(r,z0,i+1,N),ring(r,z1,i+1,N),ring(r,z1,i,N)],color);
+  face([[0,0,z1],ring(r,z1,i,N),ring(r,z1,i+1,N)],color);
+  if(edges){edge(ring(r,z1,i,N),ring(r,z1,i+1,N));edge(ring(r,z0,i,N),ring(r,z0,i+1,N));}
+ }
+}
+function buildPart(){
+ tri=[];lin=[];
+ if(cycle==='D')bore(1,.55,.7);
+ else if(cycle==='B'){box(-1,1,-1,1,-.9,-.55);cylinder(.5,-.55,0,TOP,true);}
+ else if(cycle==='M4X'){box(-1,-.5,-.8,.8,-.55,0);box(.5,1,-.8,.8,-.55,0);box(-1,1,-.8,.8,-.9,-.55);}
+ else if(cycle==='M4Y'){box(-.8,.8,-1,-.5,-.55,0);box(-.8,.8,.5,1,-.55,0);box(-.8,.8,-1,1,-.9,-.55);}
+ else if(cycle==='M5X'){box(-1,1,-.8,.8,-.9,-.55);box(-.4,.4,-.8,.8,-.55,0);}
+ else if(cycle==='M5Y'){box(-.8,.8,-1,1,-.9,-.55);box(-.8,.8,-.4,.4,-.55,0);}
+ else box(-.8,.8,-.8,.8,-.9,0);
+ return {tri:new Float32Array(tri),lin:new Float32Array(lin)};
+}
+
+/* ---------- Траектория: список точек центра шарика ---------- */
+let steps=[],total=0,touches=[];
+function buildPath(){
+ steps=[];touches=[];
+ let pos=[0,0,SAFE];
+ const go=(to,text,speed=1.5)=>{const len=Math.hypot(...sub(to,pos));steps.push({a:pos,b:to,t:Math.max(.25,len/speed),text,from:total});total+=steps[steps.length-1].t;pos=to;};
+ const wait=(t,text)=>{steps.push({a:pos,b:pos,t,text,from:total});total+=t;};
+ total=0;
+ // касание: медленный подход до поверхности, короткая пауза, отход туда, откуда пришли
+ const touch=(center,surface,name)=>{
+  const start=pos;go(center,'Касание '+name,.45);
+  touches.push({at:total,p:surface,c:center});
+  wait(.45,'Контакт '+name);go(start,'Отход',1.1);
  };
- let cycle='x',w=1,yaw=-.62,pitch=.55,zoom=.82,panX=0,panY=0,width=1,height=1,dpr=1;
- let pointers=new Map(),drag=null,pinch=null,raf=0,playing=true,cycleStart=performance.now(),lastStage='';
- const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
- const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
- const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
- function faceMotion(now){
-  const cfg=cycles[cycle],elapsed=(now-cycleStart)%4600,part=Math.floor(elapsed/1150),t=(elapsed%1150)/1150;
-  const e=ease(clamp(t,0,1)),stages=['Подход к поверхности','Касание шариком','Отвод щупа','Пауза'];
-  let distance,stage;
-  if(part===0){distance=.9*(1-e);stage=stages[0];}
-  else if(part===1){distance=0;stage=stages[1];}
-  else if(part===2){distance=.9*e;stage=stages[2];}
-  else{distance=.9;stage=stages[3];}
-  const ball=cfg.contact.map((v,i)=>v+cfg.normal[i]*(BR+distance));
-  return {ball,normal:cfg.normal,stage,shaft:'axis'};
- }
- function boreMotion(now){
-  const elapsed=now-cycleStart,slot=Math.floor((elapsed%8000)/2000),t=(elapsed%2000)/2000;
-  const dirs=[[-1,0],[0,-1],[1,0],[0,1]];
-  const target=dirs[slot],pathT=t<.42?ease(t/.42):t<.62?1:1-ease((t-.62)/.38);
-  const pos=[target[0]*pathT,target[1]*pathT];
-  const names=['X−','Y−','X+','Y+'];
-  const stage=t<.42?'Движение к стенке '+names[slot]:t<.62?'Касание шариком '+names[slot]:'Возврат в центр';
-  return {ball:[pos[0]*(R-BR),pos[1]*(R-BR),-.05],normal:[target[0],target[1],0],stage,shaft:'vertical'};
- }
- function currentMotion(now){return cycle==='bore'?boreMotion(now):faceMotion(now);}
- function transform(p){const [x,y,z]=p,cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),xx=x*cy-y*sy,yy=x*sy+y*cy;return [xx,yy*cp-z*sp,yy*sp+z*cp];}
- function project(p){const q=transform(p),sc=Math.min(width/3.15,height/2.65)*zoom;return [width/2+panX+q[0]*sc,height/2+panY-q[1]*sc,q[2]];}
- function polygon(points,fill,stroke){const pts=points.map(project);ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}}
- function line3(points,color,lineWidth=1){const pts=points.map(project);ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.strokeStyle=color;ctx.lineWidth=lineWidth;ctx.lineCap='round';ctx.stroke();}
- function ring(axis,value,r,n=64){return Array.from({length:n+1},(_,i)=>{const a=i/n*TAU;return axis==='z'?[Math.cos(a)*r,Math.sin(a)*r,value]:[value,Math.cos(a)*r,Math.sin(a)*r];});}
- function addBox(items,skipTop=false){
-  const fs=[
-   [[-H,-H,-H],[H,-H,-H],[H,H,-H],[-H,H,-H],'#20252c'],
-   [[-H,-H,H],[H,-H,H],[H,H,H],[-H,H,H],'#343b45'],
-   [[-H,-H,-H],[-H,H,-H],[-H,H,H],[-H,-H,H],'#303741'],
-   [[H,-H,-H],[H,H,-H],[H,H,H],[H,-H,H],'#252b33'],
-   [[-H,-H,-H],[H,-H,-H],[H,-H,H],[-H,-H,H],'#3b434e'],
-   [[-H,H,-H],[H,H,-H],[H,H,H],[-H,H,H],'#181d23']
-  ];
-  fs.forEach((f,i)=>{if(skipTop&&i===1)return;items.push({p:f.slice(0,4),c:f[4],d:f.slice(0,4).reduce((v,p)=>v+transform(p)[2],0)/4});});
- }
- function addBore(items){
-  // Верхняя поверхность — кольцевая зона вокруг настоящего открытого отверстия.
-  for(let i=0;i<64;i++){const a=i/64*TAU,b=(i+1)/64*TAU,outer=t=>{const c=Math.cos(t),s=Math.sin(t);return Math.min(H/Math.max(.0001,Math.abs(c)),H/Math.max(.0001,Math.abs(s)));};
-   const p=[[Math.cos(a)*R,Math.sin(a)*R,H],[Math.cos(b)*R,Math.sin(b)*R,H],[Math.cos(b)*outer(b),Math.sin(b)*outer(b),H],[Math.cos(a)*outer(a),Math.sin(a)*outer(a),H]];
-   items.push({p,c:i%2?'#343b45':'#3b434e',d:p.reduce((v,q)=>v+transform(q)[2],0)/4});
-   const q=[[Math.cos(a)*R,Math.sin(a)*R,-H],[Math.cos(b)*R,Math.sin(b)*R,-H],[Math.cos(b)*R,Math.sin(b)*R,H],[Math.cos(a)*R,Math.sin(a)*R,H]];
-   items.push({p:q,c:i%2?'#171d25':'#252d37',d:q.reduce((v,vp)=>v+transform(vp)[2],0)/4});
+ if(cycle==='Z'){
+  go([0,0,.35],'Подвод над деталью');
+  touch([0,0,RB],[0,0,0],'сверху по Z');
+ }else if(cycle==='X'||cycle==='Y'){
+  const i=cycle==='X'?0:1,at=v=>{const p=[0,0,0];p[i]=v;return p;};
+  const away=at(-dir*1.2),hit=at(-dir*(.8+RB));
+  go([away[0],away[1],SAFE],'Подвод сбоку от детали');
+  go([away[0],away[1],DEEP],'Опускание ниже верха');
+  touch([hit[0],hit[1],DEEP],[...at(-dir*.8).slice(0,2),DEEP],'по '+cycle+(dir>0?'+':'−'));
+  go([away[0],away[1],SAFE],'Подъём');
+ }else if(cycle==='D'){
+  go([0,0,.3],'Над центром отверстия');
+  go([0,0,DEEP],'Опускание в отверстие',.9);
+  for(const [x,y,n] of [[1,0,'X+'],[-1,0,'X−'],[0,1,'Y+'],[0,-1,'Y−']])
+   touch([x*(.55-RB),y*(.55-RB),DEEP],[x*.55,y*.55,DEEP],n);
+  go([0,0,SAFE],'Подъём');
+ }else{
+  const kind=cycle==='B'?'boss':cycle.slice(0,2)==='M4'?'slot':'web';
+  const axes=cycle==='B'?[0,1]:[cycle.endsWith('X')?0:1];
+  const edgeAt=kind==='boss'?.5:kind==='slot'?.5:.4;
+  const at=(i,v,z)=>{const p=[0,0,z];p[i]=v;return p;};
+  if(kind==='slot'){
+   go([0,0,.3],'Над серединой паза');go([0,0,DEEP],'Опускание в паз',.9);
+   for(const s of [1,-1])touch(at(axes[0],s*(edgeAt-RB),DEEP),at(axes[0],s*edgeAt,DEEP),'по '+(axes[0]?'Y':'X')+(s>0?'+':'−'));
+   go([0,0,SAFE],'Подъём');
+  }else{
+   for(const i of axes)for(const s of [-1,1]){
+    const n=(i?'Y':'X')+(s<0?'+':'−');
+    go(at(i,s*(edgeAt+.45),SAFE),'Переход за край');
+    go(at(i,s*(edgeAt+.45),DEEP),'Опускание на глубину',1.1);
+    touch(at(i,s*(edgeAt+RB),DEEP),at(i,s*edgeAt,DEEP),'по '+n);
+    go(at(i,s*(edgeAt+.45),SAFE),'Подъём');
+   }
+   go([0,0,SAFE],'Возврат в центр');
   }
  }
- function drawProbe(motion){
-  const ball=motion.ball,n=motion.normal;
-  let shaftTop;
-  if(motion.shaft==='vertical')shaftTop=[ball[0],ball[1],ball[2]+1.05];
-  else shaftTop=ball.map((v,i)=>v+n[i]*1.05);
-  line3([shaftTop,ball],'#707984',8);line3([shaftTop,ball],'#c4cbd3',3.2);
-  const a=project(ball),sc=Math.min(width/3.15,height/2.65)*zoom,rad=Math.max(4,BR*sc);
-  const g=ctx.createRadialGradient(a[0]-rad*.32,a[1]-rad*.38,1,a[0],a[1],rad*1.2);
-  g.addColorStop(0,'#ffb8bd');g.addColorStop(.28,'#ed3344');g.addColorStop(.72,'#a90e22');g.addColorStop(1,'#520713');
-  ctx.beginPath();ctx.arc(a[0],a[1],rad,0,TAU);ctx.fillStyle=g;ctx.fill();ctx.strokeStyle='#ff7884';ctx.lineWidth=1.2;ctx.stroke();
-  const top=project(shaftTop);ctx.fillStyle='#d9dfe7';ctx.font='600 10px -apple-system,sans-serif';ctx.fillText('Renishaw',top[0]+7,top[1]-7);
+ wait(1.8,DONE[cycle]);
+}
+const DONE={Z:'Найдена плоскость Z',X:'Найдена плоскость X',Y:'Найдена плоскость Y',D:'Найден центр отверстия X и Y',B:'Найден центр бобышки X и Y',M4X:'Найдена середина паза по X',M4Y:'Найдена середина паза по Y',M5X:'Найдена середина выступа по X',M5Y:'Найдена середина выступа по Y'};
+
+function stateAt(t){
+ const s=steps.find(s=>t<s.from+s.t)||steps[steps.length-1];
+ let k=Math.min(1,Math.max(0,(t-s.from)/s.t));k=k*k*(3-2*k);
+ const done=touches.filter(c=>t>=c.at);
+ return {p:s.a.map((v,i)=>v+(s.b[i]-v)*k),text:s.text,done,contact:s.text.startsWith('Контакт'),found:s===steps[steps.length-1]};
+}
+
+/* ---------- Камера и WebGL ---------- */
+const HOME={yaw:-.55,pitch:.62,zoom:1};
+let view={...HOME},W=1,H=1;
+function homeView(){
+ const back=dir<0&&(cycle==='X'||cycle==='Y');
+ view={...HOME};
+ if(back)view.yaw=cycle==='X'?.65:-2.2; // повернуть так, чтобы было видно грань касания
+}
+function camera(){
+ const sa=Math.sin(view.yaw),ca=Math.cos(view.yaw),se=Math.sin(view.pitch),ce=Math.cos(view.pitch);
+ return {r:[ca,sa,0],u:[-sa*se,ca*se,ce],f:[sa*ce,-ca*ce,se]};
+}
+const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const scale=()=>Math.min(W/3.3,H/3.45)*view.zoom;
+const CZ=.12; // точка, вокруг которой центрирован вид
+function project(p){const c=camera(),q=[p[0],p[1],p[2]-CZ];return [W/2+dot3(q,c.r)*scale(),H/2-dot3(q,c.u)*scale()];}
+
+let prog,buf,loc={};
+if(gl){
+ const sh=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return s;};
+ prog=gl.createProgram();
+ gl.attachShader(prog,sh(gl.VERTEX_SHADER,`attribute vec3 p,n,c;uniform vec3 r,u,f,off;uniform vec2 s;varying vec3 col;
+ void main(){vec3 q=p+off;gl_Position=vec4(dot(q,r)*s.x,dot(q,u)*s.y,-dot(q,f)*.2,1.);
+ float l=dot(n,n)>0.?.62+.5*max(0.,dot(n,normalize(f+u*.7-r*.35))):1.;col=c*l;}`));
+ gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,'precision mediump float;varying vec3 col;void main(){gl_FragColor=vec4(col,1.);}'));
+ gl.linkProgram(prog);gl.useProgram(prog);
+ buf=gl.createBuffer();
+ ['p','n','c'].forEach(k=>{loc[k]=gl.getAttribLocation(prog,k);gl.enableVertexAttribArray(loc[k]);});
+ ['r','u','f','off','s'].forEach(k=>loc[k]=gl.getUniformLocation(prog,k));
+ gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+}
+function draw3(data,mode,off){
+ gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
+ gl.vertexAttribPointer(loc.p,3,gl.FLOAT,false,36,0);gl.vertexAttribPointer(loc.n,3,gl.FLOAT,false,36,12);gl.vertexAttribPointer(loc.c,3,gl.FLOAT,false,36,24);
+ gl.uniform3f(loc.off,off[0],off[1],off[2]-CZ);gl.drawArrays(mode,0,data.length/9);
+}
+let part,probe;
+function buildProbe(contact){
+ tri=[];lin=[];
+ const ball=contact?[.35,.85,.62]:[.9,.16,.24],N=14,M=18;
+ const pt=(i,j)=>{const a=i/N*Math.PI-Math.PI/2,b=j/M*Math.PI*2;return [Math.cos(a)*Math.cos(b),Math.cos(a)*Math.sin(b),Math.sin(a)];};
+ for(let i=0;i<N;i++)for(let j=0;j<M;j++){
+  const q=[pt(i,j),pt(i,j+1),pt(i+1,j+1),pt(i+1,j)];
+  for(const k of [0,1,2,0,2,3])tri.push(...q[k].map(v=>v*RB),...q[k],...ball);
  }
- function draw(now=performance.now()){
-  if(!width||!height)return;ctx.clearRect(0,0,width,height);
-  const items=[];addBox(items,cycle==='bore');if(cycle==='bore')addBore(items);
-  items.sort((a,b)=>a.d-b.d);items.forEach(it=>polygon(it.p,it.c,'#7c8795'));
-  if(cycle==='bore'){line3(ring('z',H,R),'#aab4c1',1.3);line3(ring('z',-H,R),'rgba(177,188,202,.55)',1);}
-  const motion=playing?currentMotion(now):pausedMotion||currentMotion(now);
-  drawProbe(motion);
-  label.textContent=cycles[cycle].name+' · '+motion.stage;
-  scaleLabel.textContent=Math.round(zoom*100)+'%';
-  if(motion.stage!==lastStage){lastStage=motion.stage;status.textContent=motion.stage;}
+ cylinder(.032,RB*.8,.75,[.72,.75,.8]);   // стержень
+ cylinder(.16,.75,1.05,[.55,.58,.64],true);  // корпус щупа
+ cylinder(.1,1.05,1.2,[.32,.35,.4]);          // хвостовик
+ return {tri:new Float32Array(tri),lin:new Float32Array(lin)};
+}
+
+let time=0,last=null,playing=true;
+function draw(){
+ const st=stateAt(time),c=camera();
+ if(gl){
+  gl.viewport(0,0,glc.width,glc.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.uniform3fv(loc.r,c.r);gl.uniform3fv(loc.u,c.u);gl.uniform3fv(loc.f,c.f);
+  gl.uniform2f(loc.s,2*scale()/W,2*scale()/H);
+  gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);draw3(part.tri,gl.TRIANGLES,[0,0,0]);gl.disable(gl.POLYGON_OFFSET_FILL);
+  draw3(part.lin,gl.LINES,[0,0,0]);
+  probe=buildProbe(st.contact);draw3(probe.tri,gl.TRIANGLES,st.p);draw3(probe.lin,gl.LINES,st.p);
  }
- let pausedMotion=null;
- function frame(now){if(playing){draw(now);raf=requestAnimationFrame(frame);}}
- function startAnimation(){cancelAnimationFrame(raf);playing=true;pausedMotion=null;cycleStart=performance.now();lastStage='';playButton.textContent='Пауза';raf=requestAnimationFrame(frame);}
- function pauseAnimation(){if(!playing)return;pausedMotion=currentMotion(performance.now());playing=false;cancelAnimationFrame(raf);draw();playButton.textContent='Продолжить';}
- function render(){const c=cycles[cycle];code.textContent='G65 P9103 A91 W'+w+' D20;';summary.innerHTML='<b>Hexagon</b> · G'+(53+w)+' · <b>'+c.name+'</b><br>'+c.face+'<br><span style="color:var(--muted);font-size:.82rem">Демонстрация последовательности измерения</span>';}
- function selectCycle(id){if(!cycles[id])return;cycle=id;document.querySelectorAll('[data-cycle]').forEach(b=>b.classList.toggle('on',b.dataset.cycle===cycle));canvas.setAttribute('aria-label',cycles[id].name+'. Анимированный щуп с рубиновым шариком.');render();startAnimation();}
- function resetView(){yaw=-.62;pitch=.55;zoom=.82;panX=0;panY=0;draw();}
- function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
- canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===1)drag={x:e.clientX,y:e.clientY,yaw,pitch};if(pointers.size===2){const p=[...pointers.values()];pinch={dist:dist(p[0],p[1]),mx:(p[0].x+p[1].x)/2,my:(p[0].y+p[1].y)/2,zoom,panX,panY};drag=null;}});
- canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===1&&drag){yaw=drag.yaw+(e.clientX-drag.x)*.009;pitch=clamp(drag.pitch+(e.clientY-drag.y)*.009,-1.35,1.35);draw();}else if(pointers.size>=2&&pinch){const p=[...pointers.values()],d=dist(p[0],p[1]),mx=(p[0].x+p[1].x)/2,my=(p[0].y+p[1].y)/2;zoom=clamp(pinch.zoom*d/Math.max(1,pinch.dist),.48,2.5);panX=pinch.panX+mx-pinch.mx;panY=pinch.panY+my-pinch.my;draw();}});
- function end(e){pointers.delete(e.pointerId);if(pointers.size<2)pinch=null;if(pointers.size===1){const p=[...pointers.values()][0];drag={x:p.x,y:p.y,yaw,pitch};}else drag=null;}
- canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);
- canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*(e.deltaY<0?1.08:.92),.48,2.5);draw();},{passive:false});
- document.getElementById('cycleSelector').addEventListener('click',e=>{const b=e.target.closest('button[data-cycle]');if(b)selectCycle(b.dataset.cycle);});
- document.getElementById('viewReset').addEventListener('click',resetView);
- playButton.addEventListener('click',()=>playing?pauseAnimation():startAnimation());
- document.getElementById('wcsRow').addEventListener('click',e=>{const b=e.target.closest('button[data-w]');if(!b)return;w=Number(b.dataset.w);document.querySelectorAll('#wcsRow button').forEach(x=>x.classList.toggle('on',x===b));render();status.textContent='Система координат изменена';});
- document.getElementById('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(code.textContent);status.textContent='Код скопирован';}catch(e){status.textContent='Не удалось скопировать. Выделите строку кода вручную.';}});
- document.getElementById('send').addEventListener('click',()=>status.textContent='В изолированной тестовой странице отправка в NC отключена.');
- document.getElementById('editor').addEventListener('click',()=>status.textContent='В изолированной тестовой странице связь с редактором отключена.');
- document.getElementById('reset').addEventListener('click',()=>{w=1;document.querySelectorAll('#wcsRow button').forEach((x,i)=>x.classList.toggle('on',i===0));selectCycle('x');resetView();status.textContent='Тестовый экран сброшен';});
- function resize(){const r=canvas.getBoundingClientRect();dpr=Math.min(window.devicePixelRatio||1,2);width=r.width;height=r.height;canvas.width=Math.max(1,Math.round(width*dpr));canvas.height=Math.max(1,Math.round(height*dpr));ctx.setTransform(dpr,0,0,dpr,0,0);draw();}
- window.addEventListener('resize',resize,{passive:true});resize();render();startAnimation();
+ g2.clearRect(0,0,W,H);
+ // отметки касаний
+ for(const t of st.done){const [x,y]=project(t.p);g2.beginPath();g2.arc(x,y,3.5,0,7);g2.fillStyle='#70c7a2';g2.fill();}
+ if(st.found)result();
+ triad();
+ label.textContent=st.text+(touches.length>1&&!st.found?' · '+st.done.length+' из '+touches.length:'');
+}
+function line2(a,b,color,width=2){const p=project(a),q=project(b);g2.beginPath();g2.moveTo(...p);g2.lineTo(...q);g2.strokeStyle=color;g2.lineWidth=width;g2.stroke();}
+function result(){
+ const G='#70c7a2';g2.setLineDash([6,4]);
+ if(cycle==='Z'){const c=[[-.8,-.8,0],[.8,-.8,0],[.8,.8,0],[-.8,.8,0]];c.forEach((p,i)=>line2(p,c[(i+1)%4],G));}
+ else if(cycle==='X'){const x=-dir*.8,c=[[x,-.8,0],[x,.8,0],[x,.8,-.9],[x,-.8,-.9]];c.forEach((p,i)=>line2(p,c[(i+1)%4],G));}
+ else if(cycle==='Y'){const y=-dir*.8,c=[[-.8,y,0],[.8,y,0],[.8,y,-.9],[-.8,y,-.9]];c.forEach((p,i)=>line2(p,c[(i+1)%4],G));}
+ else{
+  if(cycle!=='M4Y'&&cycle!=='M5Y')line2([0,-.8,0],[0,.8,0],G);
+  if(cycle!=='M4X'&&cycle!=='M5X')line2([-.8,0,0],[.8,0,0],G);
+ }
+ g2.setLineDash([]);
+}
+function triad(){
+ const c=camera(),o=[34,H-30];
+ [['X',[1,0,0],'#dc8585'],['Y',[0,1,0],'#70c7a2'],['Z',[0,0,1],'#4b90d0']].forEach(([n,v,col])=>{
+  const x=dot3(v,c.r)*22,y=-dot3(v,c.u)*22;
+  g2.beginPath();g2.moveTo(...o);g2.lineTo(o[0]+x,o[1]+y);g2.strokeStyle=col;g2.lineWidth=2;g2.stroke();
+  g2.fillStyle=col;g2.font='600 11px -apple-system,sans-serif';g2.textAlign='center';g2.textBaseline='middle';g2.fillText(n,o[0]+x*1.4,o[1]+y*1.4);
+ });
+}
+function frame(now){
+ if(playing){if(last!==null)time=(time+Math.min(.05,(now-last)/1000))%total;draw();}
+ last=now;requestAnimationFrame(frame);
+}
+
+/* ---------- Экран ---------- */
+function render(){
+ const c=CYCLES[cycle],text=c.code(w,dir);
+ code.textContent=text;
+ summary.innerHTML=`<b>Hexagon</b> · G${53+w} · <b>${c.title}</b><br><span style="color:var(--muted);font-size:.82rem">Цикл G65 P9103</span>`;
+ over.setAttribute('aria-label','Анимация цикла: '+c.title);
+ document.querySelectorAll('[data-cycle]').forEach(b=>b.classList.toggle('on',b.dataset.cycle===cycle));
+ const row=$('dirRow'),side=cycle==='X'||cycle==='Y';row.hidden=!side;
+ if(side)row.querySelectorAll('button').forEach(b=>{b.textContent='Касание в '+(b.dataset.dir>0?'+':'−')+cycle;b.classList.toggle('on',+b.dataset.dir===dir);});
+}
+function restart(){time=0;buildPath();playing=true;playButton.textContent='Пауза';draw();}
+function select(id){cycle=id;dir=1;part=buildPart();homeView();render();restart();}
+$('cycleSelector').innerHTML=Object.entries(CYCLES).map(([k,c])=>`<button type="button" data-cycle="${k}">${c.tab}</button>`).join('');
+$('cycleSelector').addEventListener('click',e=>{const b=e.target.closest('[data-cycle]');if(b)select(b.dataset.cycle);});
+$('dirRow').addEventListener('click',e=>{const b=e.target.closest('[data-dir]');if(!b)return;dir=+b.dataset.dir;homeView();render();restart();});
+playButton.addEventListener('click',()=>{playing=!playing;playButton.textContent=playing?'Пауза':'Продолжить';});
+$('restart').addEventListener('click',restart);
+$('viewReset').addEventListener('click',()=>{homeView();draw();});
+
+const pointers=new Map();let gap=0;
+const spread=()=>{const [a,b]=[...pointers.values()];return Math.hypot(a.x-b.x,a.y-b.y);};
+over.addEventListener('pointerdown',e=>{over.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===2)gap=spread();});
+over.addEventListener('pointermove',e=>{
+ const prev=pointers.get(e.pointerId);if(!prev)return;
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pointers.size===1){view.yaw-=(e.clientX-prev.x)*.009;view.pitch=Math.max(.12,Math.min(1.5,view.pitch+(e.clientY-prev.y)*.009));}
+ else{const d=spread();view.zoom=Math.max(.6,Math.min(2.5,view.zoom*d/Math.max(1,gap)));gap=d;}
+ draw();
+});
+const end=e=>pointers.delete(e.pointerId);
+over.addEventListener('pointerup',end);over.addEventListener('pointercancel',end);
+over.addEventListener('wheel',e=>{e.preventDefault();view.zoom=Math.max(.6,Math.min(2.5,view.zoom*(e.deltaY<0?1.08:.92)));draw();},{passive:false});
+
+$('wcsRow').addEventListener('click',e=>{const b=e.target.closest('button[data-w]');if(!b)return;w=+b.dataset.w;document.querySelectorAll('#wcsRow button').forEach(x=>x.classList.toggle('on',x===b));render();status.textContent='Система координат изменена';});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(code.textContent);status.textContent='Код скопирован';}catch(e){status.textContent='Не удалось скопировать. Выделите строку кода вручную.';}});
+$('send').addEventListener('click',()=>status.textContent='На тестовой странице отправка в NC отключена.');
+$('editor').addEventListener('click',()=>status.textContent='На тестовой странице связь с редактором отключена.');
+$('reset').addEventListener('click',()=>{w=1;document.querySelectorAll('#wcsRow button').forEach((x,i)=>x.classList.toggle('on',i===0));select('D');status.textContent='';});
+
+function resize(){
+ const r=over.getBoundingClientRect(),k=Math.min(window.devicePixelRatio||1,2);W=r.width;H=r.height;
+ for(const c of [glc,over]){c.width=Math.round(W*k);c.height=Math.round(H*k);}
+ g2.setTransform(k,0,0,k,0,0);if(part)draw();
+}
+window.addEventListener('resize',resize,{passive:true});
+resize();select('D');
+if(!gl)status.textContent='3D недоступно: браузер не включил WebGL.';
+requestAnimationFrame(frame);
+window.__probe={seek:t=>{playing=false;time=t;draw();},info:()=>({total,touches:touches.map(t=>t.at)})};
 })();
 </script>
 </body>
