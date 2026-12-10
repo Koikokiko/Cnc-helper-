@@ -143,7 +143,7 @@ footer{padding:12px 0 4px;color:#777d87;font-size:11px;line-height:1.45}
   line([ox,xx],'#929ba7',1);line([ox,yy],'#929ba7',1);
   ctx.fillStyle='#aeb6c0';ctx.font='10px -apple-system, sans-serif';ctx.fillText('X',xx[0]+2,xx[1]+2);ctx.fillText('Y',yy[0]-9,yy[1]-3);
   const names=['X−','Y−','X+','Y+'],phase=u<.22?'Подвод по Z':u<.68?'Радиальное перемещение':u<.82?'Касание стенки':'Отвод щупа';
-  if(stage!==lastStage||Math.floor(u*20)!==Math.floor(((elapsed*4)%1)*20)){lastStage=stage;label.textContent=(stage+1)+' / 4 · '+phase+' · '+names[stage];}
+  const labelText=(stage+1)+' / 4 · '+phase+' · '+names[stage];if(label.textContent!==labelText)label.textContent=labelText;lastStage=stage;
   raf=requestAnimationFrame(draw);
  }
  function render(){code.textContent='G65 P9103 A91 W'+w+' D20;';summary.innerHTML='<b>Hexagon</b> · G5'+(3+w)+' · <b>Отверстие</b><br>Ø20 внутренний<br><span style="color:var(--muted);font-size:.82rem">Цикл G65 P9103</span>';}
