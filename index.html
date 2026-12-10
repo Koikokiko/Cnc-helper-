@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.25 | GPT-6 | 10.12.2026 | Обнуление: добавлены пунктирные выноски для Z, X/Y, внутреннего диаметра D и бобышки D−; значения и направление берутся из параметров цикла, для D− показан отпуск зонда. G-код и траектории не менялись.
   v146.24 | GPT-6 | 10.12.2026 | Обнуление: M5X/M5Y — ограничено визуальное опускание щупа до поверхности основания с учётом радиуса шарика; введённый размер 200 мм сохраняется в подписи. G-код не менялся.
   v146.22 | GPT-6 | 10.12.2026 | Обнуление: добавлены размерные выноски паза M4X/M4Y; визуальное опускание зонда M5 ограничено габаритом схематической модели, введённое значение сохраняется в подписи. Без новых параметров и изменений G-кода. Не проверено на iPhone.
   v146.21 | GPT-6 | 10.12.2026 | Обнуление: подписи размеров без подложки; вертикальный размер «Опуск зонда» от верха модели до заданной глубины; анимация опускания синхронизирована с параметром. Не проверено на iPhone.
@@ -12823,7 +12824,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.24',APP_DATE='10.12.2026';
+var APP_VERSION='v146.25',APP_DATE='10.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
@@ -13484,15 +13485,44 @@ function drawDimension(a,b,extA,extB,text){
  g2.font='400 10.5px -apple-system,BlinkMacSystemFont,sans-serif';var tw=g2.measureText(text).width,bw=tw+12,bh=19,cx=(p[0]+q[0])/2,cy=(p[1]+q[1])/2-18;
  g2.fillStyle='#f0f3f7';g2.shadowColor='rgba(0,0,0,.75)';g2.shadowBlur=3;g2.textAlign='center';g2.textBaseline='middle';g2.fillText(text,cx,cy+0.5);g2.restore();
 }
+function drawCallout(point,anchor,text){
+ var p=project(point),q=project(anchor);
+ g2.save();g2.setLineDash([5,4]);g2.lineWidth=1.15;g2.strokeStyle='rgba(224,232,241,.82)';
+ g2.beginPath();g2.moveTo(p[0],p[1]);g2.lineTo(q[0],q[1]);g2.stroke();g2.setLineDash([]);
+ g2.beginPath();g2.arc(p[0],p[1],2,0,Math.PI*2);g2.fillStyle='#e7edf4';g2.fill();
+ g2.font='400 10.5px -apple-system,BlinkMacSystemFont,sans-serif';g2.fillStyle='#f0f3f7';
+ g2.shadowColor='rgba(0,0,0,.75)';g2.shadowBlur=3;g2.textAlign='center';g2.textBaseline='middle';
+ g2.fillText(text,q[0],q[1]-10);g2.restore();
+}
 function drawDimensions(){
- if(!(dimensionSize>0))return;
  var xAxis=cycle.endsWith('X'),z=.07,off=1.05;
+ if(cycle==='Z'){
+  drawCallout([0,0,0],[0,-1.12,.08],dimensionSize>0?'Z'+(dir>0?'+':'−')+' '+dimensionSize+' мм':'Плоскость Z');
+  return;
+ }
+ if(cycle==='X'||cycle==='Y'){
+  var sign=dir>0?'+':'−',side=cycle==='X'?[-dir*.8,0,-.35]:[0,-dir*.8,-.35];
+  var anchor=cycle==='X'?[-dir*1.18,0,-.35]:[0,-dir*1.18,-.35];
+  drawCallout(side,anchor,cycle+sign+(dimensionSize>0?' '+dimensionSize+' мм':' — сторона касания'));
+  return;
+ }
+ if(cycle==='D'){
+  if(dimensionSize>0)drawDimension([-.55,0,z],[.55,0,z],[-.55,-.78,z],[.55,-.78,z],'Ø'+dimensionSize+' мм · отверстие');
+  return;
+ }
+ if(cycle==='B'){
+  if(dimensionSize>0)drawDimension([-.5,0,z],[.5,0,z],[-.5,-.72,z],[.5,-.72,z],'Ø'+dimensionSize+' мм · бобышка');
+  var bossDepth=dimensionDepth>0&&dimensionSize>0?Math.min(dimensionDepth*.8/dimensionSize,.55-RB):0;
+  if(bossDepth>0)drawDimension([.68,-off,0],[.68,-off,-bossDepth],[.48,-.72,0],[.48,-.72,-bossDepth],'Отпуск зонда '+dimensionDepth+' мм');
+  return;
+ }
  if(cycle==='M4X'||cycle==='M4Y'){
+  if(!(dimensionSize>0))return;
   if(xAxis)drawDimension([-.5,-off,z],[.5,-off,z],[-.5,-.8,z],[.5,-.8,z],'Паз '+dimensionSize+' мм');
   else drawDimension([off,-.5,z],[off,.5,z],[.8,-.5,z],[.8,.5,z],'Паз '+dimensionSize+' мм');
   return;
  }
- if(cycle!=='M5X'&&cycle!=='M5Y')return;
+ if((cycle!=='M5X'&&cycle!=='M5Y')||!(dimensionSize>0))return;
  var depthLen=dimensionDepth>0?Math.min(dimensionDepth*.8/dimensionSize,.55-RB):0;
  if(xAxis){
   drawDimension([-.4,-off,z],[.4,-off,z],[-.4,-.8,z],[.4,-.8,z],'Выступ '+dimensionSize+' мм');
