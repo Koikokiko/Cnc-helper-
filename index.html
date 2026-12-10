@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.23 | GPT-6 | 10.12.2026 | Обнуление: убраны кнопки управления анимацией; подписи размерных выносок сделаны тоньше и подняты выше линий.
   v146.22 | GPT-6 | 10.12.2026 | Обнуление: добавлены размерные выноски паза M4X/M4Y; визуальное опускание зонда M5 ограничено габаритом схематической модели, введённое значение сохраняется в подписи. Без новых параметров и изменений G-кода. Не проверено на iPhone.
   v146.21 | GPT-6 | 10.12.2026 | Обнуление: подписи размеров без подложки; вертикальный размер «Опуск зонда» от верха модели до заданной глубины; анимация опускания синхронизирована с параметром. Не проверено на iPhone.
   v146.20 | GPT-6 | 10.12.2026 | Обнуление: на 3D-модели добавлены пунктирные размерные выноски для размера выступа и отпуска зонда; значения берутся из параметров цикла. Не проверено на iPhone.
@@ -2166,9 +2167,6 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{
 .ob-animation-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #obAnimOverlay{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .ob-animation-caption{min-height:20px;margin:4px 0 8px;color:var(--text);font-size:.86rem;text-align:center}
-.ob-animation-tools{display:flex;gap:6px}
-.ob-animation-tools button{flex:1;min-height:40px;padding:0 6px;border:1px solid var(--line-strong);border-radius:10px;background:#111316;color:var(--text2);font-size:.8rem}
-.ob-animation-tools button:active{background:#25282e}
 .ob-animation-help{margin:8px 0 0;color:var(--muted);font-size:11px;line-height:1.4}
 </style>
 <style>
@@ -2936,7 +2934,6 @@ body[data-screen="gcodeView"]:not(.gc-fs-on):not(.ed-open) .bug-fab{display:none
  <section class="ob-animation" id="obAnimationStage" aria-label="3D-анимация цикла обнуления">
   <div class="ob-animation-stage"><canvas id="obAnimGl"></canvas><canvas id="obAnimOverlay" role="img" aria-label="3D-анимация касания щупом"></canvas></div>
   <div class="ob-animation-caption" id="obAnimLabel"></div>
-  <div class="ob-animation-tools"><button type="button" id="obAnimPlay">Пауза</button><button type="button" id="obAnimRestart">Сначала</button><button type="button" id="obAnimView">Вид спереди</button></div>
   <p class="ob-animation-help">Пунктирные выноски показывают размер выступа и отпуск зонда по введённым значениям.</p>
  </section>
 
@@ -12826,7 +12823,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.22',APP_DATE='10.12.2026';
+var APP_VERSION='v146.23',APP_DATE='10.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
@@ -13484,7 +13481,7 @@ function drawDimension(a,b,extA,extB,text){
  [[ea,p],[eb,q],[p,q]].forEach(function(v){g2.beginPath();g2.moveTo(v[0][0],v[0][1]);g2.lineTo(v[1][0],v[1][1]);g2.stroke()});g2.setLineDash([]);
  function arrow(x,y,sign){var px=-uy*4,py=ux*4;g2.beginPath();g2.moveTo(x,y);g2.lineTo(x+ux*sign*7+px,y+uy*sign*7+py);g2.lineTo(x+ux*sign*7-px,y+uy*sign*7-py);g2.closePath();g2.fillStyle='#e7edf4';g2.fill()}
  arrow(p[0],p[1],1);arrow(q[0],q[1],-1);
- g2.font='600 11px -apple-system,BlinkMacSystemFont,sans-serif';var tw=g2.measureText(text).width,bw=tw+12,bh=19,cx=(p[0]+q[0])/2,cy=(p[1]+q[1])/2-12;
+ g2.font='400 10.5px -apple-system,BlinkMacSystemFont,sans-serif';var tw=g2.measureText(text).width,bw=tw+12,bh=19,cx=(p[0]+q[0])/2,cy=(p[1]+q[1])/2-18;
  g2.fillStyle='#f0f3f7';g2.shadowColor='rgba(0,0,0,.75)';g2.shadowBlur=3;g2.textAlign='center';g2.textBaseline='middle';g2.fillText(text,cx,cy+0.5);g2.restore();
 }
 function drawDimensions(){
@@ -13510,11 +13507,8 @@ function draw(){if(!steps.length||W<=0||H<=0)return;var st=stateAt(time),c=camer
 var rafId=0;
 function frame(now){var r=stage.getBoundingClientRect();if(!r.width||!r.height){last=null;rafId=0;return}if(playing){if(last!==null)time=(time+Math.min(.05,(now-last)/1000))%total;draw()}else if(last===null)draw();last=now;rafId=requestAnimationFrame(frame)}
 function startFrame(){if(!rafId)rafId=requestAnimationFrame(frame)}
-function restart(){time=0;buildPath();playing=true;document.getElementById('obAnimPlay').textContent='Пауза';draw()}
+function restart(){time=0;buildPath();playing=true;draw()}
 function setCycle(op,neg,size,depth){var next=op==='D-'?'B':op;if(!DONE[next])next='Z';var changed=next!==cycle;cycle=next;dir=neg?-1:1;dimensionSize=Number(size)>0?Number(size):null;dimensionDepth=Number(depth)>0?Number(depth):null;if(changed){part=buildPart();homeView();restart()}else{homeView();buildPath();time=0;draw()}}
-document.getElementById('obAnimPlay').addEventListener('click',function(){playing=!playing;this.textContent=playing?'Пауза':'Продолжить'});
-document.getElementById('obAnimRestart').addEventListener('click',restart);
-document.getElementById('obAnimView').addEventListener('click',function(){homeView();draw()});
 var pointers=new Map(),gap=0;function spread(){var a=Array.from(pointers.values());return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)}
 over.addEventListener('pointerdown',function(e){over.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===2)gap=spread()});
 over.addEventListener('pointermove',function(e){var prev=pointers.get(e.pointerId);if(!prev)return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===1){view.yaw-=(e.clientX-prev.x)*.009;view.pitch=Math.max(.12,Math.min(1.5,view.pitch+(e.clientY-prev.y)*.009))}else{var d=spread();view.zoom=Math.max(.6,Math.min(2.5,view.zoom*d/Math.max(1,gap)));gap=d}draw()});
