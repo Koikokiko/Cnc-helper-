@@ -6868,6 +6868,7 @@ function generateRenCycleFromPage() {
   var kind = isBoss ? 'Выступ' : 'Паз';
   var title = machineName() + ': ' + kind + ' ' + axis + ' ' + Math.abs(n) + ' мм';
   document.getElementById('p_out').innerText = code;
+  if (window.obAnimationSet) window.obAnimationSet(currentOp, false);
   document.getElementById('p_msg3').innerText = '';
   pushHistory('code', title, code);
   go('probeResult');
@@ -6975,6 +6976,7 @@ function genProbe() {
     title = 'Обнуление: ' + toks + ' (W' + wcs + ')';
   }
   document.getElementById('p_out').innerText = text;
+  if (window.obAnimationSet) window.obAnimationSet(op, !!isNeg.p);
   document.getElementById('p_msg3').innerText = '';
   pushHistory('code', title, text);
   go('probeResult');
