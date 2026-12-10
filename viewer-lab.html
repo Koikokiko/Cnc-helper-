@@ -64,6 +64,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.03-lab-8 | Claude Sonnet 5.5 | 10.12.2026 | Вид лаба ближе к приложению: круглые кнопки и чипсы, значки в нижнем меню и подсветка выбранного, кнопка жучка в строке вкладок; исправлены вкладки редактора. Откат: ветка backup-lab-7-before-lab-8. Не проверено на iPhone.
   v146.03-lab-7 | Claude Sonnet 5.5 | 09.12.2026 | Новая вкладка «Замер» в нижнем меню 3D Viewer (только лаб): касание отверстия, цилиндра, плоскости или кромки отверстия показывает Ø, центр X/Y, глубину и положение плоскости в координатах программы; два касания A и B дают расстояние между осями, стенку, расстояние и угол между плоскостями, расстояние от плоскости до отверстия. Метки A/B на модели. Откат: ветка backup-lab-6-before-lab-7. Не проверено на iPhone.
   v146.03-lab-6 | Claude Sonnet 5.5 | 08.12.2026 | Исправлен белый блок «Пуск» поверх полного экрана. Откат: ветка backup-lab-5-before-lab-6. Не проверено на iPhone.
   v146.03-lab-5 | Claude Sonnet 5.5 | 08.12.2026 | Кнопки управления ниже (40px), «Пуск» шире. «＋» открывает компактный выбор «Программу / Модель», затем источник; редактор не открывается. Программа из Local storage добавляется вкладкой, а не заменяет все. Номер в названии вкладки не повторяется. Откат: ветка backup-lab-4-before-lab-5. Не проверено на iPhone.
@@ -2476,6 +2477,35 @@ body[data-screen="gcodeView"]:not(.gc-fs-on):not(.ed-open) .bug-fab{display:none
 #gcodeView.active.gc-binding:not(.gc-fs) .gc-bp{position:fixed;z-index:70;left:0;right:0;top:var(--lab-under,55%);bottom:0;height:auto;border-radius:0;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));}
 </style>
 
+<style id="ed-tabs-fix">
+/* вкладки редактора: одна рамка на вкладку, крестик без своей обводки; «＋» и «⋯» всегда у правого края */
+.gc-ed-tabs .gc-tab button,.gc-ed-tabs .gc-tab button.tx{background:transparent !important;border:0 !important;border-radius:0 !important;box-shadow:none !important;}
+.gc-ed-tabs .gc-tab .tx{color:var(--muted) !important;min-width:32px;}
+.gc-ed-tabs .gc-tab.sel{border-color:#aab0b9;}
+.gc-ed-tabs .gc-tab.sel .tb{color:var(--text) !important;font-weight:700;}
+.gc-ed-tabs.has-ind .gc-tab.sel{border-color:transparent;}
+.gc-ed-tabs .gc-tab-ind{border-color:#aab0b9;background:transparent;}
+.gc-ed-tabs .gc-tabplus,.gc-ed-tabs .gc-tabmanage{position:sticky;z-index:3;background:#050506 !important;box-shadow:0 0 0 5px #050506 !important;}
+.gc-ed-tabs .gc-tabplus{right:44px;}
+.gc-ed-tabs .gc-tabmanage,.gc-ed-tabs .gc-tabload{right:0;min-width:38px;padding:0 !important;}
+.gc-ed-tabs .gc-tabload{position:sticky;z-index:3;background:#050506 !important;box-shadow:0 0 0 5px #050506 !important;}
+.gc-ed-tabs{margin-right:12px;padding-right:0 !important;}
+.gc-ed-tabs .gc-tabplus,.gc-ed-tabs .gc-tabmanage,.gc-ed-tabs .gc-tabload{box-shadow:0 0 0 7px #050506 !important;}
+@media(max-width:360px){.gc-ed-top h2{text-align:left;}}
+</style>
+<style id="viewer-lab-v8">
+/* lab-8: форма кнопок как в остальном приложении */
+#gcodeView:not(.gc-fs) .cnc3d-card > .gc-tools button,#gcodeView:not(.gc-fs) .lab-transport button,#gcodeView:not(.gc-fs) .lab-transport select{border-radius:999px;}
+#gcodeView .lab-tab{border-radius:999px;border:1px solid transparent;}
+#gcodeView .lab-tab.sel{border-color:#30333a;}
+#gcodeView .lab-tabbar .lab-bug{flex:none;display:grid;place-items:center;width:40px;padding:0;color:#aeb3bc;}
+#gcodeView .lab-bug svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
+#gcodeView:not(.gc-fs) .lab-nav{gap:4px;padding:6px 6px 4px;}
+#gcodeView .lab-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:50px;border-radius:12px;border:1px solid transparent;font-size:11.5px;}
+#gcodeView .lab-nav button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
+#gcodeView .lab-nav button[data-panel="more"] svg,#gcodeView .lab-nav button:last-child svg{stroke-width:2.6;}
+#gcodeView .lab-nav button[aria-expanded="true"]{background:#1b1d21;border-color:#30333a;}
+</style>
 </head>
 <body>
 
@@ -11229,7 +11259,7 @@ function gcEdTabsRender(){
   gcEdTabsDragInit(box);
   gcEdTabsInd(box);
   var sel=box.querySelector('.sel');
-  if(sel){var l=sel.offsetLeft,r=l+sel.offsetWidth;if(l<box.scrollLeft+8)box.scrollLeft=Math.max(0,l-12);else if(r>box.scrollLeft+box.clientWidth-8)box.scrollLeft=r-box.clientWidth+12;}
+  if(sel){var l=sel.offsetLeft,r=l+sel.offsetWidth;if(l<box.scrollLeft+8)box.scrollLeft=Math.max(0,l-12);else if(r>box.scrollLeft+box.clientWidth-96)box.scrollLeft=r-box.clientWidth+96;}
 }
 // показать вкладку i; keepAct — только перейти (подпрограмма), не менять вкладку траектории
 function gcEdTabShow(i,keepAct){
@@ -13244,6 +13274,7 @@ if('serviceWorker' in navigator){
     bar.appendChild(btn('lab-back','‹',function(){gcBack();},'Назад'));
     strip=el('div','lab-strip');bar.appendChild(strip);
     bar.appendChild(btn('lab-plus','＋',addStart,'Добавить программу или модель'));
+    var bug=btn('lab-bug',null,function(){bugOpen();},'Записать баг');var fab=$('bugFab');if(fab)bug.innerHTML=fab.innerHTML;bar.appendChild(bug);
     root.insertBefore(bar,root.firstChild);
     addMake();
 
@@ -13307,12 +13338,14 @@ if('serviceWorker' in navigator){
     });
     [$('gcToolChips'),$('gcWcsChips'),timeline,transport,code].forEach(function(n){if(n)card.appendChild(n);});
 
+    var ICONS={view:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',pass:'<path d="M4 6h13a3 3 0 010 6H7a3 3 0 000 6h13"/>',bind:'<circle cx="12" cy="12" r="6"/><path d="M12 2.5v6M12 15.5v6M2.5 12h6M15.5 12h6"/>',meas:'<path d="M3 8h18v8H3zM7 8v3.5M11 8v5M15 8v3.5M19 8v5"/>',more:'<path d="M5 12h.01M12 12h.01M19 12h.01"/>'};
     var nav=el('nav','lab-nav');nav.setAttribute('aria-label','Разделы 3D Viewer');
     [['view','Вид'],['pass','Проходы'],['bind','Обнуление'],['meas','Замер'],['more','Ещё']].forEach(function(it){
       var b=btn(null,it[1],function(){
         if(it[0]!=='bind'){if(it[0]==='meas'&&!(window.labMeas&&labMeas.ready()))return;labPanelOpen(it[0]);return;}
         labPanelClose();under();gcBindOpen();
       });
+      b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" aria-hidden="true">'+ICONS[it[0]]+'</svg>');
       if(it[0]!=='bind'){b.dataset.panel=it[0];b.setAttribute('aria-expanded','false');}
       nav.appendChild(b);
     });

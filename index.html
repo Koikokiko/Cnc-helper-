@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.15 | Claude Sonnet 5.5 | 10.12.2026 | Редактор 3D Viewer: исправлены вкладки (у крестика и названия не было общей рамки — были свои), «＋» и «⋯» закреплены справа. Откат: ветка backup-v146-14-before-tabs. Не проверено на iPhone.
   v146.14 | Claude Sonnet 5.5 | 09.12.2026 | 3D Viewer: проходы больше не обрезаются сверху полосой подписей (клип был по y=40 px); подписи («T · S · F», «Строка N», «Только T») поверх траектории, с тёмным контуром; в текущем чипе пройденное и текущее — цветом, то, что впереди, — тонкая бесцветная линия-призрак прозрачная (раньше — тусклый цвет 18 %). Не проверено на iPhone.
   v146.13 | Claude Sonnet 5.5 | 09.12.2026 | 3D Viewer: кнопка «Замер» (рядом с «Обнуление»), полный экран с панелью внизу. Касание отверстия, цилиндра, плоскости или кромки отверстия даёт Ø, центр, глубину, положение плоскости; два касания A и B — расстояние между осями, стенку, расстояние и угол между плоскостями, от плоскости до отверстия. Значения в координатах программы (с привязкой) или в системе модели (без неё). Перенос из viewer-lab.html (lab-7). Не проверено на iPhone.
   v146.12 | Claude Sonnet 5.5 | 09.12.2026 | По просьбе пользователя откат всех изменений по Siemens NX PRT (v146.04–146.11, тестовые страницы prt-*), включая правку диагностики облака v146.09: код возвращён к v146.03. Прежнее состояние: ветка backup-before-prt-rollback.
@@ -2385,6 +2386,22 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 #gcodeView:not(.gc-fs) .gc-model{border-top:1px solid var(--line)}
 #gcodeView:not(.gc-fs) .gc-tools{background:none !important;box-shadow:none !important;border:0 !important}
 #gcodeView:not(.gc-fs) .gc-tools:empty{display:none}
+</style>
+<style id="ed-tabs-fix">
+/* вкладки редактора: одна рамка на вкладку, крестик без своей обводки; «＋» и «⋯» всегда у правого края */
+.gc-ed-tabs .gc-tab button,.gc-ed-tabs .gc-tab button.tx{background:transparent !important;border:0 !important;border-radius:0 !important;box-shadow:none !important;}
+.gc-ed-tabs .gc-tab .tx{color:var(--muted) !important;min-width:32px;}
+.gc-ed-tabs .gc-tab.sel{border-color:#aab0b9;}
+.gc-ed-tabs .gc-tab.sel .tb{color:var(--text) !important;font-weight:700;}
+.gc-ed-tabs.has-ind .gc-tab.sel{border-color:transparent;}
+.gc-ed-tabs .gc-tab-ind{border-color:#aab0b9;background:transparent;}
+.gc-ed-tabs .gc-tabplus,.gc-ed-tabs .gc-tabmanage{position:sticky;z-index:3;background:#050506 !important;box-shadow:0 0 0 5px #050506 !important;}
+.gc-ed-tabs .gc-tabplus{right:44px;}
+.gc-ed-tabs .gc-tabmanage,.gc-ed-tabs .gc-tabload{right:0;min-width:38px;padding:0 !important;}
+.gc-ed-tabs .gc-tabload{position:sticky;z-index:3;background:#050506 !important;box-shadow:0 0 0 5px #050506 !important;}
+.gc-ed-tabs{margin-right:12px;padding-right:0 !important;}
+.gc-ed-tabs .gc-tabplus,.gc-ed-tabs .gc-tabmanage,.gc-ed-tabs .gc-tabload{box-shadow:0 0 0 7px #050506 !important;}
+@media(max-width:360px){.gc-ed-top h2{text-align:left;}}
 </style>
 </head>
 <body>
@@ -11154,7 +11171,7 @@ function gcEdTabsRender(){
   gcEdTabsDragInit(box);
   gcEdTabsInd(box);
   var sel=box.querySelector('.sel');
-  if(sel){var l=sel.offsetLeft,r=l+sel.offsetWidth;if(l<box.scrollLeft+8)box.scrollLeft=Math.max(0,l-12);else if(r>box.scrollLeft+box.clientWidth-8)box.scrollLeft=r-box.clientWidth+12;}
+  if(sel){var l=sel.offsetLeft,r=l+sel.offsetWidth;if(l<box.scrollLeft+8)box.scrollLeft=Math.max(0,l-12);else if(r>box.scrollLeft+box.clientWidth-96)box.scrollLeft=r-box.clientWidth+96;}
 }
 // показать вкладку i; keepAct — только перейти (подпрограмма), не менять вкладку траектории
 function gcEdTabShow(i,keepAct){
@@ -12683,7 +12700,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.14',APP_DATE='09.12.2026';
+var APP_VERSION='v146.15',APP_DATE='10.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
