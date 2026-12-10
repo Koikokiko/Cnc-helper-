@@ -6958,7 +6958,7 @@ function genProbe() {
   var depth = null;
   if (op === 'D-' || /^M5[XY]$/.test(op)) {
     depth = parseNum(wIn.value);
-    if (depth === null || depth <= 0) { fail(boss ? 'Укажите опуск зонда по Z' : 'Укажите отпуск зонда за деталь', wIn); return; }
+    if (depth === null || depth <= 0) { fail(/^M5[XY]$/.test(op) ? 'Укажите опуск зонда по Z' : 'Укажите отпуск зонда за деталь', wIn); return; }
   }
   var text, title;
   if (machine === 'haas') {
