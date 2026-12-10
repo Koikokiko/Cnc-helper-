@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050506">
+<title>CNC Helper — тест обнуления по диаметру</title>
+<style>
+:root{color-scheme:dark;--bg:#050506;--panel:#151619;--line:#30333a;--line-strong:#626b78;--text:#f4f5f7;--muted:#9297a1;--text2:#b1b5bd;--accent:#4b90d0;--mint:#5eead4;--ok:#70c7a2;--btn:#e8e9eb}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif}
+body{padding:env(safe-area-inset-top) 16px calc(22px + env(safe-area-inset-bottom));}
+main{width:min(100%,560px);margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 0 22px}
+.back{color:var(--text2);text-decoration:none;font-size:14px}
+h1{font-size:27px;line-height:1.12;letter-spacing:-.7px;margin:6px 0 7px;font-weight:650}
+.sub{font-size:13px;color:var(--muted);margin:0}
+.eyebrow{font-size:11px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+.section{margin-top:22px}
+.section-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}
+.section-head h2{font-size:16px;margin:0;font-weight:600}
+.section-head span{font-size:12px;color:var(--muted)}
+.visual{border:1px solid var(--line);border-radius:16px;background:#0d0e10;padding:14px 12px 12px}
+.visual-top{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text2)}
+.visual-top strong{color:var(--text);font-weight:600}
+svg{display:block;width:100%;height:auto;max-height:300px;margin:2px auto 0}
+#probe{transform:translate(0px,0px);transform-box:fill-box;transform-origin:center}
+.visual.running #probe{animation:touchCycle 2.8s cubic-bezier(.45,0,.2,1) both}
+@keyframes touchCycle{
+  0%,8%{transform:translate(0,0)}
+  17%,25%{transform:translate(-68px,0)}
+  34%,42%{transform:translate(68px,0)}
+  51%,59%{transform:translate(0,-68px)}
+  68%,76%{transform:translate(0,68px)}
+  88%,100%{transform:translate(0,0)}
+}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted);padding:0 4px}
+.key{display:inline-flex;align-items:center;gap:6px}.dot{width:7px;height:7px;border-radius:50%;background:var(--mint)}
+.visual-actions{display:flex;gap:8px;margin-top:12px}
+button,select,input{font:inherit}
+button{border:1px solid var(--line-strong);border-radius:12px;min-height:46px;padding:0 15px;background:#1b1d21;color:var(--text);font-weight:600;cursor:pointer}
+button.primary{background:var(--btn);color:#111216;border-color:var(--btn);flex:1}
+button:active{transform:scale(.985)}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{display:flex;flex-direction:column;gap:7px;min-width:0}
+label{font-size:12px;color:var(--text2);padding-left:2px}
+input,select{height:48px;width:100%;min-width:0;border:1px solid var(--line-strong);border-radius:12px;background:#111215;color:var(--text);padding:0 13px;font-size:17px;outline:none}
+input:focus,select:focus{border-color:#e8e9eb}
+.unit{font-size:11px;color:var(--muted);margin-top:-2px}
+.output{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#101114}
+.output-head{display:flex;justify-content:space-between;align-items:center;padding:11px 13px;border-bottom:1px solid var(--line);font-size:12px;color:var(--text2)}
+.output pre{margin:0;padding:16px 13px;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace;color:#f4f5f7}
+.note{font-size:12px;line-height:1.5;color:var(--muted);margin:10px 2px 0}
+.status{min-height:18px;font-size:12px;color:var(--ok);margin:8px 2px 0}
+footer{padding:24px 2px 4px;color:#777d87;font-size:11px;line-height:1.5}
+@media(min-width:520px){body{padding-left:22px;padding-right:22px}.visual{padding:18px}}
+@media(prefers-reduced-motion:reduce){.visual.running #probe{animation-duration:.01ms}}
+</style>
+</head>
+<body>
+<main>
+<header><a class="back" href="https://koikokiko.github.io/Cnc-helper-/">‹ CNC Helper</a><span class="eyebrow">Тестовая страница</span></header>
+<h1>Обнуление по диаметру</h1>
+<p class="sub">Renishaw · GoProbe · внутренний диаметр</p>
+
+<section class="section">
+ <div class="section-head"><h2>Последовательность касаний</h2><span>4 точки · XY</span></div>
+ <div class="visual" id="visual">
+  <div class="visual-top"><strong>Вид сверху</strong><span id="stepLabel">Ожидание запуска</span></div>
+  <svg viewBox="0 0 320 250" role="img" aria-label="Схема измерения внутреннего диаметра щупом Renishaw в четырёх точках">
+   <defs>
+    <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#363a41" stroke-width="2"/></pattern>
+   </defs>
+   <path d="M22 18H298V232H22Z M160 125m-78 0a78 78 0 1 0 156 0a78 78 0 1 0 -156 0" fill="url(#hatch)" fill-rule="evenodd" stroke="#555b65" stroke-width="1.5"/>
+   <circle cx="160" cy="125" r="78" fill="#090a0c" stroke="#aab0b9" stroke-width="2"/>
+   <circle cx="160" cy="125" r="3" fill="#9297a1"/>
+   <path d="M160 35V215M70 125H250" stroke="#555b65" stroke-dasharray="3 5" stroke-width="1"/>
+   <path d="M160 125L160 47M160 125L238 125M160 125L160 203M160 125L82 125" stroke="#5eead4" stroke-opacity=".28" stroke-width="1.5"/>
+   <g id="probe">
+    <line x1="160" y1="125" x2="160" y2="55" stroke="#d8dde4" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="160" cy="55" r="9" fill="#5eead4" stroke="#e9fffb" stroke-width="2"/>
+    <circle cx="160" cy="55" r="2" fill="#153d38"/>
+   </g>
+   <g fill="#b1b5bd" font-size="10" font-family="ui-monospace,monospace"><text x="160" y="13" text-anchor="middle">Y+</text><text x="306" y="128" text-anchor="end">X+</text><text x="160" y="246" text-anchor="middle">Y−</text><text x="14" y="128">X−</text></g>
+   <g fill="#9297a1" font-size="9"><text x="170" y="139">центр</text></g>
+  </svg>
+  <div class="legend"><span class="key"><i class="dot"></i>Шарик щупа</span><span>Касания по X и Y</span></div>
+  <div class="visual-actions"><button class="primary" id="play">Показать цикл</button><button id="reset" aria-label="Сбросить анимацию">↺</button></div>
+ </div>
+</section>
+
+<section class="section">
+ <div class="section-head"><h2>Параметры цикла</h2><span>мм</span></div>
+ <div class="fields">
+  <div class="field"><label for="diam">Измеряемый диаметр</label><input id="diam" type="text" inputmode="decimal" value="20.0" autocomplete="off"><span class="unit">Номинальный Ø отверстия</span></div>
+  <div class="field"><label for="wcs">Система координат</label><select id="wcs"><option value="1">G54</option><option value="2">G55</option><option value="3">G56</option><option value="4">G57</option><option value="5">G58</option><option value="6">G59</option></select><span class="unit">Рабочая система</span></div>
+ </div>
+</section>
+
+<section class="section">
+ <div class="section-head"><h2>Сформированный код</h2><span>T28 · Renishaw</span></div>
+ <div class="output"><div class="output-head"><span>GoProbe · внутренний диаметр M2</span><span id="codeState">Готово</span></div><pre id="code">G65P9901M2.D20.S54.;</pre></div>
+ <button id="copy" class="primary" style="width:100%;margin-top:10px">Копировать код</button>
+ <p class="note">Тест показывает визуальную последовательность касаний и формирование строки цикла. Перед запуском на станке сверьте параметры с документацией Renishaw и настройками конкретного станка.</p>
+ <div class="status" id="status" aria-live="polite"></div>
+</section>
+<footer>Изолированная тестовая страница. Рабочий экран «Обнуление» и генератор программы не изменяются.</footer>
+</main>
+<script>
+(function(){
+ const $=id=>document.getElementById(id);
+ const visual=$('visual'),diam=$('diam'),wcs=$('wcs'),code=$('code');
+ function fmt(n){return String(Number(n.toFixed(4))).replace(/\.?0+$/,'')+'.';}
+ function render(){
+  const raw=diam.value.trim().replace(',','.');
+  const d=Number(raw),valid=raw!==''&&Number.isFinite(d)&&d>0;
+  code.textContent=valid?'G65P9901M2.D'+fmt(d)+'S'+(53+Number(wcs.value))+'.;':'Укажите положительный диаметр';
+  $('codeState').textContent=valid?'Готово':'Проверьте размер';
+  $('copy').disabled=!valid;
+  $('copy').style.opacity=valid?'1':'.45';
+ }
+ function reset(){visual.classList.remove('running');void visual.offsetWidth;$('stepLabel').textContent='Ожидание запуска';}
+ $('play').addEventListener('click',()=>{
+  reset();visual.classList.add('running');$('stepLabel').textContent='Касание X− → X+ → Y+ → Y−';
+  window.setTimeout(()=>{visual.classList.remove('running');$('stepLabel').textContent='Цикл завершён · 4 касания';},2850);
+ });
+ $('reset').addEventListener('click',reset);
+ diam.addEventListener('input',render);wcs.addEventListener('change',render);
+ $('copy').addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText(code.textContent);$('status').textContent='Код скопирован';}
+  catch(e){$('status').textContent='Не удалось скопировать. Выделите строку кода вручную.';}
+ });
+ render();
+})();
+</script>
+</body>
+</html>
