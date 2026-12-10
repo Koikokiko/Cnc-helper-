@@ -110,7 +110,7 @@ footer{padding:24px 2px 4px;color:#777d87;font-size:11px;line-height:1.5}
 (function(){
  const $=id=>document.getElementById(id);
  const visual=$('visual'),diam=$('diam'),wcs=$('wcs'),code=$('code');
- function fmt(n){return String(Number(n.toFixed(4))).replace(/\.?0+$/,'')+'.';}
+ function fmt(n){const s=String(Number(n.toFixed(4)));return (s.includes('.')?s.replace(/0+$/,'').replace(/\.$/,''):s)+'.';}
  function render(){
   const raw=diam.value.trim().replace(',','.');
   const d=Number(raw),valid=raw!==''&&Number.isFinite(d)&&d>0;
