@@ -103,21 +103,17 @@ footer{padding:12px 0 4px;color:#777d87;font-size:11px;line-height:1.45}
   else if(part===1){distance=0;stage=stages[1];}
   else if(part===2){distance=.9*e;stage=stages[2];}
   else{distance=.9;stage=stages[3];}
-  const ball=cfg.contact.map((v,i)=>v-cfg.normal[i]*(BR+distance));
+  const ball=cfg.contact.map((v,i)=>v+cfg.normal[i]*(BR+distance));
   return {ball,normal:cfg.normal,stage,shaft:'axis'};
  }
  function boreMotion(now){
-  const elapsed=(now-cycleStart)%10000,slot=Math.floor(elapsed/2000),t=(elapsed%2000)/2000;
-  const dirs=[[-1,0],[0,-1],[1,0],[0,1],[0,0]];
-  const from=slot===0?[0,0]:dirs[slot-1],to=dirs[slot]||[0,0];
-  const phase=t<.42?ease(t/.42):t<.62?1:ease(1-(t-.62)/.38);
-  const xy=[from[0]+(to[0]-from[0])*phase*(t<.62?1:0),from[1]+(to[1]-from[1])*phase*(t<.62?1:0)];
-  // На участке возврата движение идёт от точки касания обратно в центр.
-  const pathT=t<.42?ease(t/.42):t<.62?1:1-ease((t-.62)/.38);
-  const pos=[from[0]+(to[0]-from[0])*pathT,from[1]+(to[1]-from[1])*pathT];
-  const names=['Касание X−','Касание Y−','Касание X+','Касание Y+','Возврат в центр'];
-  const stage=t<.42?'Перемещение к стенке':t<.62?names[slot]:'Возврат в центр';
-  return {ball:[pos[0]*(R-BR),pos[1]*(R-BR),-.05],normal:[pos[0],pos[1],0],stage,shaft:'vertical'};
+  const elapsed=now-cycleStart,slot=Math.floor((elapsed%8000)/2000),t=(elapsed%2000)/2000;
+  const dirs=[[-1,0],[0,-1],[1,0],[0,1]];
+  const target=dirs[slot],pathT=t<.42?ease(t/.42):t<.62?1:1-ease((t-.62)/.38);
+  const pos=[target[0]*pathT,target[1]*pathT];
+  const names=['X−','Y−','X+','Y+'];
+  const stage=t<.42?'Движение к стенке '+names[slot]:t<.62?'Касание шариком '+names[slot]:'Возврат в центр';
+  return {ball:[pos[0]*(R-BR),pos[1]*(R-BR),-.05],normal:[target[0],target[1],0],stage,shaft:'vertical'};
  }
  function currentMotion(now){return cycle==='bore'?boreMotion(now):faceMotion(now);}
  function transform(p){const [x,y,z]=p,cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),xx=x*cy-y*sy,yy=x*sy+y*cy;return [xx,yy*cp-z*sp,yy*sp+z*cp];}
