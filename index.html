@@ -7187,7 +7187,7 @@ function obCheck(m, op, o) {
   }
   if (obNeedDepth(op)) {
     var d = obNum(o.depth);
-    if (d === null || Math.abs(d) === 0) return obIsBoss(op) ? 'Укажите опуск зонда по Z — больше нуля' : 'Укажите отпуск зонда за деталь — больше нуля';
+    if (d === null || Math.abs(d) === 0) return /^M5[XY]$/.test(op) ? 'Укажите опуск зонда по Z — больше нуля' : 'Укажите отпуск зонда за деталь — больше нуля';
   }
   return null;
 }
