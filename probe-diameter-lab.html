@@ -4,128 +4,128 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#050506">
-<title>CNC Helper — тест обнуления по диаметру</title>
+<title>CNC Helper — тест 3D-анимации обнуления</title>
 <style>
-:root{color-scheme:dark;--bg:#050506;--panel:#151619;--line:#30333a;--line-strong:#626b78;--text:#f4f5f7;--muted:#9297a1;--text2:#b1b5bd;--accent:#4b90d0;--mint:#5eead4;--ok:#70c7a2;--btn:#e8e9eb}
+:root{color-scheme:dark;--bg:#050506;--card:#050506;--card2:#16171a;--input:#0c0d0e;--line:#30333a;--line-strong:#626b78;--text:#f4f5f7;--muted:#9297a1;--text2:#b1b5bd;--accent:#4b90d0;--accent-soft:rgba(75,144,208,.16);--accent-line:rgba(75,144,208,.45);--on-accent:#06121d}
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif}
-body{padding:env(safe-area-inset-top) 16px calc(22px + env(safe-area-inset-bottom));}
+body{padding:env(safe-area-inset-top) 16px calc(22px + env(safe-area-inset-bottom))}
 main{width:min(100%,560px);margin:0 auto}
-header{display:flex;align-items:center;justify-content:space-between;padding:18px 0 22px}
-.back{color:var(--text2);text-decoration:none;font-size:14px}
-h1{font-size:27px;line-height:1.12;letter-spacing:-.7px;margin:6px 0 7px;font-weight:650}
-.sub{font-size:13px;color:var(--muted);margin:0}
-.eyebrow{font-size:11px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
-.section{margin-top:22px}
-.section-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}
-.section-head h2{font-size:16px;margin:0;font-weight:600}
-.section-head span{font-size:12px;color:var(--muted)}
-.visual{border:1px solid var(--line);border-radius:16px;background:#0d0e10;padding:14px 12px 12px}
-.visual-top{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text2)}
-.visual-top strong{color:var(--text);font-weight:600}
-svg{display:block;width:100%;height:auto;max-height:300px;margin:2px auto 0}
-#probe{transform:translate(0px,0px);transform-box:fill-box;transform-origin:center;animation:touchCycle 8s ease-in-out infinite}
-@keyframes touchCycle{
-  0%,5%{transform:translate(0,0)}
-  12%,20%{transform:translate(78px,70px)}
-  27%,35%{transform:translate(0,140px)}
-  42%,50%{transform:translate(-78px,70px)}
-  57%,65%{transform:translate(0,0)}
-  72%,100%{transform:translate(0,0)}
+.topline{display:flex;align-items:center;justify-content:space-between;margin:18px 0 30px}
+.back{border:0;background:none;color:var(--text2);font-size:16px;padding:0;min-height:32px}
+.bug{width:42px;height:42px;border:1.5px solid var(--line-strong);border-radius:50%;background:#151619;color:var(--text2);display:grid;place-items:center;font-size:19px}
+.steps{display:flex;align-items:center;gap:10px;margin:0 0 24px;color:var(--muted);font-size:13px;font-weight:600}
+.dots{display:flex;gap:6px}.dots i{width:9px;height:9px;border-radius:50%;background:#e5e5e7;display:block}
+header h1{font-size:36px;line-height:1.12;letter-spacing:-1.1px;margin:0 0 10px;font-weight:700}
+header p{font-size:17px;color:var(--muted);margin:0 0 30px}
+.card{border:1.5px solid var(--line);border-radius:20px;padding:20px 18px;margin-bottom:12px;background:transparent}
+.summary{font-size:17px;line-height:1.55}.summary b{font-weight:700;color:var(--text)}
+.result-box{min-height:78px;display:flex;align-items:center;justify-content:center;text-align:center;padding:17px 14px;margin:0 0 14px;background:var(--input);border:1.5px solid var(--line);border-radius:17px;color:#d7d9de;font:22px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+button{font:inherit;cursor:pointer}
+.btn{display:block;width:100%;min-height:66px;padding:12px 18px;border-radius:999px;background:#e8e9eb;color:#111216;border:0;font-size:18px;font-weight:700;margin:0 0 14px}
+.btn-secondary{background:#1b1d21;color:var(--text);border:1.5px solid var(--line-strong)}
+.btn:active,.bug:active{transform:scale(.99)}
+.wcs-row{display:flex;gap:8px;justify-content:space-between;margin:26px 0 30px}
+.wcs-row button{flex:1;min-width:0;min-height:48px;padding:0 5px;border:1.5px solid var(--line-strong);border-radius:15px;background:#0d0e10;color:var(--muted);font-size:16px}
+.wcs-row button.on{border:2px solid #aeb4bd;color:var(--text);font-weight:700;background:#202226}
+.subtle-note{font-size:14px;line-height:1.55;color:var(--muted);margin:0 0 20px}
+.status{min-height:18px;margin:8px 2px;color:#70c7a2;font-size:13px}
+.animation{border:1px solid var(--line);border-radius:18px;background:#0c0d0f;padding:14px 12px 12px;margin:0 0 18px;overflow:hidden}
+.animation-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--text2);margin:0 3px 4px}
+.animation-head strong{color:var(--text);font-weight:650}
+.animation svg{display:block;width:100%;height:auto;max-height:300px}
+.probe-move{animation:probeOrbit 8s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes probeOrbit{
+  0%,6%{transform:translate(0px,-17px)}
+  15%,21%{transform:translate(41px,3px)}
+  30%,36%{transform:translate(0px,23px)}
+  45%,51%{transform:translate(-41px,3px)}
+  60%,66%{transform:translate(0px,-17px)}
+  75%,100%{transform:translate(0px,0px)}
 }
-.contact{fill:none;stroke:var(--mint);stroke-width:1.5;opacity:.8}
-.contact-ring{fill:var(--mint);opacity:.12}
-.motion-path{fill:none;stroke:var(--mint);stroke-width:1.5;stroke-dasharray:4 5;opacity:.55}
-@media(prefers-reduced-motion:reduce){#probe{animation:none;transform:translate(0,0)}}
-.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted);padding:0 4px}
-.key{display:inline-flex;align-items:center;gap:6px}.dot{width:7px;height:7px;border-radius:50%;background:var(--mint)}
-button,select,input{font:inherit}
-button{border:1px solid var(--line-strong);border-radius:12px;min-height:46px;padding:0 15px;background:#1b1d21;color:var(--text);font-weight:600;cursor:pointer}
-button.primary{background:var(--btn);color:#111216;border-color:var(--btn);flex:1}
-button:active{transform:scale(.985)}
-.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.field{display:flex;flex-direction:column;gap:7px;min-width:0}
-label{font-size:12px;color:var(--text2);padding-left:2px}
-input,select{height:48px;width:100%;min-width:0;border:1px solid var(--line-strong);border-radius:12px;background:#111215;color:var(--text);padding:0 13px;font-size:17px;outline:none}
-input:focus,select:focus{border-color:#e8e9eb}
-.unit{font-size:11px;color:var(--muted);margin-top:-2px}
-.output{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#101114}
-.output-head{display:flex;justify-content:space-between;align-items:center;padding:11px 13px;border-bottom:1px solid var(--line);font-size:12px;color:var(--text2)}
-.output pre{margin:0;padding:16px 13px;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace;color:#f4f5f7}
-.note{font-size:12px;line-height:1.5;color:var(--muted);margin:10px 2px 0}
-.status{min-height:18px;font-size:12px;color:var(--ok);margin:8px 2px 0}
-footer{padding:24px 2px 4px;color:#777d87;font-size:11px;line-height:1.5}
-@media(min-width:520px){body{padding-left:22px;padding-right:22px}.visual{padding:18px}}
+.touch-glow{animation:touchPulse 8s ease-in-out infinite}
+@keyframes touchPulse{0%,9%,24%,39%,54%,69%,100%{opacity:.15}14%,19%,29%,34%,44%,49%,59%,64%{opacity:.9}}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);padding:3px 4px 0}
+.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:7px;height:7px;border-radius:50%;background:#5eead4}
+footer{padding:14px 2px 4px;color:#777d87;font-size:11px;line-height:1.5}
+@media(min-width:520px){body{padding-left:22px;padding-right:22px}.animation{padding:18px}}
+@media(prefers-reduced-motion:reduce){.probe-move,.touch-glow{animation:none}}
 </style>
 </head>
 <body>
 <main>
-<header><a class="back" href="https://koikokiko.github.io/Cnc-helper-/">‹ CNC Helper</a><span class="eyebrow">Тестовая страница</span></header>
-<h1>Обнуление по диаметру</h1>
-<p class="sub">Renishaw · GoProbe · внутренний диаметр</p>
+ <div class="topline"><button class="back" type="button" onclick="history.back()">‹ CNC Helper — Изменить</button><button class="bug" type="button" aria-label="Информация о тесте" onclick="document.getElementById('status').textContent='Изолированная тестовая страница. Основное приложение не изменяется.'">☷</button></div>
+ <div class="steps">Шаг 4 из 4 <span class="dots"><i></i><i></i><i></i><i></i></span></div>
+ <header><h1>Готовый код</h1><p>Проверьте, что собрано то, что нужно</p></header>
+ <div class="card"><div class="summary"><b>Hexagon</b> · <span id="summaryWcs">G54</span> · <b>Отверстие</b><br>Ø20 внутренний<br><span style="color:var(--muted)">Цикл G65 P9103</span></div></div>
+ <div class="result-box" id="code">G65 P9103 A91 W1 D20;</div>
 
-<section class="section">
- <div class="section-head"><h2>Параметры цикла</h2><span>мм</span></div>
- <div class="fields">
-  <div class="field"><label for="diam">Измеряемый диаметр</label><input id="diam" type="text" inputmode="decimal" value="20.0" autocomplete="off"><span class="unit">Номинальный Ø отверстия</span></div>
-  <div class="field"><label for="wcs">Система координат</label><select id="wcs"><option value="1">G54</option><option value="2">G55</option><option value="3">G56</option><option value="4">G57</option><option value="5">G58</option><option value="6">G59</option></select><span class="unit">Рабочая система</span></div>
- </div>
-</section>
-
-<section class="section">
- <div class="section-head"><h2>Сформированный код</h2><span>T28 · Renishaw</span></div>
- <div class="output"><div class="output-head"><span>GoProbe · внутренний диаметр M2</span><span id="codeState">Готово</span></div><pre id="code">G65P9901M2.D20.S54.;</pre></div>
- <button id="copy" class="primary" style="width:100%;margin-top:10px">Копировать код</button>
- <p class="note">Тест показывает визуальную последовательность касаний и формирование строки цикла. Перед запуском на станке сверьте параметры с документацией Renishaw и настройками конкретного станка.</p>
- <div class="status" id="status" aria-live="polite"></div>
-</section>
-
-<section class="section">
- <div class="section-head"><h2>Последовательность касаний</h2><span>Автоповтор · 4 точки</span></div>
- <div class="visual" id="visual">
-  <div class="visual-top"><strong>Вид сверху</strong><span id="stepLabel">Цикл выполняется автоматически</span></div>
-  <svg viewBox="0 0 320 250" role="img" aria-label="Автоматическая анимация измерения внутреннего диаметра щупом Renishaw: подвод к стенке и четыре последовательных касания по X и Y">
+ <section class="animation" aria-label="Изометрическая 3D-анимация измерения отверстия">
+  <div class="animation-head"><strong>Последовательность касаний</strong><span>3D · изометрия · автоповтор</span></div>
+  <svg viewBox="0 0 340 238" role="img" aria-label="Изометрический вид детали с внутренним отверстием и щупом Renishaw, который последовательно касается четырёх стенок">
    <defs>
-    <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#363a41" stroke-width="2"/></pattern>
+    <linearGradient id="topMetal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#555b64"/><stop offset=".52" stop-color="#30353d"/><stop offset="1" stop-color="#20242a"/></linearGradient>
+    <linearGradient id="sideMetal" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#20242a"/><stop offset="1" stop-color="#111317"/></linearGradient>
+    <linearGradient id="probeMetal" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#dfe4e9"/><stop offset=".5" stop-color="#777f89"/><stop offset="1" stop-color="#eef2f5"/></linearGradient>
+    <radialGradient id="bore"><stop offset="0" stop-color="#070809"/><stop offset=".78" stop-color="#101318"/><stop offset="1" stop-color="#050607"/></radialGradient>
    </defs>
-   <path d="M22 18H298V232H22Z M160 125m-78 0a78 78 0 1 0 156 0a78 78 0 1 0 -156 0" fill="url(#hatch)" fill-rule="evenodd" stroke="#555b65" stroke-width="1.5"/>
-   <circle cx="160" cy="125" r="78" fill="#090a0c" stroke="#aab0b9" stroke-width="2"/>
-   <circle cx="160" cy="125" r="3" fill="#9297a1"/>
-   <path d="M160 35V215M70 125H250" stroke="#555b65" stroke-dasharray="3 5" stroke-width="1"/>
-   <path class="motion-path" d="M160 47L238 125L160 203L82 125Z"/>
-   <g class="contact-ring"><circle cx="160" cy="47" r="13"/><circle cx="238" cy="125" r="13"/><circle cx="160" cy="203" r="13"/><circle cx="82" cy="125" r="13"/></g>
-   <g class="contact"><circle cx="160" cy="47" r="8"/><circle cx="238" cy="125" r="8"/><circle cx="160" cy="203" r="8"/><circle cx="82" cy="125" r="8"/></g>
-   <g id="probe">
-    <line x1="160" y1="125" x2="160" y2="55" stroke="#d8dde4" stroke-width="5" stroke-linecap="round"/>
-    <circle cx="160" cy="55" r="9" fill="#5eead4" stroke="#e9fffb" stroke-width="2"/>
-    <circle cx="160" cy="55" r="2" fill="#153d38"/>
+   <!-- Тело детали: верхняя плоскость и боковые грани -->
+   <path d="M43 83 L169 24 L297 83 L171 145 Z" fill="url(#topMetal)" stroke="#737b86" stroke-width="1.4"/>
+   <path d="M43 83 L171 145 L171 203 L43 140 Z" fill="url(#sideMetal)" stroke="#555d67" stroke-width="1.2"/>
+   <path d="M171 145 L297 83 L297 141 L171 203 Z" fill="#171b20" stroke="#555d67" stroke-width="1.2"/>
+   <path d="M43 83 L169 24 L297 83" fill="none" stroke="#929aa5" stroke-opacity=".5"/>
+   <!-- Отверстие: эллиптическая фаска и внутренняя стенка -->
+   <path d="M117 88 L169 63 L223 88 L171 115 Z" fill="#090b0e" stroke="#b3bac3" stroke-width="1.5"/>
+   <path d="M117 88 L117 119 Q169 151 223 119 L223 88" fill="#11151a" stroke="#747d88" stroke-width="1.2"/>
+   <path d="M117 88 Q169 119 223 88" fill="none" stroke="#d0d5dc" stroke-width="1.2"/>
+   <path d="M127 91 Q169 116 213 91" fill="none" stroke="#343b44" stroke-width="7" opacity=".8"/>
+   <ellipse cx="170" cy="91" rx="43" ry="20" fill="url(#bore)" stroke="#8d96a1" stroke-width="1"/>
+   <path d="M128 91 Q170 115 212 91" fill="none" stroke="#6b747f" stroke-width="1.2"/>
+   <!-- Осевые ориентиры -->
+   <path d="M170 28 L170 191 M48 84 L291 84" stroke="#7f8995" stroke-opacity=".25" stroke-dasharray="3 5"/>
+   <!-- Щуп: корпус, держатель, стержень и шар -->
+   <g class="probe-move">
+    <path d="M156 9 L184 9 L184 28 L156 28 Z" fill="#343a43" stroke="#929aa5" stroke-width="1"/>
+    <path d="M160 28 L180 28 L178 48 L162 48 Z" fill="url(#probeMetal)" stroke="#d4d9df" stroke-width=".8"/>
+    <path d="M169 47 L171 47 L171 84 L169 84 Z" fill="url(#probeMetal)" stroke="#d4d9df" stroke-width=".7"/>
+    <circle cx="170" cy="88" r="5.5" fill="#5eead4" stroke="#eafffb" stroke-width="1.4"/>
+    <circle cx="168.5" cy="86.5" r="1.5" fill="#fff" opacity=".8"/>
+    <path d="M170 9 L170 0" stroke="#cbd2da" stroke-width="2"/>
    </g>
-   <g fill="#b1b5bd" font-size="10" font-family="ui-monospace,monospace"><text x="160" y="13" text-anchor="middle">Y+</text><text x="306" y="128" text-anchor="end">X+</text><text x="160" y="246" text-anchor="middle">Y−</text><text x="14" y="128">X−</text></g>
-   <g fill="#9297a1" font-size="9"><text x="170" y="139">центр</text></g>
+   <!-- Точки касания на внутреннем эллиптическом контуре -->
+   <g fill="#5eead4" stroke="#d9fffa" stroke-width="1">
+    <circle cx="170" cy="71" r="3.2"/><circle cx="211" cy="91" r="3.2"/><circle cx="170" cy="111" r="3.2"/><circle cx="129" cy="91" r="3.2"/>
+   </g>
+   <g class="touch-glow" fill="#5eead4">
+    <circle cx="170" cy="71" r="9"/><circle cx="211" cy="91" r="9"/><circle cx="170" cy="111" r="9"/><circle cx="129" cy="91" r="9"/>
+   </g>
+   <g fill="#aeb6c0" font-size="9" font-family="ui-monospace,monospace">
+    <text x="170" y="222" text-anchor="middle">ИЗОМЕТРИЧЕСКАЯ ПРОЕКЦИЯ</text>
+    <text x="28" y="157">X−</text><text x="300" y="157">X+</text>
+   </g>
   </svg>
-  <div class="legend"><span class="key"><i class="dot"></i>Шарик щупа</span><span>Подвод → касание → отход · X/Y</span></div>
- </div>
-</section>
-<footer>Изолированная тестовая страница. Рабочий экран «Обнуление» и генератор программы не изменяются.</footer>
+  <div class="legend"><span><i></i>Шарик щупа</span><span>Подвод → касание → отход · 4 точки</span></div>
+ </section>
+
+ <button class="btn" id="copy">Скопировать</button>
+ <button class="btn btn-secondary" id="send">Отправить в NC</button>
+ <button class="btn btn-secondary" id="editor">Добавить в редактор</button>
+ <div class="wcs-row" id="wcsRow"><button class="on" data-w="1">G54</button><button data-w="2">G55</button><button data-w="3">G56</button><button data-w="4">G57</button><button data-w="5">G58</button><button data-w="6">G59</button></div>
+ <p class="subtle-note">То же самое на другой системе координат — одним нажатием, остальное не меняется.</p>
+ <button class="btn btn-secondary" id="reset">Новое обнуление</button>
+ <div class="status" id="status" aria-live="polite"></div>
+ <footer>Тестовая версия экрана результата CNC Helper. Внешний вид повторяет оригинальный экран «Готовый код»; добавлена только изометрическая 3D-анимация под кодом. Рабочий экран и генератор основной программы не изменяются.</footer>
 </main>
 <script>
 (function(){
- const $=id=>document.getElementById(id);
- const diam=$('diam'),wcs=$('wcs'),code=$('code');
- function fmt(n){const s=String(Number(n.toFixed(4)));return (s.includes('.')?s.replace(/0+$/,'').replace(/\.$/,''):s)+'.';}
- function render(){
-  const raw=diam.value.trim().replace(',','.');
-  const d=Number(raw),valid=raw!==''&&Number.isFinite(d)&&d>0;
-  code.textContent=valid?'G65P9901M2.D'+fmt(d)+'S'+(53+Number(wcs.value))+'.;':'Укажите положительный диаметр';
-  $('codeState').textContent=valid?'Готово':'Проверьте размер';
-  $('copy').disabled=!valid;
-  $('copy').style.opacity=valid?'1':'.45';
- }
- diam.addEventListener('input',render);wcs.addEventListener('change',render);
- $('copy').addEventListener('click',async()=>{
-  try{await navigator.clipboard.writeText(code.textContent);$('status').textContent='Код скопирован';}
-  catch(e){$('status').textContent='Не удалось скопировать. Выделите строку кода вручную.';}
- });
+ const code=document.getElementById('code'),status=document.getElementById('status'),summaryWcs=document.getElementById('summaryWcs');
+ let w=1;
+ function render(){code.textContent='G65 P9103 A91 W'+w+' D20;';summaryWcs.textContent='G5'+(3+w);}
+ document.getElementById('wcsRow').addEventListener('click',e=>{const b=e.target.closest('button[data-w]');if(!b)return;w=Number(b.dataset.w);document.querySelectorAll('#wcsRow button').forEach(x=>x.classList.toggle('on',x===b));render();status.textContent='Система координат изменена';});
+ document.getElementById('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(code.textContent);status.textContent='Код скопирован';}catch(e){status.textContent='Не удалось скопировать. Выделите строку кода вручную.';}});
+ document.getElementById('send').addEventListener('click',()=>status.textContent='В изолированной тестовой странице отправка в NC отключена.');
+ document.getElementById('editor').addEventListener('click',()=>status.textContent='В изолированной тестовой странице связь с редактором отключена.');
+ document.getElementById('reset').addEventListener('click',()=>{w=1;document.querySelectorAll('#wcsRow button').forEach((x,i)=>x.classList.toggle('on',i===0));render();status.textContent='Тестовый экран сброшен';});
  render();
 })();
 </script>
