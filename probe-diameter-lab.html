@@ -80,8 +80,9 @@ footer{padding:12px 0 4px;color:#777d87;font-size:11px;line-height:1.45}
  // Изометрическая проекция с разворотом детали: ось X горизонтальна,
  // Y уходит в глубину, все три пространственные оси имеют одинаковый масштаб.
  function project(x,y,z,cx,cy,s){
-  return [cx+(x*.81649658-y*.40824829-z*.40824829)*s,
-          cy+(y*.70710678-z*.70710678)*s];
+  // Камера поднята выше: верхняя плоскость и внутренняя стенка отверстия видны лучше.
+  return [cx+(x*.81649658-y*.40824829-z*.30618622)*s,
+          cy+(y*.84804810-z*.52991926)*s];
  }
  function path(points,close=true){
   ctx.beginPath();points.forEach((p,i)=>{if(!i)ctx.moveTo(p[0],p[1]);else ctx.lineTo(p[0],p[1]);});
