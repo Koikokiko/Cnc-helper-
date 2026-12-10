@@ -34,7 +34,13 @@ header p{margin:7px 0 0;color:var(--muted);font-size:.88rem;letter-spacing:-.01e
 .animation{margin:12px 0 14px;padding:10px 0 8px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .animation-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 5px;color:var(--muted);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase}
 .animation-head strong{color:var(--text);font-size:.78rem;font-weight:650;letter-spacing:0;text-transform:none}
-#probe3d{display:block;width:100%;height:210px}
+#probe3d{display:block;width:100%;height:250px;touch-action:none;cursor:grab}
+#probe3d:active{cursor:grabbing}
+.viewer-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:5px 0 8px}
+.viewer-modes,.viewer-actions{display:flex;gap:6px}
+.viewer-tools button{min-height:34px;padding:0 11px;border:1px solid var(--line);border-radius:10px;background:#111316;color:var(--text2);font-size:.76rem}
+.viewer-tools button.on{background:#292d33;border-color:#7a8491;color:#fff}
+.viewer-help{margin:5px 0 0;color:var(--muted);font-size:11px;line-height:1.4}
 .animation-caption{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:3px;color:var(--muted);font-size:.72rem}
 .animation-caption b{color:var(--text2);font-weight:550}
 footer{padding:12px 0 4px;color:#777d87;font-size:11px;line-height:1.45}
@@ -50,10 +56,15 @@ footer{padding:12px 0 4px;color:#777d87;font-size:11px;line-height:1.45}
  <div class="card"><div class="ob-summary" id="summary"><b>Hexagon</b> · G54 · <b>Отверстие</b><br>Ø20 внутренний<br><span style="color:var(--muted);font-size:.82rem">Цикл G65 P9103</span></div></div>
  <div class="result-box" id="code">G65 P9103 A91 W1 D20;</div>
 
- <section class="animation" aria-label="Изометрическая 3D-анимация измерения отверстия">
-  <div class="animation-head"><strong>3D · Изометрия</strong><span>Автоповтор</span></div>
-  <canvas id="probe3d" role="img" aria-label="Объёмная изометрическая модель детали с отверстием и щупом Renishaw. Щуп поочерёдно касается четырёх внутренних стенок."></canvas>
-  <div class="animation-caption"><b id="stageLabel">1 / 4 · Подвод к стенке X−</b><span>Ø20 · 4 касания</span></div>
+ <section class="animation" aria-label="Интерактивный 3D-просмотрщик детали">
+  <div class="animation-head"><strong>3D · Просмотр модели</strong><span>Свободный ракурс</span></div>
+  <div class="viewer-tools">
+   <div class="viewer-modes"><button class="on" type="button" data-model="axes">Куб XYZ</button><button type="button" data-model="hole">Отверстие</button></div>
+   <div class="viewer-actions"><button type="button" id="viewReset">Сброс</button></div>
+  </div>
+  <canvas id="probe3d" role="img" aria-label="Интерактивная трёхмерная модель куба. Её можно вращать и масштабировать пальцами."></canvas>
+  <div class="animation-caption"><b id="stageLabel">Куб · оси X, Y, Z</b><span id="viewScale">100%</span></div>
+  <p class="viewer-help">Проведите одним пальцем — вращение. Двумя пальцами — масштаб и перемещение.</p>
  </section>
 
  <button class="btn" id="copy">Скопировать</button>
@@ -67,116 +78,53 @@ footer{padding:12px 0 4px;color:#777d87;font-size:11px;line-height:1.45}
 </main>
 <script>
 (function(){
- const canvas=document.getElementById('probe3d'),ctx=canvas.getContext('2d'),label=document.getElementById('stageLabel');
+ const canvas=document.getElementById('probe3d'),ctx=canvas.getContext('2d');
  const code=document.getElementById('code'),status=document.getElementById('status'),summary=document.getElementById('summary');
- let w=1,start=0;
- const TAU=Math.PI*2, BALL_R=3.2, BORE_R=35, TOUCH_R=BORE_R-BALL_R;
- const Z_BALL=-12;
- function resize(){
-  const dpr=Math.min(window.devicePixelRatio||1,2),r=canvas.getBoundingClientRect();
-  canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));
-  ctx.setTransform(dpr,0,0,dpr,0,0);
+ const label=document.getElementById('stageLabel'),scaleLabel=document.getElementById('viewScale');
+ let w=1,model='axes',yaw=-.62,pitch=.55,zoom=1,panX=0,panY=0,width=1,height=1,dpr=1,drag=null,pointers=new Map(),pinch=null;
+ const H=1,HOLE=.34,TAU=Math.PI*2;
+ function resize(){const r=canvas.getBoundingClientRect();dpr=Math.min(window.devicePixelRatio||1,2);width=r.width;height=r.height;canvas.width=Math.max(1,Math.round(width*dpr));canvas.height=Math.max(1,Math.round(height*dpr));ctx.setTransform(dpr,0,0,dpr,0,0);draw();}
+ function transform(p){const [x,y,z]=p,cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),xx=x*cy-y*sy,yy=x*sy+y*cy;return [xx,yy*cp-z*sp,yy*sp+z*cp];}
+ function project(p){const q=transform(p),s=Math.min(width/3.15,height/2.65)*zoom;return [width/2+panX+q[0]*s,height/2+panY-q[1]*s,q[2]];}
+ function polygon(points,fill,stroke,alpha=1){const pts=points.map(project);ctx.globalAlpha=alpha;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}ctx.globalAlpha=1;}
+ function line3(points,color,width=1){const pts=points.map(project);ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();}
+ function ring(z,r=HOLE,n=64){return Array.from({length:n+1},(_,i)=>{const a=i/n*TAU;return [Math.cos(a)*r,Math.sin(a)*r,z];});}
+ function draw(){
+  if(!width||!height)return;ctx.clearRect(0,0,width,height);
+  const faces=[
+   {p:[[-H,-H,-H],[H,-H,-H],[H,H,-H],[-H,H,-H]],c:'#252a31'},
+   {p:[[-H,-H,H],[H,-H,H],[H,H,H],[-H,H,H]],c:'#454c56'},
+   {p:[[-H,-H,-H],[-H,H,-H],[-H,H,H],[-H,-H,H]],c:'#303640'},
+   {p:[[H,-H,-H],[H,H,-H],[H,H,H],[H,-H,H]],c:'#20252c'},
+   {p:[[-H,-H,-H],[H,-H,-H],[H,-H,H],[-H,-H,H]],c:'#353c46'},
+   {p:[[-H,H,-H],[H,H,-H],[H,H,H],[-H,H,H]],c:'#171b20'}];
+  const items=faces.map(f=>({p:f.p,c:f.c,d:f.p.reduce((v,p)=>v+transform(p)[2],0)/4}));
+  if(model==='hole')for(let i=0;i<64;i++){const a=i/64*TAU,b=(i+1)/64*TAU,p=[[Math.cos(a)*HOLE,Math.sin(a)*HOLE,-H],[Math.cos(b)*HOLE,Math.sin(b)*HOLE,-H],[Math.cos(b)*HOLE,Math.sin(b)*HOLE,H],[Math.cos(a)*HOLE,Math.sin(a)*HOLE,H]];items.push({p,c:i%2?'#171c22':'#252c35',d:p.reduce((v,q)=>v+transform(q)[2],0)/4});}
+  items.sort((a,b)=>a.d-b.d);for(const item of items)polygon(item.p,item.c,model==='hole'?'rgba(180,190,204,.42)':'#78818d',model==='hole'?.34:1);
+  if(model==='hole'){line3(ring(H),'#c4ccd6',1.5);line3(ring(-H),'rgba(177,188,202,.55)',1);for(let i=0;i<8;i++){const a=i/8*TAU;line3([[Math.cos(a)*HOLE,Math.sin(a)*HOLE,-H],[Math.cos(a)*HOLE,Math.sin(a)*HOLE,H]],'rgba(214,222,232,.25)',.7);}}
+  drawAxes();label.textContent=model==='hole'?'Куб с отверстием':'Куб · оси X, Y, Z';scaleLabel.textContent=Math.round(zoom*100)+'%';
  }
- // Изометрическая проекция с разворотом детали: ось X горизонтальна,
- // Y уходит в глубину, все три пространственные оси имеют одинаковый масштаб.
- function project(x,y,z,cx,cy,s){
-  // Обlique/техническая проекция: движения в плоскости XY
-  // отображаются строго по горизонтали (X) и вертикали (Y).
-  // Небольшой наклон оси Z сохраняет объём и видимость боковых граней.
-  return [cx+(x+z*.28)*s,
-          cy+(y-z*.28-z*.65)*s];
+ function drawAxes(){
+  const o=[-1.23,-1.02,1.08],axes=[{v:[.52,0,0],c:'#e46b6b',t:'X'},{v:[0,.52,0],c:'#83bd8a',t:'Y'},{v:[0,0,.52],c:'#76a9e8',t:'Z'}];
+  axes.forEach(a=>{const e=o.map((v,i)=>v+a.v[i]),p=project(o),q=project(e),ang=Math.atan2(q[1]-p[1],q[0]-p[0]);ctx.strokeStyle=a.c;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();ctx.beginPath();ctx.moveTo(q[0],q[1]);ctx.lineTo(q[0]-7*Math.cos(ang-.45),q[1]-7*Math.sin(ang-.45));ctx.lineTo(q[0]-7*Math.cos(ang+.45),q[1]-7*Math.sin(ang+.45));ctx.closePath();ctx.fillStyle=a.c;ctx.fill();ctx.font='600 12px -apple-system,sans-serif';ctx.fillText(a.t,q[0]+5,q[1]-5);});
  }
- function path(points,close=true){
-  ctx.beginPath();points.forEach((p,i)=>{if(!i)ctx.moveTo(p[0],p[1]);else ctx.lineTo(p[0],p[1]);});
-  if(close)ctx.closePath();
- }
- function poly(points,fill,stroke){
-  path(points);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}
- }
- function line(points,color,width=1,dash=[]){
-  path(points,false);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([]);
- }
- function ellipsePoints(r,z,cx,cy,s,n=96){
-  const out=[];for(let i=0;i<=n;i++){const a=i/n*TAU;out.push(project(Math.cos(a)*r,Math.sin(a)*r,z,cx,cy,s));}return out;
- }
- function smooth(v){v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);}
- function draw(now){
-  const W=canvas.clientWidth,H=canvas.clientHeight;if(!W||!H)return;
-  ctx.clearRect(0,0,W,H);
-  const s=Math.min(W/330,H/205)*.88,cx=W/2,cy=H*.55,P=(x,y,z)=>project(x,y,z,cx,cy,s);
-  const outer=76,depth=34;
-  const top=[P(-outer,-outer,0),P(outer,-outer,0),P(outer,outer,0),P(-outer,outer,0)];
-  const bottom=[P(-outer,-outer,-depth),P(outer,-outer,-depth),P(outer,outer,-depth),P(-outer,outer,-depth)];
-  // Боковые поверхности заготовки.
-  poly([top[1],top[2],bottom[2],bottom[1]],'#20252c','#59616d');
-  poly([top[2],top[3],bottom[3],bottom[2]],'#171b20','#4a525d');
-  // Верхняя плоскость с настоящим вырезом под отверстие (even-odd path).
-  ctx.beginPath();
-  // Используем контур прямоугольной изометрической плоскости.
-  path(top); 
-  const holeTop=ellipsePoints(BORE_R,0,cx,cy,s,96);
-  path(holeTop);
-  ctx.fillStyle='#353c46';ctx.fill('evenodd');ctx.strokeStyle='#7d8794';ctx.lineWidth=1.1;ctx.stroke();
-  // Внутренняя цилиндрическая стенка: только видимая передняя половина.
-  const wallTop=[],wallBottom=[];
-  for(let i=0;i<=64;i++){
-   const a=0+i/64*Math.PI;
-   wallTop.push(P(Math.cos(a)*BORE_R,Math.sin(a)*BORE_R,0));
-   wallBottom.push(P(Math.cos(a)*BORE_R,Math.sin(a)*BORE_R,-depth));
-  }
-  for(let i=0;i<64;i++){
-   const shade= i%2?'#171c22':'#222831';
-   poly([wallTop[i],wallTop[i+1],wallBottom[i+1],wallBottom[i]],shade);
-  }
-  line(holeTop,'#aeb8c5',1.25);
-  const bottomRim=ellipsePoints(BORE_R,-depth,cx,cy,s,96);
-  line(bottomRim.filter((_,i)=>i>=0&&i<=96),'rgba(150,160,174,.5)',.8);
-  // Четыре контрольные позиции по внутреннему диаметру.
-  const dirs=[[-1,0],[0,-1],[1,0],[0,1]],names=['X−','Y−','X+','Y+'];
-  const elapsed=((now-start)/12000)%1,stage=Math.min(3,Math.floor(elapsed*4)),u=(elapsed*4)%1;
-  // Щуп всегда на одной высоте. Движение только в плоскости XY:
-  // из центра к стенке, короткая выдержка контакта, возврат к центру.
-  let radial=0;
-  if(u<.38)radial=smooth(u/.38);
-  else if(u<.58)radial=1;
-  else if(u<.96)radial=1-smooth((u-.58)/.38);
-  const [dx,dy]=dirs[stage],bx=dx*TOUCH_R*radial,by=dy*TOUCH_R*radial;
-  // Лёгкая пунктирная траектория в плоскости измерения.
-  const ring=ellipsePoints(TOUCH_R,Z_BALL,cx,cy,s,96);
-  line(ring,'rgba(239,68,68,.32)',.9,[3,4]);
-  const ball=P(bx,by,Z_BALL),shaftTop=P(bx,by,24),housingTop=P(bx,by,53),housingBottom=P(bx,by,28);
-  // Красный корпус Renishaw находится над поверхностью; стержень тонкий и не касается стенки.
-  line([housingBottom,housingTop],'#8e3035',9);
-  line([[housingBottom[0]-1.7*s,housingBottom[1]],[housingTop[0]-1.7*s,housingTop[1]]],'#d36a6d',1.4);
-  line([shaftTop,ball],'#dce2e9',2.2);
-  line([[shaftTop[0]+1.2*s,shaftTop[1]],[ball[0]+1.2*s,ball[1]]],'#59616c',.8);
-  // Небольшая втулка и ruby ball на конце стилуса.
-  const collar=P(bx,by,25);
-  ctx.beginPath();ctx.arc(collar[0],collar[1],2.5*s,0,TAU);ctx.fillStyle='#b9c1cb';ctx.fill();
-  ctx.beginPath();ctx.arc(ball[0],ball[1],BALL_R*s,0,TAU);ctx.fillStyle='#ef4444';ctx.fill();ctx.strokeStyle='#ffd2d2';ctx.lineWidth=1*s;ctx.stroke();
-  ctx.beginPath();ctx.arc(ball[0]-1*s,ball[1]-1*s,.9*s,0,TAU);ctx.fillStyle='#fff';ctx.fill();
-  // Касание фиксируется именно поверхностью ruby ball, центр шара отстоит от стенки на его радиус.
-  if(u>=.38&&u<.58){
-   const contact=P(dx*BORE_R,dy*BORE_R,Z_BALL),pulse=.5+.5*Math.sin((u-.38)/.20*Math.PI*4);
-   ctx.beginPath();ctx.arc(contact[0],contact[1],(4+3*pulse)*s,0,TAU);ctx.fillStyle='rgba(239,68,68,.23)';ctx.fill();
-   ctx.beginPath();ctx.arc(contact[0],contact[1],1.7*s,0,TAU);ctx.fillStyle='#ff7777';ctx.fill();
-  }
-  const phase=u<.38?'Перемещение по XY к стенке':u<.58?'Касание ruby-шариком':u<.96?'Отход по XY к центру':'Переход к следующей оси';
-  const text=(stage+1)+' / 4 · '+names[stage]+' · '+phase;
-  if(label.textContent!==text)label.textContent=text;
-  requestAnimationFrame(draw);
- }
- function render(){
-  code.textContent='G65 P9103 A91 W'+w+' D20;';
-  summary.innerHTML='<b>Hexagon</b> · G5'+(3+w)+' · <b>Отверстие</b><br>Ø20 внутренний<br><span style="color:var(--muted);font-size:.82rem">Цикл G65 P9103</span>';
- }
+ function render(){code.textContent='G65 P9103 A91 W'+w+' D20;';summary.innerHTML='<b>Hexagon</b> · G5'+(3+w)+' · <b>Отверстие</b><br>Ø20 внутренний<br><span style="color:var(--muted);font-size:.82rem">Цикл G65 P9103</span>';}
+ function setModel(next){model=next;document.querySelectorAll('[data-model]').forEach(b=>b.classList.toggle('on',b.dataset.model===model));canvas.setAttribute('aria-label',model==='hole'?'Полупрозрачный куб с круглым сквозным отверстием.':'Непрозрачный куб с осями X, Y и Z.');draw();}
+ function resetView(){yaw=-.62;pitch=.55;zoom=1;panX=0;panY=0;draw();}
+ function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+ canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===1)drag={x:e.clientX,y:e.clientY,yaw,pitch};if(pointers.size===2){const p=[...pointers.values()];pinch={dist:dist(p[0],p[1]),mx:(p[0].x+p[1].x)/2,my:(p[0].y+p[1].y)/2,zoom,panX,panY};drag=null;}});
+ canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===1&&drag){yaw=drag.yaw+(e.clientX-drag.x)*.009;pitch=Math.max(-1.35,Math.min(1.35,drag.pitch+(e.clientY-drag.y)*.009));draw();}else if(pointers.size>=2&&pinch){const p=[...pointers.values()],d=dist(p[0],p[1]),mx=(p[0].x+p[1].x)/2,my=(p[0].y+p[1].y)/2;zoom=Math.max(.55,Math.min(2.8,pinch.zoom*d/Math.max(1,pinch.dist)));panX=pinch.panX+mx-pinch.mx;panY=pinch.panY+my-pinch.my;draw();}});
+ function end(e){pointers.delete(e.pointerId);if(pointers.size<2)pinch=null;if(pointers.size===1){const p=[...pointers.values()][0];drag={x:p.x,y:p.y,yaw,pitch};}else drag=null;}
+ canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);
+ canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.55,Math.min(2.8,zoom*(e.deltaY<0?1.08:.92)));draw();},{passive:false});
+ document.querySelectorAll('[data-model]').forEach(b=>b.addEventListener('click',()=>setModel(b.dataset.model)));
+ document.getElementById('viewReset').addEventListener('click',resetView);
  document.getElementById('wcsRow').addEventListener('click',e=>{const b=e.target.closest('button[data-w]');if(!b)return;w=Number(b.dataset.w);document.querySelectorAll('#wcsRow button').forEach(x=>x.classList.toggle('on',x===b));render();status.textContent='Система координат изменена';});
  document.getElementById('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(code.textContent);status.textContent='Код скопирован';}catch(e){status.textContent='Не удалось скопировать. Выделите строку кода вручную.';}});
  document.getElementById('send').addEventListener('click',()=>status.textContent='В изолированной тестовой странице отправка в NC отключена.');
  document.getElementById('editor').addEventListener('click',()=>status.textContent='В изолированной тестовой странице связь с редактором отключена.');
  document.getElementById('reset').addEventListener('click',()=>{w=1;document.querySelectorAll('#wcsRow button').forEach((x,i)=>x.classList.toggle('on',i===0));render();status.textContent='Тестовый экран сброшен';});
- window.addEventListener('resize',resize,{passive:true});
- resize();render();start=performance.now();requestAnimationFrame(draw);
+ window.addEventListener('resize',resize,{passive:true});resize();render();
 })();
 </script>
 </body>
