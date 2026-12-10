@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.19 | GPT-6 | 10.12.2026 | Обнуление: исправлен запуск 3D-анимации (начальная геометрия D, изменение размера при открытии скрытого экрана, остановка отрисовки вне экрана). Не проверено на iPhone.
   v146.18 | GPT-6 | 10.12.2026 | Обнуление: добавлена 3D WebGL-анимация под кодом выбранного цикла; геометрия и траектории перенесены из HTML пользователя. Не проверено на iPhone.
   v146.17 | Claude Sonnet 5.5 | 10.12.2026 | 3D Viewer: убрана строка X Y Z A F S внизу окна просмотра (не полный экран). Откат: ветка backup-v146-16-before-coords. Не проверено на iPhone.
   v146.16 | Claude Sonnet 5.5 | 10.12.2026 | Тестовый экран 3D Viewer (viewer-lab, lab-8) перенесён в приложение; «Замер» теперь панелью под окном. Откат: ветка backup-v146-15-before-lab. Не проверено на iPhone.
@@ -12820,7 +12821,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.18',APP_DATE='10.12.2026';
+var APP_VERSION='v146.19',APP_DATE='10.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
@@ -13403,7 +13404,7 @@ if('serviceWorker' in navigator){
 <script>
 (function(){
 'use strict';
-var glc=document.getElementById('obAnimGl'),over=document.getElementById('obAnimOverlay'),label=document.getElementById('obAnimLabel');
+var stage=document.getElementById('obAnimationStage'),glc=document.getElementById('obAnimGl'),over=document.getElementById('obAnimOverlay'),label=document.getElementById('obAnimLabel');
 if(!glc||!over)return;
 var g2=over.getContext('2d'),gl=glc.getContext('webgl',{antialias:true,alpha:true});
 var cycle='D',dir=1,tri=[],lin=[],part=null,probe=null,steps=[],total=0,touches=[];
@@ -13472,9 +13473,11 @@ var time=0,last=null,playing=true;
 function line2(a,b,color,width){var p=project(a),q=project(b);g2.beginPath();g2.moveTo(p[0],p[1]);g2.lineTo(q[0],q[1]);g2.strokeStyle=color;g2.lineWidth=width||2;g2.stroke()}
 function result(){var G='#70c7a2';g2.setLineDash([6,4]);if(cycle==='Z'){var c=[[-.8,-.8,0],[.8,-.8,0],[.8,.8,0],[-.8,.8,0]];c.forEach(function(p,i){line2(p,c[(i+1)%4],G)})}else if(cycle==='X'){var x=-dir*.8,c2=[[x,-.8,0],[x,.8,0],[x,.8,-.9],[x,-.8,-.9]];c2.forEach(function(p,i){line2(p,c2[(i+1)%4],G)})}else if(cycle==='Y'){var y=-dir*.8,c3=[[-.8,y,0],[.8,y,0],[.8,y,-.9],[-.8,y,-.9]];c3.forEach(function(p,i){line2(p,c3[(i+1)%4],G)})}else{if(cycle!=='M4Y'&&cycle!=='M5Y')line2([0,-.8,0],[0,.8,0],G);if(cycle!=='M4X'&&cycle!=='M5X')line2([-.8,0,0],[.8,0,0],G)}g2.setLineDash([])}
 function triad(){var c=camera(),o=[34,H-30];[['X',[1,0,0],'#dc8585'],['Y',[0,1,0],'#70c7a2'],['Z',[0,0,1],'#4b90d0']].forEach(function(a){var x=dot3(a[1],c.r)*22,y=-dot3(a[1],c.u)*22;g2.beginPath();g2.moveTo(o[0],o[1]);g2.lineTo(o[0]+x,o[1]+y);g2.strokeStyle=a[2];g2.lineWidth=2;g2.stroke();g2.fillStyle=a[2];g2.font='600 11px -apple-system,sans-serif';g2.textAlign='center';g2.textBaseline='middle';g2.fillText(a[0],o[0]+x*1.4,o[1]+y*1.4)})}
-function draw(){if(!steps.length)return;var st=stateAt(time),c=camera();if(gl){gl.viewport(0,0,glc.width,glc.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform3fv(loc.r,c.r);gl.uniform3fv(loc.u,c.u);gl.uniform3fv(loc.f,c.f);gl.uniform2f(loc.s,2*scale()/W,2*scale()/H);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);draw3(part.tri,gl.TRIANGLES,[0,0,0]);gl.disable(gl.POLYGON_OFFSET_FILL);draw3(part.lin,gl.LINES,[0,0,0]);probe=buildProbe(st.contact);draw3(probe.tri,gl.TRIANGLES,st.p);draw3(probe.lin,gl.LINES,st.p)}
+function draw(){if(!steps.length||W<=0||H<=0)return;var st=stateAt(time),c=camera();if(gl){gl.viewport(0,0,glc.width,glc.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform3fv(loc.r,c.r);gl.uniform3fv(loc.u,c.u);gl.uniform3fv(loc.f,c.f);gl.uniform2f(loc.s,2*scale()/W,2*scale()/H);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);draw3(part.tri,gl.TRIANGLES,[0,0,0]);gl.disable(gl.POLYGON_OFFSET_FILL);draw3(part.lin,gl.LINES,[0,0,0]);probe=buildProbe(st.contact);draw3(probe.tri,gl.TRIANGLES,st.p);draw3(probe.lin,gl.LINES,st.p)}
  g2.clearRect(0,0,W,H);st.done.forEach(function(t){var p=project(t.p);g2.beginPath();g2.arc(p[0],p[1],3.5,0,7);g2.fillStyle='#70c7a2';g2.fill()});if(st.found)result();triad();label.textContent=st.text+(touches.length>1&&!st.found?' · '+st.done.length+' из '+touches.length:'')}
-function frame(now){if(playing){if(last!==null)time=(time+Math.min(.05,(now-last)/1000))%total;draw()}last=now;requestAnimationFrame(frame)}
+var rafId=0;
+function frame(now){var r=stage.getBoundingClientRect();if(!r.width||!r.height){last=null;rafId=0;return}if(playing){if(last!==null)time=(time+Math.min(.05,(now-last)/1000))%total;draw()}else if(last===null)draw();last=now;rafId=requestAnimationFrame(frame)}
+function startFrame(){if(!rafId)rafId=requestAnimationFrame(frame)}
 function restart(){time=0;buildPath();playing=true;document.getElementById('obAnimPlay').textContent='Пауза';draw()}
 function setCycle(op,neg){var next=op==='D-'?'B':op;if(!DONE[next])next='Z';var changed=next!==cycle;cycle=next;dir=neg?-1:1;if(changed){part=buildPart();homeView();restart()}else{homeView();buildPath();time=0;draw()}}
 document.getElementById('obAnimPlay').addEventListener('click',function(){playing=!playing;this.textContent=playing?'Пауза':'Продолжить'});
@@ -13485,11 +13488,13 @@ over.addEventListener('pointerdown',function(e){over.setPointerCapture(e.pointer
 over.addEventListener('pointermove',function(e){var prev=pointers.get(e.pointerId);if(!prev)return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===1){view.yaw-=(e.clientX-prev.x)*.009;view.pitch=Math.max(.12,Math.min(1.5,view.pitch+(e.clientY-prev.y)*.009))}else{var d=spread();view.zoom=Math.max(.6,Math.min(2.5,view.zoom*d/Math.max(1,gap)));gap=d}draw()});
 function end(e){pointers.delete(e.pointerId)}over.addEventListener('pointerup',end);over.addEventListener('pointercancel',end);
 over.addEventListener('wheel',function(e){e.preventDefault();view.zoom=Math.max(.6,Math.min(2.5,view.zoom*(e.deltaY<0?1.08:.92)));draw()},{passive:false});
-function resize(){var r=over.getBoundingClientRect(),k=Math.min(window.devicePixelRatio||1,2);W=r.width;H=r.height;[glc,over].forEach(function(c){c.width=Math.round(W*k);c.height=Math.round(H*k)});g2.setTransform(k,0,0,k,0,0);if(part)draw()}
-window.addEventListener('resize',resize,{passive:true});resize();
+function resize(){var r=over.getBoundingClientRect(),k=Math.min(window.devicePixelRatio||1,2);if(!r.width||!r.height){W=H=0;return}W=r.width;H=r.height;[glc,over].forEach(function(c){c.width=Math.round(W*k);c.height=Math.round(H*k)});g2.setTransform(k,0,0,k,0,0);if(part)draw();startFrame()}
+window.addEventListener('resize',resize,{passive:true});
+if(window.ResizeObserver){var ro=new window.ResizeObserver(resize);ro.observe(stage)}else{var mo=new MutationObserver(resize);mo.observe(document.body,{attributes:true,subtree:true,attributeFilter:['class']})}
+resize();
 window.obAnimationSet=setCycle;window.obAnimationRestart=restart;
-setCycle('D',false);if(!gl)label.textContent='3D недоступно: браузер не включил WebGL.';
-requestAnimationFrame(frame);
+part=buildPart();setCycle('D',false);if(!gl)label.textContent='3D недоступно: браузер не включил WebGL.';
+startFrame();
 })();
 </script>
 
