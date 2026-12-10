@@ -109,7 +109,6 @@ footer{padding:12px 0 4px;color:#777d87;font-size:11px;line-height:1.45}
   poly([top[2],top[3],bottom[3],bottom[2]],'#171b20','#4a525d');
   // Верхняя плоскость с настоящим вырезом под отверстие (even-odd path).
   ctx.beginPath();
-  const outerPts=ellipsePoints(outer,0,cx,cy,s,4);
   // Используем контур прямоугольной изометрической плоскости.
   path(top); 
   const holeTop=ellipsePoints(BORE_R,0,cx,cy,s,96);
@@ -118,7 +117,7 @@ footer{padding:12px 0 4px;color:#777d87;font-size:11px;line-height:1.45}
   // Внутренняя цилиндрическая стенка: только видимая передняя половина.
   const wallTop=[],wallBottom=[];
   for(let i=0;i<=64;i++){
-   const a=Math.PI+i/64*Math.PI;
+   const a=0+i/64*Math.PI;
    wallTop.push(P(Math.cos(a)*BORE_R,Math.sin(a)*BORE_R,0));
    wallBottom.push(P(Math.cos(a)*BORE_R,Math.sin(a)*BORE_R,-depth));
   }
