@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.27 | Claude | 11.12.2026 | Значки с анимацией по нажатию вместо символов: настройки, «Сначала»/«Отменить», «＋», «Из облака», «В облако», «В корзину»; предупреждение в «Сверить инструменты» покачивается при появлении. Всё встроено в index.html, без сторонних библиотек.
   v146.26 | Claude | 11.12.2026 | Обнуление: размеры в 3D-анимации переделаны (выносные от детали, размерная со стрелками, подпись не налезает на линии); у X/Y/Z вместо наклонной черты — размер по ходу щупа.
   v146.25 | GPT-6 | 10.12.2026 | Обнуление: добавлены пунктирные выноски для Z, X/Y, внутреннего диаметра D и бобышки D−; значения и направление берутся из параметров цикла, для D− показан отпуск зонда. G-код и траектории не менялись.
   v146.24 | GPT-6 | 10.12.2026 | Обнуление: M5X/M5Y — ограничено визуальное опускание щупа до поверхности основания с учётом радиуса шарика; введённый размер 200 мм сохраняется в подписи. G-код не менялся.
@@ -2526,6 +2527,28 @@ body[data-screen="gcodeView"]:not(.gc-fs-on):not(.ed-open) .bug-fab{display:none
 /* v146.17: строка X Y Z A F S внизу окна просмотра убрана по просьбе владельца */
 #gcodeView:not(.gc-fs) .cnc3d-stage .gc-coords-line{display:none !important;}
 </style>
+<style id="anim-icons">
+/* Значки с анимацией по нажатию (формы Lucide, движения по мотивам animateicons, MIT) */
+i[data-ai]{font-style:normal}
+.ai{width:1.2em;height:1.2em;display:inline-block;vertical-align:-.22em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;overflow:visible;pointer-events:none;flex:none}
+.ai-gap{margin-right:.4em}
+.ai *,.ai{transform-origin:50% 50%}
+.ai-play.ai-gear{animation:ai-gear .6s ease-in-out}
+.ai-play.ai-reset{animation:ai-reset .55s ease-in-out}
+.ai-play.ai-plus{animation:ai-plus .4s ease-out}
+.ai-play.ai-up .ai-m{animation:ai-up .55s ease-in-out}
+.ai-play.ai-down .ai-m{animation:ai-down .55s ease-in-out}
+.ai-play.ai-trash .ai-m{animation:ai-lid .6s ease-in-out}
+@keyframes ai-gear{to{transform:rotate(180deg)}}
+@keyframes ai-reset{to{transform:rotate(-360deg)}}
+@keyframes ai-plus{50%{transform:rotate(90deg) scale(1.2)}100%{transform:rotate(180deg)}}
+@keyframes ai-up{40%{transform:translateY(-4px)}}
+@keyframes ai-down{40%{transform:translateY(4px)}}
+@keyframes ai-lid{40%{transform:translateY(-3px) rotate(-12deg)}}
+@keyframes ai-shake{20%,60%{transform:translateX(-3px)}40%,80%{transform:translateX(3px)}}
+.gc-ed-tlbad{animation:ai-shake .5s ease-in-out}
+@media (prefers-reduced-motion:reduce){.ai-play,.ai-play .ai-m,.gc-ed-tlbad{animation:none!important}}
+</style>
 </head>
 <body>
 
@@ -2719,7 +2742,7 @@ body[data-screen="gcodeView"]:not(.gc-fs-on):not(.ed-open) .bug-fab{display:none
   <button class="back" type="button" onclick="go('drawings')">← Назад</button>
   <header><h1 id="partsTitle">Детали</h1><p id="partsSub">Карточки деталей и установок</p></header>
   <div class="card parts-card">
-    <button class="btn" type="button" id="partsAddBtn" onclick="partsNewForm()">＋ Деталь</button>
+    <button class="btn" type="button" id="partsAddBtn" onclick="partsNewForm()"><i data-ai="plus">＋</i> Деталь</button>
     <div id="partsForm"></div>
     <input id="partsSearch" class="parts-input" type="search" placeholder="Поиск: деталь или программа" aria-label="Поиск детали" autocomplete="off" oninput="partsRender()">
     <p class="subtle-note" id="partsStatus" aria-live="polite"></p>
@@ -3345,7 +3368,7 @@ body[data-screen="gcodeView"]:not(.gc-fs-on):not(.ed-open) .bug-fab{display:none
     <div class="gc-zero-card">
       <div class="gc-zero-title">Открыть программу</div>
       <div class="gc-zero-grid">
-        <button type="button" onclick="gcFileFromCloud()">Из облака</button>
+        <button type="button" onclick="gcFileFromCloud()"><i data-ai="down"></i>Из облака</button>
         <button type="button" onclick="gcFileFromApp()">Local storage</button>
         <button type="button" onclick="gcFileFromPhone()">С телефона</button>
       </div>
@@ -3365,7 +3388,7 @@ body[data-screen="gcodeView"]:not(.gc-fs-on):not(.ed-open) .bug-fab{display:none
     <div class="gc-zero-card">
       <div class="gc-zero-title">Открыть модель</div>
       <div class="gc-zero-grid">
-        <button type="button" onclick="gcModelFromCloud()">Из облака</button>
+        <button type="button" onclick="gcModelFromCloud()"><i data-ai="down"></i>Из облака</button>
         <button type="button" onclick="gcModelFromApp()">Local storage</button>
         <button type="button" onclick="gcModelFromPhone()">С телефона</button>
       </div>
@@ -3449,7 +3472,7 @@ body[data-screen="gcodeView"]:not(.gc-fs-on):not(.ed-open) .bug-fab{display:none
       <button type="button" class="gc-fs-more" id="gcFsMoreBtn" onclick="gcFsMore()" aria-label="Больше кнопок">⌃</button>
       <div class="gc-tools-fs" id="gcToolChipsFs" aria-label="Инструменты"></div>
       <div class="gc-fs-row gc-fs-main">
-        <button type="button" onclick="gcReset()" aria-label="Сначала">↺</button>
+        <button type="button" onclick="gcReset()" aria-label="Сначала"><i data-ai="reset">↺</i></button>
         <button class="primary" id="gcPlayFs" type="button" onclick="gcToggle()">▶ Пуск</button>
         <select id="gcSpeedFs" aria-label="Скорость" onchange="gcSetSpeed(this.value);var s=document.getElementById('gcSpeed');if(s)s.value=this.value;">
           <option value="1">×1</option><option value="2">×2</option><option value="5">×5</option><option value="10">×10</option><option value="30">×30</option><option value="60">×60</option><option value="120">×120</option><option value="300">×300</option>
@@ -3482,7 +3505,7 @@ body[data-screen="gcodeView"]:not(.gc-fs-on):not(.ed-open) .bug-fab{display:none
     <div class="gc-ctl">
       <div class="gc-ctl-main">
         <button class="primary" id="gcPlay" type="button" onclick="gcToggle()">▶ Пуск</button>
-        <button type="button" id="gcResetBtn" onclick="gcReset()" aria-label="Сначала">↺</button>
+        <button type="button" id="gcResetBtn" onclick="gcReset()" aria-label="Сначала"><i data-ai="reset">↺</i></button>
         <select id="gcSpeed" aria-label="Скорость просмотра" onchange="gcSetSpeed(this.value);var s=document.getElementById('gcSpeedFs');if(s)s.value=this.value;">
           <option value="1">×1</option><option value="2">×2</option><option value="5">×5</option><option value="10">×10</option><option value="30">×30</option><option value="60">×60</option><option value="120">×120</option><option value="300">×300</option>
         </select>
@@ -3492,7 +3515,7 @@ body[data-screen="gcodeView"]:not(.gc-fs-on):not(.ed-open) .bug-fab{display:none
       <div class="gc-ctl-views">
         <button type="button" id="gcVRapid" class="active" onclick="gcToggleRapids()" title="Быстрые ходы" aria-label="Быстрые ходы">G0</button>
         <button type="button" id="gcVRest" class="active" onclick="gcRestToggle()" title="Остальные проходы: скрыть / серым / цветом" aria-label="Остальные проходы">Цветом</button>
-        <button type="button" id="gcSetBtn" onclick="gcToggleSettings()" aria-label="Настройки" title="Настройки">⚙</button>
+        <button type="button" id="gcSetBtn" onclick="gcToggleSettings()" aria-label="Настройки" title="Настройки"><i data-ai="gear">⚙</i></button>
       </div>
     </div>
     <div class="gc-settings" id="gcSettings" style="display:none">
@@ -3579,14 +3602,14 @@ body[data-screen="gcodeView"]:not(.gc-fs-on):not(.ed-open) .bug-fab{display:none
     <button type="button" class="back-x" onclick="gcEdClose()" aria-label="Закрыть">←</button>
     <h2>Редактор</h2>
     <div class="gc-ed-actions">
-      <button type="button" id="gcEdUndo" onclick="gcEdUndo()" title="Отменить" aria-label="Отменить">↺</button>
+      <button type="button" id="gcEdUndo" onclick="gcEdUndo()" title="Отменить" aria-label="Отменить"><i data-ai="reset">↺</i></button>
       <button type="button" id="gcEdMoreBtn" onclick="gcEdToggleMenu()" title="Ещё" aria-label="Ещё">⋯</button>
     </div>
   </div>
   <div class="gc-ed-menu" id="gcEdMenu">
     <button type="button" onclick="gcEdCopy()">Скопировать</button>
     <button type="button" onclick="gcEdSendNC()">Отправить в NC</button>
-    <button type="button" onclick="gcEdSendCloud()">В облако</button>
+    <button type="button" onclick="gcEdSendCloud()"><i data-ai="up"></i>В облако</button>
     <button type="button" onclick="gcEdSave()">Сохранить</button>
     <button type="button" onclick="gcEdShowRepl()">Найти / Заменить</button>
     <button type="button" onclick="gcEdStripN()">Убрать номера строк</button>
@@ -3640,7 +3663,7 @@ body[data-screen="gcodeView"]:not(.gc-fs-on):not(.ed-open) .bug-fab{display:none
     <div class="gc-ed-m0foot"><button type="button" id="gcEdTlApply" onclick="gcEdTlApply()">Применить</button></div>
   </div>
   <input type="file" id="gcEdLoadFile" hidden multiple accept=".nc,.cnc,.txt,.mpf,.h,.min,.NC,.TXT,.CNC,text/plain,*/*" onchange="gcEdLoadPicked(this)">
-  <div class="gc-ed-source-actions"><button type="button" onclick="gcEdLoadCloud()">Из облака</button><button type="button" onclick="gcEdLoadLocal()">Local storage</button><button type="button" onclick="gcEdLoadPhone()">С телефона</button></div>
+  <div class="gc-ed-source-actions"><button type="button" onclick="gcEdLoadCloud()"><i data-ai="down"></i>Из облака</button><button type="button" onclick="gcEdLoadLocal()">Local storage</button><button type="button" onclick="gcEdLoadPhone()">С телефона</button></div>
   <div class="gc-ed-source-panel" id="gcEdSourcePanel" style="display:none"></div>
   <div class="gc-ed-tabs" id="gcEdTabs"></div>
   <div class="gc-ed-wrap">
@@ -3671,6 +3694,36 @@ body[data-screen="gcodeView"]:not(.gc-fs-on):not(.ed-open) .bug-fab{display:none
   <button class="btn btn-secondary" id="histClear" onclick="clearHistory()">Очистить историю</button>
 </div>
 
+<script>
+var AI_PATHS={
+ gear:'<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+ reset:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+ plus:'<path d="M5 12h14"/><path d="M12 5v14"/>',
+ up:'<path d="M4 14.9A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.24"/><g class="ai-m"><path d="M12 12v9"/><path d="m16 16-4-4-4 4"/></g>',
+ down:'<path d="M4 14.9A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.24"/><g class="ai-m"><path d="M12 12v9"/><path d="m8 17 4 4 4-4"/></g>',
+ trash:'<g class="ai-m"><path d="M3 6h18"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></g><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M10 11v6"/><path d="M14 11v6"/>'
+};
+function aiSvg(name,gap){return '<svg class="ai ai-'+name+(gap?' ai-gap':'')+'" viewBox="0 0 24 24" aria-hidden="true">'+AI_PATHS[name]+'</svg>';}
+/* значок по подписи кнопки, собранной кодом */
+function aiLabel(b){
+  var t=b.textContent,name=null;
+  if(t.charAt(0)==='＋'){name='plus';t=t.slice(1).replace(/^\s+/,'');}
+  else if(t==='Из облака')name='down';
+  else if(/в корзину$/i.test(t))name='trash';
+  if(!name)return;
+  b.textContent=t?' '+t:'';
+  b.insertAdjacentHTML('afterbegin',aiSvg(name,false));
+}
+document.querySelectorAll('i[data-ai]').forEach(function(i){
+  var n=i.getAttribute('data-ai'),gap=i.nextSibling&&i.nextSibling.textContent.charAt(0)!==' ';
+  i.outerHTML=aiSvg(n,gap);
+});
+document.addEventListener('pointerdown',function(e){
+  var b=e.target.closest&&e.target.closest('button'),svg=b&&!b.disabled&&b.querySelector('svg.ai');
+  if(!svg)return;
+  svg.classList.remove('ai-play');void svg.getBoundingClientRect();svg.classList.add('ai-play');
+},true);
+</script>
 <script>
 var ICON_D='<svg viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="26" width="48" height="30" rx="3" stroke="#cdd8e6"/><circle cx="32" cy="43" r="10" stroke="#8fa4c0" /><path d="M32 5v22" stroke="#cdd8e6" /><circle cx="32" cy="32" r="3" stroke="#cdd8e6" fill="#cdd8e6"/></svg>';
 var ICON_DM='<svg viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="48" width="48" height="9" rx="2" stroke="#cdd8e6"/><rect x="20" y="30" width="24" height="18" rx="2" stroke="#cdd8e6"/><path d="M32 5v16" stroke="#cdd8e6" /><circle cx="32" cy="25" r="4" stroke="#cdd8e6" /></svg>';
@@ -4327,7 +4380,7 @@ async function partsApi(action,params){
     throw e;
   }
 }
-function partsButton(text,cls,handler){var b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.onclick=handler;return b;}
+function partsButton(text,cls,handler){var b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;aiLabel(b);b.onclick=handler;return b;}
 // Поле ввода названия: save(value) возвращает true, когда форму можно убрать
 function partsInputForm(box,value,placeholder,okText,save,allowEmpty){
   box.innerHTML='';
@@ -5919,7 +5972,7 @@ function cloudModal(title,fullscreen){
 function cloudButtons(box,list){
   var wrap=cloudEl('div','cloud-choice');
   list.forEach(function(x){
-    var b=cloudEl('button',x.primary?'primary':'',x.text);b.type='button';b.onclick=x.run;wrap.appendChild(b);
+    var b=cloudEl('button',x.primary?'primary':'',x.text);b.type='button';aiLabel(b);b.onclick=x.run;wrap.appendChild(b);
   });
   box.appendChild(wrap);
 }
@@ -6454,6 +6507,7 @@ function cloudSheetClose(){var s=document.getElementById('cloudSheet');if(s)s.re
 function cloudSourceSheet(fromCloud,fromPhone){
   var sh=cloudSheet('Открыть программу','<div class="gc-zero-grid"><button type="button">Из облака</button><button type="button">С телефона</button></div>');
   var b=sh.querySelectorAll('.gc-zero-grid button');
+  aiLabel(b[0]);
   b[0].onclick=function(){cloudSheetClose();fromCloud();};
   b[1].onclick=function(){cloudSheetClose();fromPhone();};
 }
@@ -11291,7 +11345,7 @@ function gcEdTabsRender(){
     var canX=!(lone&&!tabsNonEmpty(f));
     return '<span class="gc-tab'+(i===(gc.edTab||0)?' sel':'')+(multi&&i===(gc.act||0)?' act':'')+(canX?'':' nox')+'"><button type="button" class="tb" onclick="gcEdTabShow('+i+')">'+esc(gcTabLabel(f,i))+'</button>'
       +(canX?'<button type="button" class="tx" aria-label="Закрыть вкладку" onclick="gcEdTabClose('+i+')">✕</button>':'')+'</span>';
-  }).join('')+'<button type="button" class="gc-tabplus" aria-label="Новая вкладка" onclick="gcEdTabAdd()">＋</button>'
+  }).join('')+'<button type="button" class="gc-tabplus" aria-label="Новая вкладка" onclick="gcEdTabAdd()">'+aiSvg('plus')+'</button>'
     +'<button type="button" class="gc-tabload" aria-label="Загрузить программу" onclick="gcEdTabsManageOpen()">⋯</button>';
   gcEdTabsDragInit(box);
   gcEdTabsInd(box);
@@ -12825,7 +12879,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.26',APP_DATE='11.12.2026';
+var APP_VERSION='v146.27',APP_DATE='11.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
@@ -13250,7 +13304,7 @@ if('serviceWorker' in navigator){
   function addClose(){if(add)add.hidden=true;}
   function addShow(title,items,back){
     addTitle.textContent=title;addList.textContent='';
-    items.forEach(function(it){var b=btn(null,null,it[1]);b.textContent=it[0];addList.appendChild(b);});
+    items.forEach(function(it){var b=btn(null,null,it[1]);b.textContent=it[0];aiLabel(b);addList.appendChild(b);});
     addBack.style.visibility=back?'visible':'hidden';addBack.onclick=back||null;
     add.hidden=false;
   }
@@ -13308,7 +13362,7 @@ if('serviceWorker' in navigator){
     var bar=el('div','lab-tabbar');
     bar.appendChild(btn('lab-back','‹',function(){gcBack();},'Назад'));
     strip=el('div','lab-strip');bar.appendChild(strip);
-    bar.appendChild(btn('lab-plus','＋',addStart,'Добавить программу или модель'));
+    var plus=btn('lab-plus','＋',addStart,'Добавить программу или модель');aiLabel(plus);bar.appendChild(plus);
     var bug=btn('lab-bug',null,function(){bugOpen();},'Записать баг');var fab=$('bugFab');if(fab)bug.innerHTML=fab.innerHTML;bar.appendChild(bug);
     root.insertBefore(bar,root.firstChild);
     addMake();
