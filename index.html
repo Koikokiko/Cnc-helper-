@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.28 | Claude Sonnet 5.5 | 12.12.2026 | По разбору дизайна: заголовок «Фрезерование» вместо «Фрезеровка отверстий»; подпись «Локальное хранилище» и подписи секций без капса и разрядки; «Загрузить в облако» вместо «Cloud»; под 3D Viewer на главном «Программа не открыта» вместо «Задач нет»; круглые кнопки шапки (баг, история) 44 px; строка «Память» 44 px по высоте. Экран 3D Viewer не менялся. Откат: ветка backup-v146-27-before-polish. Не проверено на iPhone.
   v146.27 | Claude | 11.12.2026 | Значки с анимацией по нажатию вместо символов: настройки, «Сначала»/«Отменить», «＋», «Из облака», «В облако», «В корзину»; предупреждение в «Сверить инструменты» покачивается при появлении. Всё встроено в index.html, без сторонних библиотек.
   v146.26 | Claude | 11.12.2026 | Обнуление: размеры в 3D-анимации переделаны (выносные от детали, размерная со стрелками, подпись не налезает на линии); у X/Y/Z вместо наклонной черты — размер по ходу щупа.
   v146.25 | GPT-6 | 10.12.2026 | Обнуление: добавлены пунктирные выноски для Z, X/Y, внутреннего диаметра D и бобышки D−; значения и направление берутся из параметров цикла, для D− показан отпуск зонда. G-код и траектории не менялись.
@@ -2549,6 +2550,14 @@ i[data-ai]{font-style:normal}
 .gc-ed-tlbad{animation:ai-shake .5s ease-in-out}
 @media (prefers-reduced-motion:reduce){.ai-play,.ai-play .ai-m,.gc-ed-tlbad{animation:none!important}}
 </style>
+<style id="v146-28-polish">
+/* v146.28: подписи секций без капса и разрядки (DESIGN.md), единый размер круглых кнопок шапки, крупнее строка «Память» */
+.section-title,.bug-list-title,.cloud-management-section,.ob-steps,.local-storage-label{text-transform:none!important;letter-spacing:0!important}
+.local-storage-label{font-size:.8rem;font-weight:600;opacity:1;margin:18px 4px 8px}
+.bug-fab,.hist-btn{width:44px!important;height:44px!important}
+.app-storage-btn{display:flex;align-items:center;justify-content:center;min-height:44px;font-size:.78rem;opacity:.85}
+body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));right:70px}
+</style>
 </head>
 <body>
 
@@ -2605,7 +2614,7 @@ i[data-ai]{font-style:normal}
     <div class="icon-box mi"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></div>
     <div>
       <div>3D Viewer</div>
-      <div id="viewerSub" style="font-size:0.78rem;color:var(--muted);margin-top:2px">Задач нет</div>
+      <div id="viewerSub" style="font-size:0.78rem;color:var(--muted);margin-top:2px">Программа не открыта</div>
     </div>
   </button>
 
@@ -2648,7 +2657,7 @@ i[data-ai]{font-style:normal}
       <button class="btn btn-secondary" type="button" onclick="cloudRefresh(true)">Обновить</button>
       <button class="btn btn-secondary" type="button" id="cloudSyncAllBtn" onclick="cloudSyncAll()" hidden>Обновить всё</button>
       <button class="btn btn-secondary" type="button" id="cloudManageBtn" onclick="cloudManagementOpen()">Управление диском</button>
-      <button class="btn btn-secondary" type="button" onclick="cloudChooseUpload()">Загрузить в Cloud</button>
+      <button class="btn btn-secondary" type="button" onclick="cloudChooseUpload()">Загрузить в облако</button>
     </div>
     <div class="cloud-setup-overlay" id="cloudSetup" hidden onclick="if(event.target===this)cloudSetupToggle()">
       <div class="cloud-setup-card" role="dialog" aria-modal="true" aria-labelledby="cloudSetupTitle">
@@ -2702,7 +2711,7 @@ i[data-ai]{font-style:normal}
     <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 12.5h8M8 16h5"/></svg></div>
     <div><div>Детали</div><div style="font-size:.78rem;color:var(--muted);margin-top:2px">Карточки деталей и установок</div></div>
   </button>
-  <div class="local-storage-label">LOCAL STORAGE</div>
+  <div class="local-storage-label">Локальное хранилище</div>
   <button class="menu-btn" type="button" onclick="go('programDocs')">
     <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="m8 8 2 2-2 2M12 12h4M8 16h8"/></svg></div>
     <div><div>Программы</div><div style="font-size:.78rem;color:var(--muted);margin-top:2px">Сохранённые программы ЧПУ</div></div>
@@ -3020,7 +3029,7 @@ i[data-ai]{font-style:normal}
 <div class="screen" id="millHeader">
   <button class="back" onclick="go('home')">← Назад</button>
   <nav class="mill-tabs" aria-label="Операция фрезерования"><button type="button" aria-current="page" class="on" onclick="millTab('hole')">Отверстия</button><button type="button" onclick="millTab('face')">Плоскость</button><button type="button" onclick="millTab('drill')">Сверление</button></nav>
-  <header><h1>Фрезеровка отверстий</h1><p>Параметры инструмента и обработки</p></header>
+  <header><h1>Фрезерование</h1><p>Параметры инструмента и обработки</p></header>
 
   <div class="card">
     <div class="section-title">Инструмент</div>
@@ -12615,7 +12624,7 @@ function gcViewerSubUpdate(){
     if(!name&&t.trim())name='Программа загружена';
   }catch(e){}
   if(n>1)name=(name?name+' · ':'')+'вкладок: '+n;
-  el.textContent=name||'Задач нет';
+  el.textContent=name||'Программа не открыта';
 }
 function gcOpenViewer(){
   gc.back='home';
@@ -12879,9 +12888,9 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.27',APP_DATE='11.12.2026';
+var APP_VERSION='v146.28',APP_DATE='12.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
-var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезеровка отверстий',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
+var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
 function bugSave(a){try{localStorage.setItem(BUG_KEY,JSON.stringify(a));return true;}catch(e){try{gcToast('Не удалось сохранить запись',4000);}catch(_){}return false;}}
 function bugNextId(){var n=0;try{n=+localStorage.getItem(BUG_N)||0;}catch(e){}n++;try{localStorage.setItem(BUG_N,String(n));}catch(e){}return 'B'+n;}
