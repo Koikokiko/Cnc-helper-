@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.32 | Claude Sonnet 5.5 | 12.12.2026 | Список инструментов: сначала инструмент (тип и Ø), операция одной строкой; линии между разными инструментами; крупнее стрелка раскрытия; список не заходит под строку состояния. Откат: ветка backup-v146-31-before-compact.
   v146.31 | Claude Sonnet 5.5 | 12.12.2026 | 3D Viewer: в списке инструментов повторы подряд объединены, ▶ слева — только этот инструмент и стоп, « » — соседний инструмент, точка замечаний, отметка отработанных. Плавность: траектория рисуется слоями и не перерисовывается каждый кадр; при выбранных инструментах положение интерполируется. Откат: ветка backup-v146-30-before-smooth. Не проверено на iPhone.
   v146.30 | Claude Sonnet 5.5 | 12.12.2026 | 3D Viewer: вместо чипов инструментов — кнопка с активным инструментом и список вызовов (▶ — пуск с вызова до конца, галочки — только выбранные). Исправлено проигрывание выбранных вызовов повторяющегося T. Цвета проходов не менялись. Откат: ветка backup-v146-29-before-toollist. Не проверено на iPhone.
   v146.29 | Claude Sonnet 5.5 | 12.12.2026 | «Расставить M0»: все вызовы в порядке программы с комментариями, подряд идущие вызовы одного T — выпадающим списком; галочка = /M0, где M0 не было — добавляется; удаления M0 нет. Откат: ветка backup-v146-28-before-m0. Не проверено на iPhone.
@@ -2563,7 +2564,11 @@ body[data-screen="gcodeView"]:not(.gc-fs-on):not(.ed-open) .bug-fab{display:none
 .gc-tm-row.cur{background:#24272d}
 .gc-tm-txt{flex:1;min-width:0;min-height:52px;display:flex;flex-direction:column;justify-content:center;padding:4px 0}
 .gc-tm-row b{display:flex;align-items:center;gap:8px;font-size:14px}
-.gc-tm-row em{display:block;font-style:normal;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.gc-tm-row em{display:block;font-style:normal;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gc-tm-row b span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gc-tm-row.child b span{white-space:normal;overflow-wrap:anywhere}
+.gc-tm-list > .gc-tm-row{border-radius:0;border-top:1px solid #454a53}
+.gc-tm-list > .gc-tm-row:first-child{border-top:0}
 .gc-tm-row b u{width:7px;height:7px;border-radius:50%;text-decoration:none;background:#d8b36a}
 .gc-tm-row b u.err{background:#dc8585}
 .gc-tm-row b s{text-decoration:none;color:#70c7a2;font-size:13px}
@@ -2573,7 +2578,7 @@ body[data-screen="gcodeView"]:not(.gc-fs-on):not(.ed-open) .bug-fab{display:none
 .gc-tool-menu .gc-tm-chk{flex:0 0 44px;width:44px;height:44px;margin:0;display:flex;align-items:center;justify-content:center}
 .gc-tool-menu .gc-tm-chk input{width:22px;height:22px;min-height:0;margin:0;padding:0}
 .gc-tool-menu .gc-tm-go{flex:0 0 44px;width:44px;height:44px;min-height:44px;padding:0;border-radius:999px;border:1px solid var(--line);background:#1b1d21;color:#f4f5f7;font-size:13px}
-.gc-tool-menu .gc-tm-open{flex:0 0 32px;width:32px;height:44px;padding:0;border:0;background:transparent;color:var(--muted);font-size:13px}
+.gc-tool-menu .gc-tm-open{flex:0 0 44px;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--text);font-size:24px;line-height:1}
 #gcodeView .cnc3d-card > .gc-tools button.gc-tool-step,#gcodeView .gc-tools-fs button.gc-tool-step{flex:0 0 44px;width:44px;min-width:44px;min-height:44px;padding:0;border-radius:999px;border:1px solid var(--line);background:#1b1d21;color:var(--text);font-size:18px;box-shadow:none}
 #gcodeView .gc-tool-step:disabled{opacity:.35}
 .gc-tool-menu .gc-tm-done{flex:none;width:100%;min-height:44px;margin-top:6px;border:0;border-radius:999px;background:#e8e9eb;color:#111214;font-weight:700;font-size:14px}
@@ -8462,6 +8467,17 @@ function gcToolCalls(){
 }
 function gcSelCount(){return Object.keys(gc.toolSegSet||{}).length;}
 function gcCallText(o){return o?(o.name||o.toolStr||''):'';}
+// Что это за инструмент: первый комментарий у смены, где распознан тип («MILL_D4_…» → «фреза Ø4»).
+function gcCallTool(o){
+  var L=gc.lines||[],j,q;
+  if(!o||!(o.line>0))return '';
+  for(j=o.line;j<L.length&&j<=o.line+10;j++){
+    if(j>o.line&&/M0*6(?!\d)/.test(String(L[j]).replace(/\([^)]*\)/g,'')))break;
+    var cm=gcToolComments(L[j]);
+    for(q=0;q<cm.length;q++){var pi=gcToolParseComment(cm[q]);if(pi&&pi.type)return pi.label;}
+  }
+  return '';
+}
 function gcRenderToolChips(){
   gc.calls=gc.pts.length?gcToolCalls():[];
   ['gcToolChips','gcToolChipsFs'].forEach(function(id){
@@ -8499,7 +8515,7 @@ function gcToolMenuOpen(anchor){
     go.setAttribute('aria-label','Отработать только T'+items[0].tool);
     go.onclick=function(){gcPlayOnly(ids);};
     var txt=document.createElement('div');txt.className='gc-tm-txt';
-    var head=document.createElement('b');head.textContent=title;
+    var head=document.createElement('b'),nm=document.createElement('span');nm.textContent=title;head.appendChild(nm);
     var mk=ids.reduce(function(m,i){return Math.max(m,marks[i]||0);},0);
     if(mk){var dot=document.createElement('u');dot.className=mk>1?'err':'warn';dot.title='Есть замечания';head.appendChild(dot);}
     if(row.classList.contains('done')){var ok=document.createElement('s');ok.textContent='✓';ok.title='Отработан';head.appendChild(ok);}
@@ -8519,7 +8535,9 @@ function gcToolMenuOpen(anchor){
   runs.forEach(function(run){
     var many=run.length>1,names=[];
     run.forEach(function(o){var t=gcCallText(o);if(t&&names.indexOf(t)<0)names.push(t);});
-    var h=makeRow(run,'T'+run[0].tool,many?names.join(', '):subOf(run[0]),false);
+    var kind='';
+    run.some(function(o){kind=gcCallTool(o);return !!kind;});
+    var h=makeRow(run,'T'+run[0].tool+(kind?' · '+kind:''),many?names[0]||'':subOf(run[0]),false);
     list.appendChild(h.row);
     if(!many)return;
     var kids=document.createElement('div');kids.className='gc-tm-kids';
@@ -8541,7 +8559,7 @@ function gcToolMenuOpen(anchor){
   var vw=window.innerWidth,mw=Math.min(vw-16,Math.max(r.width,330));
   m.style.left=Math.max(8,Math.min(r.left,vw-8-mw))+'px';m.style.width=mw+'px';
   if(down){m.style.top=(r.bottom+6)+'px';}else{m.style.bottom=(vh-r.top+6)+'px';}
-  m.style.maxHeight=Math.max(180,(down?vh-r.bottom:r.top)-16)+'px';
+  m.style.maxHeight=Math.max(180,Math.min(vh*0.62,(down?vh-r.bottom:r.top-gcSafeTop())-16))+'px';
   var c=list.querySelector('.cur');if(c)list.scrollTop=Math.max(0,c.offsetTop-list.clientHeight/2);
 }
 // Замечания по вызовам: 1 — предупреждение, 2 — ошибка.
@@ -8610,7 +8628,7 @@ function gcUpdateToolChips(){
   var seq=gcCurrentToolSeqIdx(),n=(gc.toolFilter!=null&&!gc.solo)?gcSelCount():0;
   var key=seq+':'+n;if(gc.curChip===key)return;gc.curChip=key;
   var o=calls[Math.max(0,Math.min(calls.length-1,seq))];
-  var text='T'+o.tool+(gcCallText(o)?' · '+gcCallText(o):'')+(n?' (выбрано '+n+')':'');
+  var kind=gcCallTool(o),text='T'+o.tool+(kind?' · '+kind:'')+(n?' (выбрано '+n+')':'')+(gcCallText(o)?' · '+gcCallText(o):'');
   [].forEach.call(document.querySelectorAll('.gc-tool-pick span'),function(el){el.textContent=text;});
   [].forEach.call(document.querySelectorAll('#gcToolMenu .gc-tm-row'),function(r){r.classList.toggle('cur',r.dataset.seqs.indexOf(','+seq+',')>=0);});
   var first=+o.tool,lo=seq,hi=seq;while(lo>0&&+calls[lo-1].tool===first)lo--;while(hi<calls.length-1&&+calls[hi+1].tool===first)hi++;
@@ -11273,7 +11291,7 @@ function gcDrawHud(ctx,p0,curM,W){
   var put=function(txt,x,y,col,font,al){ctx.font=font||'11px -apple-system, sans-serif';ctx.textAlign=al||'left';ctx.strokeText(txt,x,y);ctx.fillStyle=col;ctx.fillText(txt,x,y);};
   if(gc.modelOnly){put('Модель: '+((gc.model&&gc.model.name)||''),10,18+hy,'#d7e3f0');}
   else{
-    var sparts=[];if(p0.tool){var tinf=gcToolInfoAt(p0.line,p0.tool);sparts.push('T'+p0.tool+(tinf?' · '+tinf.label:''));}if(p0.s>0)sparts.push('S'+Math.round(p0.s));sparts.push(p0.rapid?'быстрый ход':'F'+Math.round((p0.f||0)*10)/10);if(gcAxis.on&&p0.a!==undefined)sparts.push((gcAxis.letter||'A')+(Math.round(p0.a*10)/10)+'°');
+    var sparts=[];if(p0.tool){var kind=gcCallTool((gc.calls||[])[gcCurrentToolSeqIdx()]);sparts.push('T'+p0.tool+(kind?' · '+kind:''));}if(p0.s>0)sparts.push('S'+Math.round(p0.s));sparts.push(p0.rapid?'быстрый ход':'F'+Math.round((p0.f||0)*10)/10);if(gcAxis.on&&p0.a!==undefined)sparts.push((gcAxis.letter||'A')+(Math.round(p0.a*10)/10)+'°');
     put(sparts.join(' · '),10,18+hy,'#e6eef7');
     var ltxt=(gc.lines[p0.line]||'');if(ltxt.length>46)ltxt=ltxt.slice(0,45)+'…';
     put('Строка '+(p0.line+1)+': '+ltxt,10,34+hy,'#c3d1e1');
@@ -12982,7 +13000,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.31',APP_DATE='12.12.2026';
+var APP_VERSION='v146.32',APP_DATE='12.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
