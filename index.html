@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.33 | Claude Sonnet 5.5 | 12.12.2026 | Исправлено: после пуска выбранного инструмента и «Дальше по программе» не рисовались проходы следующих инструментов. Слои траектории перестраиваются после возврата в приложение. Откат: ветка backup-v146-32-before-passfix.
   v146.32 | Claude Sonnet 5.5 | 12.12.2026 | Список инструментов: сначала инструмент (тип и Ø), операция одной строкой; линии между разными инструментами; крупнее стрелка раскрытия; список не заходит под строку состояния. Откат: ветка backup-v146-31-before-compact.
   v146.31 | Claude Sonnet 5.5 | 12.12.2026 | 3D Viewer: в списке инструментов повторы подряд объединены, ▶ слева — только этот инструмент и стоп, « » — соседний инструмент, точка замечаний, отметка отработанных. Плавность: траектория рисуется слоями и не перерисовывается каждый кадр; при выбранных инструментах положение интерполируется. Откат: ветка backup-v146-30-before-smooth. Не проверено на iPhone.
   v146.30 | Claude Sonnet 5.5 | 12.12.2026 | 3D Viewer: вместо чипов инструментов — кнопка с активным инструментом и список вызовов (▶ — пуск с вызова до конца, галочки — только выбранные). Исправлено проигрывание выбранных вызовов повторяющегося T. Цвета проходов не менялись. Откат: ветка backup-v146-29-before-toollist. Не проверено на iPhone.
@@ -8351,7 +8352,7 @@ function gcCallKey(p){return p.tool+'#'+(p.call||0);}
 function gcColor(g){if(g.rapid)return 'rgb(148,163,184)';var i=gc.tools.indexOf(g.tool);return GC_COLORS[(i<0?0:i)%GC_COLORS.length];}   // цвет зависит только от номера T: повторы одного T — тот же цвет
 // Выбраны отдельные вызовы инструмента (долгое нажатие) — подсвечиваем только их диапазоны.
 function gcInSeg(a,b){
-  var R=gc.toolSegRanges;if(!R||!R.length)return true;
+  var R=gc.toolSegRanges;if(gc.toolFilter==null||!R||!R.length)return true;
   for(var i=0;i<R.length;i++){if(a<=R[i].b&&b>=R[i].a)return true;}
   return false;
 }
@@ -8562,6 +8563,7 @@ function gcToolMenuOpen(anchor){
   m.style.maxHeight=Math.max(180,Math.min(vh*0.62,(down?vh-r.bottom:r.top-gcSafeTop())-16))+'px';
   var c=list.querySelector('.cur');if(c)list.scrollTop=Math.max(0,c.offsetTop-list.clientHeight/2);
 }
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&gc._layers){gc._layers=null;try{gcDraw();}catch(e){}}});
 // Замечания по вызовам: 1 — предупреждение, 2 — ошибка.
 function gcCallMarks(){
   var m={};gcGroupMeta();
@@ -11017,7 +11019,7 @@ function gcAfterSelEnd(){
 }
 function gcContinueAll(){
   var keepT=(gc.pts[gcCursor()]||{t:0}).t;
-  gc.toolFilter=null;gc.toolSet={};gc.stepIdx=-1;gc.last=0;
+  gc.toolFilter=null;gc.toolSet={};gc.toolSegSet=null;gc.toolSegRanges=null;gc.solo=false;gc.curChip=null;gc.stepIdx=-1;gc.last=0;
   gcRebuildFilter();
   gc.progress=gc.total>0?Math.min(1,keepT/gc.total):1;
   gcRenderToolChips();
@@ -11877,7 +11879,7 @@ function gcEdRunFromT(){
   var idx=P.length-1,k;
   for(k=0;k<P.length;k++){if(P[k].line>=gl){idx=k;break;}}
   gc.playing=false;cancelAnimationFrame(gc.raf);
-  if(gc.toolFilter!=null){gc.toolFilter=null;gc.toolSet={};gcRebuildFilter();gcRenderToolChips();}
+  if(gc.toolFilter!=null){gc.toolFilter=null;gc.toolSet={};gc.toolSegSet=null;gc.toolSegRanges=null;gc.solo=false;gcRebuildFilter();gcRenderToolChips();}
   gc.progress=gc.total>0?Math.min(1,P[idx].t/gc.total):0;
   gc.stepIdx=-1;gc.last=0;
   if(gc.progress>=1){gcPlayLabel();gcDraw();return;}
@@ -13000,7 +13002,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.32',APP_DATE='12.12.2026';
+var APP_VERSION='v146.33',APP_DATE='12.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
