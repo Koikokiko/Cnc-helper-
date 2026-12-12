@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.31 | Claude Sonnet 5.5 | 12.12.2026 | 3D Viewer: в списке инструментов повторы подряд объединены, ▶ слева — только этот инструмент и стоп, « » — соседний инструмент, точка замечаний, отметка отработанных. Плавность: траектория рисуется слоями и не перерисовывается каждый кадр; при выбранных инструментах положение интерполируется. Откат: ветка backup-v146-30-before-smooth. Не проверено на iPhone.
   v146.30 | Claude Sonnet 5.5 | 12.12.2026 | 3D Viewer: вместо чипов инструментов — кнопка с активным инструментом и список вызовов (▶ — пуск с вызова до конца, галочки — только выбранные). Исправлено проигрывание выбранных вызовов повторяющегося T. Цвета проходов не менялись. Откат: ветка backup-v146-29-before-toollist. Не проверено на iPhone.
   v146.29 | Claude Sonnet 5.5 | 12.12.2026 | «Расставить M0»: все вызовы в порядке программы с комментариями, подряд идущие вызовы одного T — выпадающим списком; галочка = /M0, где M0 не было — добавляется; удаления M0 нет. Откат: ветка backup-v146-28-before-m0. Не проверено на iPhone.
   v146.28 | Claude Sonnet 5.5 | 12.12.2026 | По разбору дизайна: заголовок «Фрезерование» вместо «Фрезеровка отверстий»; подпись «Локальное хранилище» и подписи секций без капса и разрядки; «Загрузить в облако» вместо «Cloud»; под 3D Viewer на главном «Программа не открыта» вместо «Задач нет»; круглые кнопки шапки (баг, история) 44 px; строка «Память» 44 px по высоте. Экран 3D Viewer не менялся. Откат: ветка backup-v146-27-before-polish. Не проверено на iPhone.
@@ -2560,12 +2561,21 @@ body[data-screen="gcodeView"]:not(.gc-fs-on):not(.ed-open) .bug-fab{display:none
 .gc-tool-menu .gc-tm-all{flex:none;width:100%;min-height:44px;text-align:left;padding:0 12px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:inherit;font-size:14px;font-weight:650}
 .gc-tm-row{display:flex;align-items:center;gap:8px;border-radius:12px;padding:0 4px 0 8px}
 .gc-tm-row.cur{background:#24272d}
-.gc-tool-menu .gc-tm-row label{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:52px;margin:0;padding:4px 0}
-.gc-tool-menu .gc-tm-row input{flex:0 0 22px;width:22px;height:22px;min-height:0;margin:0;padding:0}
-.gc-tm-row label span{min-width:0;display:block}
-.gc-tm-row b{display:block;font-size:14px}
+.gc-tm-txt{flex:1;min-width:0;min-height:52px;display:flex;flex-direction:column;justify-content:center;padding:4px 0}
+.gc-tm-row b{display:flex;align-items:center;gap:8px;font-size:14px}
 .gc-tm-row em{display:block;font-style:normal;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.gc-tm-row b u{width:7px;height:7px;border-radius:50%;text-decoration:none;background:#d8b36a}
+.gc-tm-row b u.err{background:#dc8585}
+.gc-tm-row b s{text-decoration:none;color:#70c7a2;font-size:13px}
+.gc-tm-row.done .gc-tm-txt b,.gc-tm-row.done .gc-tm-txt em{opacity:.65}
+.gc-tm-row.child{padding-left:28px}
+.gc-tm-row.child b{font-size:13px;font-weight:600}
+.gc-tool-menu .gc-tm-chk{flex:0 0 44px;width:44px;height:44px;margin:0;display:flex;align-items:center;justify-content:center}
+.gc-tool-menu .gc-tm-chk input{width:22px;height:22px;min-height:0;margin:0;padding:0}
 .gc-tool-menu .gc-tm-go{flex:0 0 44px;width:44px;height:44px;min-height:44px;padding:0;border-radius:999px;border:1px solid var(--line);background:#1b1d21;color:#f4f5f7;font-size:13px}
+.gc-tool-menu .gc-tm-open{flex:0 0 32px;width:32px;height:44px;padding:0;border:0;background:transparent;color:var(--muted);font-size:13px}
+#gcodeView .cnc3d-card > .gc-tools button.gc-tool-step,#gcodeView .gc-tools-fs button.gc-tool-step{flex:0 0 44px;width:44px;min-width:44px;min-height:44px;padding:0;border-radius:999px;border:1px solid var(--line);background:#1b1d21;color:var(--text);font-size:18px;box-shadow:none}
+#gcodeView .gc-tool-step:disabled{opacity:.35}
 .gc-tool-menu .gc-tm-done{flex:none;width:100%;min-height:44px;margin-top:6px;border:0;border-radius:999px;background:#e8e9eb;color:#111214;font-weight:700;font-size:14px}
 .gc-tool-menu .gc-tm-done[hidden]{display:none}
 </style>
@@ -8325,7 +8335,7 @@ function gcGroupMeta(){
   gc._gmFor=gc.groups;gc._gmLen=gc.pts.length;
   var P=gc.pts,seqAt=new Int32Array(P.length),last=null,idx=-1,i;
   for(i=0;i<P.length;i++){var t=P[i].tool;if(t!=null&&t!==''&&gcCallKey(P[i])!==last){idx++;last=gcCallKey(P[i]);}seqAt[i]=Math.max(0,idx);}
-  gc._seqAt=seqAt;
+  gc._seqAt=seqAt;gc._pathVer=(gc._pathVer||0)+1;
   gc.groups.forEach(function(g){g.seq=seqAt[Math.min(P.length-1,g.a)]||0;});
   // чип инструмента = подряд идущие вызовы одного T (так же, как в полосе чипов)
   var sq=gc.toolSeq||[],ro=[],r=-1;
@@ -8462,7 +8472,8 @@ function gcRenderToolChips(){
     b.setAttribute('aria-haspopup','true');
     b.innerHTML='<span></span><i aria-hidden="true">▾</i>';
     b.onclick=function(e){e.stopPropagation();if(document.getElementById('gcToolMenu'))gcChipDropClose();else gcToolMenuOpen(b);};
-    box.appendChild(b);
+    var arrow=function(dir,sign,label){var x=document.createElement('button');x.type='button';x.className='gc-tool-step';x.textContent=sign;x.dataset.dir=dir;x.setAttribute('aria-label',label);x.onclick=function(e){e.stopPropagation();gcChipDropClose();gcToolJump(dir);};return x;};
+    box.appendChild(arrow(-1,'«','Предыдущий инструмент'));box.appendChild(b);box.appendChild(arrow(1,'»','Следующий инструмент'));
   });
   gc.curChip=null;gcUpdateToolChips();
   try{gcRenderWcsChips();}catch(e){}
@@ -8473,30 +8484,55 @@ function gcToolMenuOpen(anchor){
   var m=document.createElement('div');m.id='gcToolMenu';m.className='gc-tool-menu';
   var list=document.createElement('div');list.className='gc-tm-list';
   var all=document.createElement('button');all.type='button';all.className='gc-tm-all';all.textContent='Все инструменты';
-  all.onclick=function(){gcChipDropClose();gc.toolSegSet=null;gcSetToolFilter(null);};
-  var cur=gcCurrentToolSeqIdx();
-  calls.forEach(function(o){
-    var row=document.createElement('div');row.className='gc-tm-row';row.dataset.seq=o.seqIdx;
-    if(o.seqIdx===cur)row.classList.add('cur');
-    var lab=document.createElement('label');
-    var cb=document.createElement('input');cb.type='checkbox';cb.checked=!!(gc.toolSegSet&&gc.toolSegSet[o.seqIdx]);
-    var txt=document.createElement('span');
-    var head=document.createElement('b');head.textContent='T'+o.tool+(o.ang!=null?' · '+(gcAxis.letter||'A')+(Math.round(o.ang*10)/10):'');
-    var sub=document.createElement('em');sub.textContent=gcCallText(o)+(o.line>0?(gcCallText(o)?' · ':'')+'стр. '+(o.line+1):'');
-    txt.appendChild(head);txt.appendChild(sub);lab.appendChild(cb);lab.appendChild(txt);
-    cb.onchange=function(){
-      if(!gc.toolSegSet)gc.toolSegSet={};
-      if(cb.checked)gc.toolSegSet[o.seqIdx]=true;else delete gc.toolSegSet[o.seqIdx];
-      gcApplySegSet();foot();
-    };
+  all.onclick=function(){gcChipDropClose();gc.toolSegSet=null;gc.solo=false;gcSetToolFilter(null);};
+  var cur=gcCurrentToolSeqIdx(),marks=gcCallMarks();
+  // подряд идущие вызовы одного T — одна строка, вызовы внутри раскрываются
+  var runs=[];calls.forEach(function(o){var r=runs[runs.length-1];if(r&&+r[0].tool===+o.tool)r.push(o);else runs.push([o]);});
+  var boxes=[];
+  function sync(){boxes.forEach(function(x){var n=x.ids.filter(function(i){return !gc.solo&&gc.toolSegSet&&gc.toolSegSet[i];}).length;x.cb.checked=n===x.ids.length;x.cb.indeterminate=n>0&&n<x.ids.length;});foot();}
+  function makeRow(items,title,subText,child){
+    var ids=items.map(function(o){return o.seqIdx;});
+    var row=document.createElement('div');row.className='gc-tm-row'+(child?' child':'');row.dataset.seqs=','+ids.join(',')+',';
+    if(ids.indexOf(cur)>=0)row.classList.add('cur');
+    if(ids.every(function(i){return gc.done&&gc.done[i];}))row.classList.add('done');
     var go=document.createElement('button');go.type='button';go.className='gc-tm-go';go.textContent='▶';
-    go.setAttribute('aria-label','Запустить с T'+o.tool);
-    go.onclick=function(){gcPlayFrom(o.seqIdx);};
-    row.appendChild(lab);row.appendChild(go);list.appendChild(row);
+    go.setAttribute('aria-label','Отработать только T'+items[0].tool);
+    go.onclick=function(){gcPlayOnly(ids);};
+    var txt=document.createElement('div');txt.className='gc-tm-txt';
+    var head=document.createElement('b');head.textContent=title;
+    var mk=ids.reduce(function(m,i){return Math.max(m,marks[i]||0);},0);
+    if(mk){var dot=document.createElement('u');dot.className=mk>1?'err':'warn';dot.title='Есть замечания';head.appendChild(dot);}
+    if(row.classList.contains('done')){var ok=document.createElement('s');ok.textContent='✓';ok.title='Отработан';head.appendChild(ok);}
+    var sub=document.createElement('em');sub.textContent=subText;txt.appendChild(head);txt.appendChild(sub);
+    var lab=document.createElement('label');lab.className='gc-tm-chk';
+    var cb=document.createElement('input');cb.type='checkbox';cb.setAttribute('aria-label','Выбрать T'+items[0].tool);
+    cb.onchange=function(){
+      if(!gc.toolSegSet||gc.solo)gc.toolSegSet={};gc.solo=false;
+      ids.forEach(function(i){if(cb.checked)gc.toolSegSet[i]=true;else delete gc.toolSegSet[i];});
+      gcApplySegSet();sync();
+    };
+    boxes.push({cb:cb,ids:ids});lab.appendChild(cb);
+    row.appendChild(go);row.appendChild(txt);row.appendChild(lab);
+    return {row:row,txt:txt};
+  }
+  function subOf(o){var t=gcCallText(o);return (o.ang!=null?(gcAxis.letter||'A')+(Math.round(o.ang*10)/10)+' · ':'')+t+(o.line>0?(t?' · ':'')+'стр. '+(o.line+1):'');}
+  runs.forEach(function(run){
+    var many=run.length>1,names=[];
+    run.forEach(function(o){var t=gcCallText(o);if(t&&names.indexOf(t)<0)names.push(t);});
+    var h=makeRow(run,'T'+run[0].tool,many?names.join(', '):subOf(run[0]),false);
+    list.appendChild(h.row);
+    if(!many)return;
+    var kids=document.createElement('div');kids.className='gc-tm-kids';
+    run.forEach(function(o){kids.appendChild(makeRow([o],gcCallText(o)||'T'+o.tool,(o.ang!=null?(gcAxis.letter||'A')+(Math.round(o.ang*10)/10)+' · ':'')+'стр. '+(o.line+1),true).row);});
+    var open=run.some(function(o){return o.seqIdx===cur;});kids.hidden=!open;
+    var tg=document.createElement('button');tg.type='button';tg.className='gc-tm-open';tg.textContent=open?'▴':'▾';
+    tg.setAttribute('aria-label','Показать вызовы');tg.setAttribute('aria-expanded',String(open));
+    var flip=function(){kids.hidden=!kids.hidden;tg.textContent=kids.hidden?'▾':'▴';tg.setAttribute('aria-expanded',String(!kids.hidden));};
+    tg.onclick=flip;h.txt.onclick=flip;h.row.insertBefore(tg,h.row.lastChild);list.appendChild(kids);
   });
   var done=document.createElement('button');done.type='button';done.className='gc-tm-done';done.onclick=gcChipDropClose;
-  function foot(){var n=gcSelCount();done.hidden=!n;done.textContent='Готово · выбрано '+n;}
-  foot();
+  function foot(){var n=gc.solo?0:gcSelCount();done.hidden=!n;done.textContent='Готово · выбрано '+n;}
+  sync();
   m.appendChild(all);m.appendChild(list);m.appendChild(done);
   m.addEventListener('click',function(e){e.stopPropagation();});
   document.body.appendChild(m);
@@ -8508,22 +8544,31 @@ function gcToolMenuOpen(anchor){
   m.style.maxHeight=Math.max(180,(down?vh-r.bottom:r.top)-16)+'px';
   var c=list.querySelector('.cur');if(c)list.scrollTop=Math.max(0,c.offsetTop-list.clientHeight/2);
 }
-// Пуск с выбранного вызова и до конца программы.
-function gcPlayFrom(seq){
+// Замечания по вызовам: 1 — предупреждение, 2 — ошибка.
+function gcCallMarks(){
+  var m={};gcGroupMeta();
+  gcShownIssues().forEach(function(it){var i=gc._seqAt[it.idx];if(i!=null)m[i]=Math.max(m[i]||0,it.sev==='error'?2:1);});
+  return m;
+}
+// Отработать только эти вызовы и остановиться; дальше — кнопкой «Дальше по программе».
+function gcPlayOnly(ids){
   gcChipDropClose();
-  var P=gc.pts,i,idx=-1,last=null,at=-1;
-  for(i=0;i<P.length;i++){
-    var t=P[i].tool;
-    if(t!=null&&t!==''&&gcCallKey(P[i])!==last){idx++;last=gcCallKey(P[i]);if(idx===seq){at=i;break;}}
-  }
-  if(at<0||!(gc.total>0))return;
   gc.playing=false;cancelAnimationFrame(gc.raf);
-  gc.toolSegSet=null;gc.toolSegRanges=null;gc.toolSet={};gc.toolFilter=null;
+  gc.toolSegSet={};ids.forEach(function(i){gc.toolSegSet[i]=true;});gc.solo=true;
+  gcApplySegSet();gcToggle();
+}
+// Переход к соседнему инструменту (на паузе).
+function gcToolJump(dir){
+  var calls=gc.calls||[];if(!calls.length||!(gc.total>0))return;
+  var runs=[];calls.forEach(function(o){var r=runs[runs.length-1];if(r&&+r.tool===+o.tool)r.ids.push(o.seqIdx);else runs.push({tool:o.tool,ids:[o.seqIdx]});});
+  var cur=gcCurrentToolSeqIdx(),ri=0,i;for(i=0;i<runs.length;i++)if(runs[i].ids.indexOf(cur)>=0)ri=i;
+  var to=runs[ri+dir];if(!to)return;
+  gcGroupMeta();var at=gc._seqAt.indexOf(to.ids[0]);if(at<0)return;
+  gc.playing=false;cancelAnimationFrame(gc.raf);
+  gc.toolSegSet=null;gc.toolSegRanges=null;gc.toolSet={};gc.toolFilter=null;gc.solo=false;
   gcRebuildFilter();
-  gc.progress=Math.min(1,P[at].t/gc.total);gc.stepIdx=-1;gc.last=0;gc.showCur=false;
-  gcRenderToolChips();gcCodeBuild();
-  gc.playing=gc.progress<1;gcPlayLabel();gcDraw();
-  if(gc.playing)gc.raf=requestAnimationFrame(gcLoop);
+  gc.progress=Math.min(1,gc.pts[at].t/gc.total);gc.stepIdx=at;gc.last=0;gc.showCur=true;
+  gc.curChip=null;gcPlayLabel();gcCodeBuild();gcDraw();
 }
 function gcApplySegSet(){
   // фильтр: отмеченные вызовы + их номера T
@@ -8554,24 +8599,22 @@ function gcRebuildSegSetFilter(){
 
 // «Сейчас» — заливка и автопрокрутка к работающему инструменту; «выбран» — рамка (класс sel).
 function gcCurrentToolSeqIdx(){
-  // Индекс текущего инструмента в последовательности (схлопнутой), а не по номеру T
+  // Номер вызова инструмента в текущей точке (таблица строится один раз на программу)
   var P=gc.pts,upto=gcCursor();
   if(!P.length||!gc.toolSeq||!gc.toolSeq.length)return -1;
-  var last=null,idx=-1;
-  for(var i=0;i<=upto&&i<P.length;i++){
-    var t=P[i].tool;
-    if(t!=null&&t!==''&&gcCallKey(P[i])!==last){idx++;last=gcCallKey(P[i]);}
-  }
-  return idx;
+  gcGroupMeta();
+  return gc._seqAt[Math.min(upto,gc._seqAt.length-1)];
 }
 function gcUpdateToolChips(){
   var calls=gc.calls||[];if(!calls.length)return;
-  var seq=gcCurrentToolSeqIdx(),n=gc.toolFilter!=null?gcSelCount():0;
+  var seq=gcCurrentToolSeqIdx(),n=(gc.toolFilter!=null&&!gc.solo)?gcSelCount():0;
   var key=seq+':'+n;if(gc.curChip===key)return;gc.curChip=key;
   var o=calls[Math.max(0,Math.min(calls.length-1,seq))];
   var text='T'+o.tool+(gcCallText(o)?' · '+gcCallText(o):'')+(n?' (выбрано '+n+')':'');
   [].forEach.call(document.querySelectorAll('.gc-tool-pick span'),function(el){el.textContent=text;});
-  [].forEach.call(document.querySelectorAll('#gcToolMenu .gc-tm-row'),function(r){r.classList.toggle('cur',+r.dataset.seq===seq);});
+  [].forEach.call(document.querySelectorAll('#gcToolMenu .gc-tm-row'),function(r){r.classList.toggle('cur',r.dataset.seqs.indexOf(','+seq+',')>=0);});
+  var first=+o.tool,lo=seq,hi=seq;while(lo>0&&+calls[lo-1].tool===first)lo--;while(hi<calls.length-1&&+calls[hi+1].tool===first)hi++;
+  [].forEach.call(document.querySelectorAll('.gc-tool-step'),function(x){x.disabled=+x.dataset.dir<0?lo<=0:hi>=calls.length-1;});
 }
 function gcClock(sec){sec=Math.max(0,Math.round(sec));return Math.floor(sec/60)+':'+('0'+(sec%60)).slice(-2);}
 
@@ -8747,7 +8790,7 @@ function gcLoad(code,files,act){
   gc.parseIssues=r.issues;gc.toolChanges=r.toolChanges;gc.workBox=r.workBox;gc.pts=r.pts;gc.groups=r.groups;gc.lines=r.lines;gc.tools=r.tools;gc.toolSeq=r.toolSeq||r.tools;gc.callLines=r.callLines||[0];gc.total=r.total;gc.bbox=r.bbox;gc.warn=r.warn.concat(gc.execWarn||[]);gc.wcsList=r.wcsList||[];
   gc.lineFirst=r.lineFirst;gc.lineLast=r.lineLast;gc.lineOrder=r.lineOrder;
   if(memM){try{gcModelTx();gcModelUi();gcModelOnlySync();}catch(e){}}
-  gc.playing=false;cancelAnimationFrame(gc.raf);gc.progress=0;gc.last=0;gc.stepIdx=-1;gc.panX=0;gc.panY=0;gc.zoom=1;gc.pointers={};gc.pinchDist=0;gc.toolFilter=null;gc.toolSet={};
+  gc.playing=false;cancelAnimationFrame(gc.raf);gc.progress=0;gc.last=0;gc.stepIdx=-1;gc.panX=0;gc.panY=0;gc.zoom=1;gc.pointers={};gc.pinchDist=0;gc.toolFilter=null;gc.toolSet={};gc.toolSegSet=null;gc.toolSegRanges=null;gc.solo=false;gc.done={};gc._playSeq=-1;
   gcRebuildFilter();
   // Темп по умолчанию: чтобы вся программа проигрывалась секунд за 30–40.
   var opts=[1,2,5,10,30,60,120,300],sp=300;for(var i=0;i<opts.length;i++){if(gc.total/opts[i]<=40){sp=opts[i];break;}}
@@ -10946,8 +10989,8 @@ function gcSetSpeed(v){var n=Number(v);gc.speed=n>0?n:1;}
 function gcPlayLabel(){
   var next=!gc.playing&&gcAfterSelEnd();
   var t=gc.playing?'Ⅱ Пауза':(next?'▶ Дальше по программе':(gc.progress>=1?'▶ Повторить':(gc.progress>0?'▶ Продолжить':'▶ Пуск')));
-  var b=document.getElementById('gcPlay');if(b){b.textContent=t;b.classList.toggle('gc-beam',!gc.playing);}
-  var b2=document.getElementById('gcPlayFs');if(b2)b2.textContent=next?'▶ Дальше':t;
+  var b=document.getElementById('gcPlay');if(b){if(b.textContent!==t)b.textContent=t;b.classList.toggle('gc-beam',!gc.playing);}
+  var b2=document.getElementById('gcPlayFs');var t2=next?'▶ Дальше':t;if(b2&&b2.textContent!==t2)b2.textContent=t2;
 }
 // Выбранные инструменты доиграли: «Дальше» снимает выбор и идёт по программе с этого места.
 function gcAfterSelEnd(){
@@ -10974,6 +11017,10 @@ function gcLoop(ts){
     gc.progress=1;
     gc.playing=false;
   }
+  // отметки «отработал» ставятся только при проигрывании, не при перемотке
+  var sq=gcCurrentToolSeqIdx();if(!gc.done)gc.done={};
+  if(gc._playSeq>=0&&sq!==gc._playSeq)gc.done[gc._playSeq]=1;
+  gc._playSeq=sq;if(gc.progress>=1&&sq>=0)gc.done[sq]=1;
   gcPlayLabel();gcDraw();
   if(gc.playing)gc.raf=requestAnimationFrame(gcLoop);
 }
@@ -10982,9 +11029,9 @@ function gcToggle(){
   if(!gc.pts.length)return;
   if(gcAfterSelEnd()){gcContinueAll();return;}
   if(gc.progress>=1)gc.progress=0;
-  gc.showCur=false;gc.stepIdx=-1;gc.playing=true;gc.last=0;gcPlayLabel();gc.raf=requestAnimationFrame(gcLoop);
+  gc.showCur=false;gc.stepIdx=-1;gc._playSeq=-1;gc.playing=true;gc.last=0;gcPlayLabel();gc.raf=requestAnimationFrame(gcLoop);
 }
-function gcReset(){gc.showCur=false;gc.playing=false;cancelAnimationFrame(gc.raf);gc.progress=0;gc.last=0;gc.stepIdx=-1;gcPlayLabel();gcDraw();}
+function gcReset(){gc.done={};gc._playSeq=-1;gc.showCur=false;gc.playing=false;cancelAnimationFrame(gc.raf);gc.progress=0;gc.last=0;gc.stepIdx=-1;gcPlayLabel();gcDraw();}
 function gcSeek(v){gc.showCur=true;gc.playing=false;cancelAnimationFrame(gc.raf);gc.progress=Math.max(0,Math.min(1,Number(v)/1000));gc.last=0;gc.stepIdx=-1;gcPlayLabel();gcDraw();}
 function gcIndexAt(tNow){var P=gc.pts,lo=0,hi=P.length-1;while(lo<hi){var mid=(lo+hi+1)>>1;if(P[mid].t<=tNow+1e-7)lo=mid;else hi=mid-1;}return lo;}
 function gcFilteredCursor(){
@@ -11000,10 +11047,12 @@ function gcFilteredCursor(){
     if(acc+dur>=target-1e-9){
       var local=dur>0?(target-acc)/dur:1;
       var tLocal=gc.pts[a].t+local*(gc.pts[b].t-gc.pts[a].t);
+      gc._fT=tLocal;
       return gcIndexAt(tLocal);
     }
     acc+=dur;lastIdx=b;
   }
+  gc._fT=gc.pts[lastIdx]?gc.pts[lastIdx].t:0;
   return lastIdx;
 }
 // Текущая точка: после шага по строкам — та, на которую шагнули (по времени соседние точки нулевой длины неразличимы).
@@ -11067,8 +11116,8 @@ function gcDraw(){
   var spanX=b.x1-b.x0,spanY=b.y1-b.y0,spanZ=b.z1-b.z0;
   // Положение инструмента (между двумя точками — по времени, чтобы длинные ходы шли плавно).
   var tNow=(gc.toolFilter==null)?(gc.progress*gc.total):(gc.progress*gc.filterTotal),upto=gcCursor(),p0=P[upto],p1=P[Math.min(P.length-1,upto+1)],fr=0;
-  if(p1.t>p0.t&&upto<P.length-1){var tt=(gc.toolFilter==null)?tNow:p0.t;fr=Math.max(0,Math.min(1,(tt-p0.t)/(p1.t-p0.t)));}
-  if(gc.toolFilter!=null){fr=0;}
+  // при выборе инструментов положение между точками берётся по времени внутри выбранного участка, иначе инструмент прыгает
+  if(p1.t>p0.t&&upto<P.length-1){var tt=(gc.toolFilter==null)?tNow:(gc.stepIdx<0?gc._fT:p0.t);fr=Math.max(0,Math.min(1,(tt-p0.t)/(p1.t-p0.t)));}
   var cur={x:p0.x+(p1.x-p0.x)*fr,y:p0.y+(p1.y-p0.y)*fr,z:p0.z+(p1.z-p0.z)*fr};
   var curM={x:p0.mx+(p1.mx-p0.mx)*fr,y:p0.my+(p1.my-p0.my)*fr,z:p0.mz+(p1.mz-p0.mz)*fr,a:p0.a+(p1.a-p0.a)*fr};
   // Режим «Вращение»: путь и контур заготовки (система детали) поворачиваются на текущий угол A, инструмент стоит в машинных координатах.
@@ -11138,7 +11187,7 @@ function gcDraw(){
   var hideIdle=!gc.modelOnly&&!gc.playing&&!gc.showCur&&((restM===0&&gc.progress<=1e-6)||gc.binding);   // пауза проходы не прячет: только «не запущена» (0%, после ↺)
   var ro=gc._runOf||[],curRun=ro.length?(ro[Math.min(curSeq,ro.length-1)]||0):0;
   try{gcRestUi();}catch(e){}
-  var pass=function(alpha,traveled){
+  var pass=function(ctx,alpha,traveled,from){
     // быстрые ходы (внизу) → рабочие линии. Текущий чип — цветом (пройденное ярко, остаток бледно); остальные — по кнопке «Остальные»
     [1,0].forEach(function(ph){
     gc.groups.forEach(function(g){
@@ -11157,27 +11206,43 @@ function gcDraw(){
         a0=(restM===1?0.5:0.3)*(focus?1:0.35);col=restM===1?'rgb(128,138,153)':gcColor(g);lw=0.9;
       }
       if(a0<0.02)return;
-      var end=traveled?Math.min(g.b,upto):g.b;
+      var end=traveled?Math.min(g.b,upto):g.b,beg=traveled?Math.max(g.a,from):g.a;
+      if(end<beg)return;
       ctx.globalAlpha=a0;ctx.setLineDash(dash||[]);
       ctx.beginPath();
       if(occ){
         var pen=false,n=P.length;
         if(!gcB.vis||gcB.vis.length!==n){gcB.vis=new Uint8Array(n);gcB.vv=new Uint8Array(n);gcB.qx=new Float32Array(n);gcB.qy=new Float32Array(n);}
         var VS=gcB.vis,VV=gcB.vv,QX=gcB.qx,QY=gcB.qy;
-        for(var i=g.a;i<=end;i++){var q=SPZ(P[i].x,P[i].y,P[i].z);QX[i]=q[0];QY[i]=q[1];VV[i]=occ(q[0],q[1],q[2],VS[i])?1:0;}
-        for(var i=g.a+1;i<end;i++){if(!VV[i]&&VV[i-1]&&VV[i+1])VV[i]=1;}   // одиночный «закрытый» между видимыми — шум
-        for(var i=g.a;i<=end;i++){VS[i]=VV[i];if(!VV[i]){pen=false;continue;}if(!pen){ctx.moveTo(QX[i],QY[i]);pen=true;}else ctx.lineTo(QX[i],QY[i]);}
-        if(pen&&traveled&&isCur&&g.b>=upto&&upto<P.length-1&&g.a<=upto){var qz=SPZ(cur.x,cur.y,cur.z);if(occ(qz[0],qz[1],qz[2],1))ctx.lineTo(qz[0],qz[1]);}
+        for(var i=beg;i<=end;i++){var q=SPZ(P[i].x,P[i].y,P[i].z);QX[i]=q[0];QY[i]=q[1];VV[i]=occ(q[0],q[1],q[2],VS[i])?1:0;}
+        for(var i=beg+1;i<end;i++){if(!VV[i]&&VV[i-1]&&VV[i+1])VV[i]=1;}   // одиночный «закрытый» между видимыми — шум
+        for(var i=beg;i<=end;i++){VS[i]=VV[i];if(!VV[i]){pen=false;continue;}if(!pen){ctx.moveTo(QX[i],QY[i]);pen=true;}else ctx.lineTo(QX[i],QY[i]);}
       }else{
-      for(var i=g.a;i<=end;i++){var q=SP(P[i].x,P[i].y,P[i].z);if(i===g.a)ctx.moveTo(q[0],q[1]);else ctx.lineTo(q[0],q[1]);}
-      if(traveled&&isCur&&g.b>=upto&&upto<P.length-1&&g.a<=upto){var qc=SP(cur.x,cur.y,cur.z);ctx.lineTo(qc[0],qc[1]);}
+      for(var i=beg;i<=end;i++){var q=SP(P[i].x,P[i].y,P[i].z);if(i===beg)ctx.moveTo(q[0],q[1]);else ctx.lineTo(q[0],q[1]);}
       }
       ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.stroke();
     });
     });
     ctx.setLineDash([]);ctx.globalAlpha=1;
   };
-  if(!hideIdle&&!gc.modelOnly){pass(.18,false);pass(1,true);}
+  if(!hideIdle&&!gc.modelOnly){
+    var key=[cv.width,cv.height,Rv.join(),scale,ox,oy,D,persp,cen.join(),liveA,gc.showRapids,restM,gc.toolFilter,Object.keys(gc.toolSegSet||{}).join(),Object.keys(gc.toolSet||{}).join(),curRun,gc.wcsSel,occ?gcB.depthT:0,P.length,gc._pathVer,clipT].join('|');
+    var L=gc._layers;
+    if(!L||L.pts!==P){L=gc._layers={pts:P,g:document.createElement('canvas'),d:document.createElement('canvas'),key:'',upto:0};}
+    var prep=function(c){c.width=cv.width;c.height=cv.height;var x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.beginPath();x.rect(0,clipT,W,H-clipT);x.clip();return x;};
+    if(L.key!==key){L.key=key;L.gx=prep(L.g);L.dx=prep(L.d);pass(L.gx,.18,false,0);pass(L.dx,1,true,0);}
+    else if(upto<L.upto){L.dx=prep(L.d);pass(L.dx,1,true,0);}
+    else if(upto>L.upto)pass(L.dx,1,true,L.upto);
+    L.upto=upto;
+    ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(L.g,0,0);ctx.drawImage(L.d,0,0);ctx.restore();
+    // отрезок от последней пройденной точки до инструмента
+    var sg=null;for(var gi=0;gi<gc.groups.length;gi++){var gg=gc.groups[gi];if(gg.a<=upto&&gg.b>upto){sg=gg;break;}}
+    if(sg&&fr>0&&(!sg.rapid||gc.showRapids)&&gcMatchTool(sg.tool)&&gcInSeg(sg.a,sg.b)&&gcMatchWcs(sg)){
+      var q0=SP(p0.x,p0.y,p0.z),qc=SP(cur.x,cur.y,cur.z),seen=true;
+      if(occ){var qz=SPZ(cur.x,cur.y,cur.z);seen=occ(qz[0],qz[1],qz[2],1);}
+      if(seen){ctx.save();ctx.strokeStyle=sg.rapid?'rgb(203,213,225)':gcColor(sg);ctx.lineWidth=sg.rapid?0.9:2;ctx.globalAlpha=sg.rapid?0.7:1;if(sg.rapid)ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(q0[0],q0[1]);ctx.lineTo(qc[0],qc[1]);ctx.stroke();ctx.restore();}
+    }
+  }
   if(!hideIdle)gcShownIssues().slice(0,80).forEach(function(it){var q=P[it.idx];if(!q)return;var mk=SP(q.x,q.y,q.z);ctx.beginPath();ctx.arc(mk[0],mk[1],8,0,Math.PI*2);ctx.strokeStyle=it.sev==='error'?'#f87171':(it.sev==='warn'?'#fbbf24':'#60a5fa');ctx.lineWidth=2;ctx.stroke();});
   if(!gc.modelOnly&&!hideIdle){
   // ось шпинделя всегда машинная Z: в режиме «Вращение» деталь поворачивается под инструментом, в системе детали направление поворачивается обратно на угол A
@@ -12917,7 +12982,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.30',APP_DATE='12.12.2026';
+var APP_VERSION='v146.31',APP_DATE='12.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
