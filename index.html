@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.29 | Claude Sonnet 5.5 | 12.12.2026 | «Расставить M0»: все вызовы в порядке программы с комментариями, подряд идущие вызовы одного T — выпадающим списком; галочка = /M0, где M0 не было — добавляется; удаления M0 нет. Откат: ветка backup-v146-28-before-m0. Не проверено на iPhone.
   v146.28 | Claude Sonnet 5.5 | 12.12.2026 | По разбору дизайна: заголовок «Фрезерование» вместо «Фрезеровка отверстий»; подпись «Локальное хранилище» и подписи секций без капса и разрядки; «Загрузить в облако» вместо «Cloud»; под 3D Viewer на главном «Программа не открыта» вместо «Задач нет»; круглые кнопки шапки (баг, история) 44 px; строка «Память» 44 px по высоте. Экран 3D Viewer не менялся. Откат: ветка backup-v146-27-before-polish. Не проверено на iPhone.
   v146.27 | Claude | 11.12.2026 | Значки с анимацией по нажатию вместо символов: настройки, «Сначала»/«Отменить», «＋», «Из облака», «В облако», «В корзину»; предупреждение в «Сверить инструменты» покачивается при появлении. Всё встроено в index.html, без сторонних библиотек.
   v146.26 | Claude | 11.12.2026 | Обнуление: размеры в 3D-анимации переделаны (выносные от детали, размерная со стрелками, подпись не налезает на линии); у X/Y/Z вместо наклонной черты — размер по ходу щупа.
@@ -1562,6 +1563,27 @@ html,body,#gcodeView,#gcCodeList,#gcToolName,.gc-ed-ov,.gc-ed-ov *{touch-action:
 .nc-ask-btns #ncAskOk{background:var(--accent);border-color:var(--accent);color:#06121f}
 .gc-ed-m0foot{padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--card)}
 .gc-ed-m0foot button{width:100%;min-height:46px;border-radius:14px;border:0;background:var(--accent);color:#06121f;font-size:1rem;font-weight:700}
+/* v146.29: «Расставить M0» — вызовы в порядке программы, комментарии, выпадающие повторы */
+#gcEdM0Body .gc-ed-m0h{align-items:center}
+#gcEdM0Body .gc-ed-m0t{display:block;padding:9px 0;min-height:52px}
+#gcEdM0Body .gc-ed-m0t b{display:block;font-size:1rem}
+#gcEdM0Body .gc-ed-m0t em{display:block;white-space:normal;overflow-wrap:anywhere;color:var(--text);font-size:.82rem}
+#gcEdM0Body .gc-ed-m0t i{font-size:.74rem}
+#gcEdM0Body .gc-ed-m0g{margin:0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
+#gcEdM0Body .gc-ed-m0g:first-child{border-top:1px solid var(--line)}
+#gcEdM0Body .gc-ed-m0sub .gc-ed-m0i:first-child{border-top:0}
+#gcEdM0Body .gc-ed-m0h,#gcEdM0Body .gc-ed-m0i{cursor:pointer}
+#gcEdM0Body .gc-ed-m0cnt{flex:none;align-self:stretch;min-height:52px;display:flex;align-items:flex-start;padding:9px 12px 9px 4px;border:0;background:transparent}
+#gcEdM0Body .gc-ed-m0cnt span{padding:2px 10px;border-radius:999px;border:1.5px solid #aab0b9;background:var(--card2,#1b1d21);color:var(--text);font-size:.82rem;font-weight:800}
+#gcEdM0Body .gc-ed-m0sub{background:var(--card2,#1b1d21)}
+#gcEdM0Body .gc-ed-m0sub .gc-ed-m0i{border-top:1px solid var(--line);padding-left:20px}
+#gcEdM0Body .gc-ed-m0i{align-items:center;padding:8px 12px 8px 0}
+#gcEdM0Body .gc-ed-m0i .gc-ed-m0tx{display:block;padding:0}
+.gc-ed-m0tx b{display:block;font-size:1rem;color:var(--text)}
+.gc-ed-m0tx em{display:block;font-style:normal;color:var(--text);font-size:.82rem;overflow-wrap:anywhere}
+.gc-ed-m0tx em.no{color:var(--muted)}
+.gc-ed-m0tx small{display:block;margin-top:2px;font-size:.72rem;color:var(--muted)}
+.gc-ed-m0i.chg small::after{content:" · изменено";color:var(--accent)}
 
 /* v134: моно-луч на кнопке «Пуск» (только в покое; CSS без зависимостей) */
 @property --gc-beam-a{syntax:'<angle>';inherits:false;initial-value:0deg}
@@ -11858,41 +11880,49 @@ function gcEdDOpen(){
   document.getElementById('gcEdDList').classList.add('on');
 }
 function gcEdDClose(){document.getElementById('gcEdDList').classList.remove('on');}
-// v142.13: «Расставить M0». M0/M00 перед сменой инструмента относится к СЛЕДУЮЩЕМУ T.
-// /M0 (слеш) = остановка пропускается, инструмент меняется сам. Галочка у T = перед ним /M0.
-// Меняются только строки, где M0 — единственный код (кроме N и комментария); M0 среди других кодов не трогаем.
+// v146.29: «Расставить M0». M0/M00 перед сменой инструмента относится к СЛЕДУЮЩЕМУ T.
+// Галочка у вызова = перед ним /M0 (пропуск клавишей Block Delete). Если M0 там не было, он добавляется. M0 не удаляются.
+// Трогаются только строки, где M0 — единственный код (кроме N и комментария); M0 среди других кодов не меняется.
 function gcEdScanM0(txt){
   var lines=txt.split('\n'),info=[],i,m;
-  var re=/\(([^)]*)\)|;(.*)$|([TM])[ \t]*0*(\d+)(?!\d)/gi;
+  var re=/\([^)]*\)|;.*$|([TM])[ \t]*0*(\d+)(?!\d)/gi;
   for(i=0;i<lines.length;i++){
-    var L=lines[i].replace(/^(\s*\/?\s*)(N\s*\d+)/i,function(m0,a,b){return a+b.replace(/./g,' ');});
-    var o={t:null,m6:false,m0:false,cm:''};info.push(o);
+    var L=lines[i].replace(/\r$/,'').replace(/^(\s*\/?\s*)(N\s*\d+)/i,function(m0,a,b){return a+b.replace(/./g,' ');});
+    var o={t:null,m6:false,m0:false,cm:gcEdTlComments(L),bare:!gcEdTlCode(L).replace(/^\s*\//,'').trim()};info.push(o);
     if(/G0*65(?!\d)/i.test(L.replace(/\([^)]*\)/g,'')))continue;
     re.lastIndex=0;
     while((m=re.exec(L))){
-      if(m[1]!==undefined){if(!o.cm)o.cm=m[1].replace(/\s+/g,' ').trim();continue;}
-      if(m[2]!==undefined){if(!o.cm)o.cm=m[2].replace(/\s+/g,' ').trim();continue;}
+      if(m[1]===undefined)continue;
       var pc=m.index>0?L.charAt(m.index-1):'';
-      if(m[3].toUpperCase()==='T'){if(!/[A-Z0-9_.]/i.test(pc))o.t=+m[4];}
-      else if(!/[A-Z0-9_.#]/i.test(pc)){var v=+m[4];if(v===6)o.m6=true;else if(v===0)o.m0=true;}
+      if(m[1].toUpperCase()==='T'){if(!/[A-Z0-9_.]/i.test(pc))o.t=+m[2];}
+      else if(!/[A-Z_.#]/i.test(pc)){var v=+m[2];if(v===6)o.m6=true;else if(v===0)o.m0=true;}
     }
   }
   var useAll=!info.some(function(x){return x.t!==null&&x.m6;});
-  var changes=[],pend=[],skipped=0,k;
+  var changes=[],pend=[],mixed=[];
   var reM=/^(\s*)(\/?)\s*(N\s*\d+)?\s*(\/?)\s*(M0{1,2})(?!\d)(.*)$/i;
   for(i=0;i<lines.length;i++){
     var x=info[i];
-    if(x.t!==null&&(x.m6||useAll)){
-      var nm='';for(k=i;k<lines.length&&k<i+12;k++){if(k>i&&info[k].t!==null&&(info[k].m6||useAll))break;if(info[k].cm){nm=info[k].cm;break;}}
-      changes.push({t:x.t,line:i,name:nm,m0:pend});pend=[];continue;
-    }
+    if(x.t!==null&&(x.m6||useAll)){changes.push({t:x.t,line:i,m0:pend,mixed:mixed});pend=[];mixed=[];continue;}
     if(x.m0){
       var ln=lines[i].replace(/\r$/,''),mm=reM.exec(ln);
       if(mm&&mm[6].replace(/\([^)]*\)/g,'').replace(/;.*$/,'').trim()==='')pend.push({line:i,slash:!!(mm[2]||mm[4])});
-      else skipped++;
+      else mixed.push(i);
     }
   }
-  return {changes:changes,tail:pend.length,skipped:skipped};
+  // комментарии вызова: строки-комментарии и M0 прямо перед T, сама строка T и строки после неё до следующего вызова
+  var head=changes.map(function(c){var h=c.line;while(h>0&&info[h-1].t===null&&(info[h-1].bare||(info[h-1].m0&&c.m0.some(function(q){return q.line===h-1;}))))h--;return h;});
+  changes.forEach(function(c,n){
+    var out=[],add=function(j){info[j].cm.forEach(function(t){if(out.indexOf(t)<0)out.push(t);});},j;
+    for(j=head[n];j<=c.line;j++)add(j);
+    var end=n+1<changes.length?head[n+1]:lines.length,got=out.length>0;
+    for(j=c.line+1;j<end&&j<=c.line+8;j++){
+      if(info[j].m0)break;
+      if(info[j].cm.length){if(info[j].bare||!got){add(j);got=true;}}
+    }
+    c.cm=out;
+  });
+  return {changes:changes,tail:pend.length,mixedTail:mixed.length};
 }
 function gcEdM0Line(line,skip){
   var cr='';if(/\r$/.test(line)){cr='\r';line=line.slice(0,-1);}
@@ -11906,18 +11936,28 @@ function gcEdM0Line(line,skip){
   if(!has)return line+cr;
   return m[1]+(m[3]?m[3]+' ':'')+m[5]+m[6]+cr;
 }
+// новый текст по галочкам; идём снизу вверх, чтобы номера строк не сдвигались
+function gcEdM0Build(txt,items){
+  var lines=txt.split('\n'),n=0,i;
+  for(i=items.length-1;i>=0;i--){
+    var it=items[i];if(it.skip===it.orig)continue;
+    if(!it.m0.length){lines.splice(it.line,0,'/M0'+(/\r$/.test(lines[it.line])?'\r':''));n++;continue;}
+    it.m0.forEach(function(q){var nx=gcEdM0Line(lines[q.line],it.skip);if(nx!==lines[q.line]){lines[q.line]=nx;n++;}});
+  }
+  return {text:lines.join('\n'),n:n};
+}
 function gcEdM0Open(){
   document.getElementById('gcEdMenu').classList.remove('on');
-  var sc=gcEdScanM0(document.getElementById('gcEdTa').value),items=[],groups=[],gi={};
-  sc.changes.forEach(function(c){
-    if(!(c.t in gi)){gi[c.t]=groups.length;groups.push({t:c.t,name:c.name,items:[],none:0,open:false});}
-    var g=groups[gi[c.t]];
-    if(!g.name&&c.name)g.name=c.name;
-    if(!c.m0.length){g.none++;return;}
-    var it={g:gi[c.t],tline:c.line,m0:c.m0,skip:c.m0.every(function(q){return q.slash;})};it.orig=it.skip;
-    items.push(it);g.items.push(it);
+  var sc=gcEdScanM0(document.getElementById('gcEdTa').value);
+  var items=sc.changes.map(function(c){
+    var skip=c.m0.length>0&&c.m0.every(function(q){return q.slash;});
+    var it={t:c.t,line:c.line,m0:c.m0,mixed:c.mixed,cm:c.cm,skip:skip,orig:skip};
+    return it;
   });
-  gc._edM={groups:groups,items:items,tail:sc.tail,skipped:sc.skipped};
+  var runs=[];   // подряд идущие вызовы одного T — один выпадающий пункт
+  items.forEach(function(it){var g=runs[runs.length-1];if(!g||g.t!==it.t){g={t:it.t,items:[],open:false};runs.push(g);}g.items.push(it);});
+  runs.forEach(function(g){g.items.forEach(function(it){it.run=g.items.length>1;});});
+  gc._edM={items:items,runs:runs,tail:sc.tail,mixedTail:sc.mixedTail};
   gcEdM0Render(0);
   document.getElementById('gcEdM0List').classList.add('on');
 }
@@ -11927,63 +11967,51 @@ function gcEdM0CloseBtn(){
   if(S&&S.items.some(function(x){return x.skip!==x.orig;})&&!confirm('Закрыть без применения? Отмеченные галочки не сохранятся.'))return;
   gcEdM0Close();
 }
+// у квадрата нет своего onclick: нажатие на него, как и на любое место строки, обрабатывает строка
+function gcEdM0Box(list,label){
+  var a=list.filter(function(x){return x.skip;}).length,st=!a?'':(a===list.length?'all':'part');
+  return '<button type="button" class="gc-ed-m0box '+st+'" role="checkbox" aria-checked="'+(st==='part'?'mixed':!!a)+'" aria-label="'+label+'"><span></span></button>';
+}
 function gcEdM0Render(keep){
   var S=gc._edM,body=document.getElementById('gcEdM0Body'),h='';
-  var nTot=S.items.length,nSkip=S.items.filter(function(x){return x.skip;}).length;
-  var note='✓ = перед инструментом /M0: остановки нет, инструмент меняется сам. M0 стоит перед сменой и относится к следующему T.';
-  note+='<br>Смен с M0: '+nTot+', с галочкой: '+nSkip+'.';
-  if(S.skipped)note+='<br>M0 среди других кодов в строке (не трогаю): '+S.skipped+'.';
+  var note='✓ = перед инструментом /M0: остановки нет, инструмент меняется сам. Если M0 там не было, /M0 добавится.';
+  note+='<br>Вызовов: '+S.items.length+', с галочкой: '+S.items.filter(function(x){return x.skip;}).length+'.';
+  if(S.mixedTail)note+='<br>M0 с другими кодами после последней смены (не трогаю): '+S.mixedTail+'.';
   if(S.tail)note+='<br>M0 после последней смены T (не относится ни к одному T): '+S.tail+'.';
   document.getElementById('gcEdM0Note').innerHTML=note;
-  if(!S.groups.length){body.innerHTML='<div class="gc-ed-dempty">Смен инструмента (T … M6) в программе не найдено</div>';}
+  if(!S.items.length){body.innerHTML='<div class="gc-ed-dempty">Смен инструмента (T … M6) в программе не найдено</div>';}
   else{
-    S.groups.forEach(function(g,gi){
-      var n=g.items.length,a=g.items.filter(function(x){return x.skip;}).length;
-      var st=!n?'':(a===n?'all':(a?'part':''));
-      var meta='×'+(n+g.none)+(g.none&&n?' · без M0: '+g.none:'')+(!n?' · без M0':'');
-      h+='<div class="gc-ed-m0g'+(n?'':' dim')+(g.open?' open':'')+'"><div class="gc-ed-m0h">';
-      h+=n?'<button type="button" class="gc-ed-m0box '+st+'" onclick="gcEdM0TogG('+gi+')" aria-label="Отметить все M0 этого T"><span></span></button>':'<div class="gc-ed-m0box"></div>';
-      h+='<button type="button" class="gc-ed-m0t" '+(n?'onclick="gcEdM0Exp('+gi+')"':'disabled')+'><b>T'+g.t+'</b><em>'+esc(g.name)+'</em><i>'+meta+(n?(g.open?' ▴':' ▾'):'')+'</i></button></div>';
-      if(n){
-        h+='<div class="gc-ed-m0sub">';
-        g.items.forEach(function(it){
-          var ii=S.items.indexOf(it);
-          h+='<div class="gc-ed-m0i"><button type="button" class="gc-ed-m0box '+(it.skip?'all':'')+'" onclick="gcEdM0TogI('+ii+')" aria-label="Пропуск M0 перед этой сменой"><span></span></button>';
-          h+='<div class="gc-ed-m0tx">Смена: строка '+(it.tline+1)+' · M0: строка '+it.m0.map(function(q){return q.line+1;}).join(', ')+'</div></div>';
-        });
-        h+='</div>';
-      }
-      h+='</div>';
+    var row=function(it){
+      var ii=S.items.indexOf(it),r='<div class="gc-ed-m0i'+(it.skip!==it.orig?' chg':'')+'" onclick="gcEdM0TogI('+ii+')">'+gcEdM0Box([it],'/M0 перед вызовом в строке '+(it.line+1))+'<div class="gc-ed-m0tx">'+(it.run?'':'<b>T'+it.t+'</b>');
+      r+=it.cm.length?it.cm.map(function(c){return '<em>'+esc(c)+'</em>';}).join(''):'<em class="no">без комментария</em>';
+      r+='<small>строка '+(it.line+1)+(it.m0.length?' · M0 в строке '+it.m0.map(function(q){return q.line+1;}).join(', '):' · без M0')+(it.mixed.length?' · есть M0 с другими кодами: строка '+it.mixed.map(function(j){return j+1;}).join(', '):'')+'</small></div>';
+      return r+'</div>';
+    };
+    S.runs.forEach(function(g,gi){
+      if(g.items.length<2){h+='<div class="gc-ed-m0g">'+row(g.items[0])+'</div>';return;}
+      var chg=g.items.some(function(x){return x.skip!==x.orig;});
+      h+='<div class="gc-ed-m0g'+(g.open?' open':'')+'"><div class="gc-ed-m0h" onclick="gcEdM0TogRun('+gi+')">'+gcEdM0Box(g.items,'/M0 перед всеми подряд идущими вызовами T'+g.t);
+      h+='<div class="gc-ed-m0t"><b>T'+g.t+'</b>'+(g.open?'':g.items[0].cm.map(function(c){return '<em>'+esc(c)+'</em>';}).join(''))+(chg?'<i>изменено</i>':'')+'</div>';
+      h+='<button type="button" class="gc-ed-m0cnt" aria-expanded="'+g.open+'" onclick="event.stopPropagation();gcEdM0Exp('+gi+')"><span>×'+g.items.length+' подряд '+(g.open?'▴':'▾')+'</span></button></div>';
+      h+='<div class="gc-ed-m0sub">'+g.items.map(row).join('')+'</div></div>';
     });
     body.innerHTML=h;
   }
   body.scrollTop=keep||0;
 }
 function gcEdM0Keep(){return document.getElementById('gcEdM0Body').scrollTop;}
-function gcEdM0Exp(gi){
-  var S=gc._edM,g=S.groups[gi],body=document.getElementById('gcEdM0Body');
-  function sub(){var el=body.children[gi];return el?el.querySelector('.gc-ed-m0sub'):null;}
-  function frames(h){return [{height:'0px',opacity:0,overflow:'hidden'},{height:h+'px',opacity:1,overflow:'hidden'}];}
-  g.open=!g.open;
-  if(g.open){gcEdM0Render(gcEdM0Keep());var s=sub();if(s)uiAnim(s,frames(s.offsetHeight),{duration:220,easing:'ease-out'});return;}
-  var s2=sub(),a=s2?uiAnim(s2,frames(s2.offsetHeight).reverse(),{duration:180,easing:'ease-in',fill:'forwards'}):null;
-  var done=function(){if(gc._edM===S)gcEdM0Render(gcEdM0Keep());};
-  if(a)a.onfinish=done;else done();
-}
-function gcEdM0TogG(gi){var k=gcEdM0Keep(),g=gc._edM.groups[gi],all=g.items.every(function(x){return x.skip;});g.items.forEach(function(x){x.skip=!all;});gcEdM0Render(k);}
-function gcEdM0TogI(ii){var k=gcEdM0Keep(),it=gc._edM.items[ii];it.skip=!it.skip;gcEdM0Render(k);}
-function gcEdM0All(v){var k=gcEdM0Keep();gc._edM.items.forEach(function(x){x.skip=v;});gcEdM0Render(k);}
+function gcEdM0Put(list,v){var k=gcEdM0Keep();list.forEach(function(x){x.skip=v;});gcEdM0Render(k);}
+function gcEdM0TogI(ii){var it=gc._edM.items[ii];gcEdM0Put([it],!it.skip);}
+function gcEdM0TogRun(gi){var l=gc._edM.runs[gi].items;gcEdM0Put(l,!l.every(function(x){return x.skip;}));}
+function gcEdM0Exp(gi){var k=gcEdM0Keep(),g=gc._edM.runs[gi];g.open=!g.open;gcEdM0Render(k);}
+function gcEdM0All(v){gcEdM0Put(gc._edM.items,v);}
 function gcEdM0Apply(){
-  var S=gc._edM,ta=document.getElementById('gcEdTa'),lines=ta.value.split('\n'),n=0,st=ta.scrollTop;
-  S.items.forEach(function(it){it.m0.forEach(function(q){
-    var nl=gcEdM0Line(lines[q.line],it.skip);
-    if(nl!==lines[q.line]){lines[q.line]=nl;n++;}
-  });});
+  var S=gc._edM,ta=document.getElementById('gcEdTa'),st=ta.scrollTop,r=gcEdM0Build(ta.value,S.items);
   gcEdM0Close();
   var f=document.getElementById('gcEdFound');
-  if(!n){f.textContent='M0: изменений нет';return;}
-  gcEdPush();ta.value=lines.join('\n');ta.scrollTop=st;
-  f.textContent='M0: изменено строк '+n+' (отмена — кнопка «Отменить»)';
+  if(!r.n){f.textContent='M0: изменений нет';return;}
+  gcEdPush();ta.value=r.text;ta.scrollTop=st;gcEdChanged();
+  f.textContent='M0: изменено строк '+r.n+' (отмена — кнопка «Отменить»)';
 }
 
 // v142.16: «Сверить инструменты». Эталон — активная вкладка (по ней траектория), цель — другая вкладка. Инструмент = диаметр D + название (комментарий рядом с T).
@@ -12888,7 +12916,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.28',APP_DATE='12.12.2026';
+var APP_VERSION='v146.29',APP_DATE='12.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
