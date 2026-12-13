@@ -13,3 +13,9 @@ Only an explicit choice of antislop during or after selects a session mode. A re
 If the mode is unresolved, ask during/after and end the response; wait for the answer before any UI review, planning, or concept. For read-only tasks, put the active-mode notice only at the start of the final answer, never in progress messages. For editing tasks, announce before the first edit and omit it from the final answer.
 To update antislop later: replace the files in `antislop/` with a newer release as a whole.
 <!-- antislop:end -->
+## Работа с владельцем
+- «Запускай» — делать и выпускать. «Не запускай» — только обсуждение: без правок и сборки.
+- Перед каждым выпуском создать ветку отката backup-<версия>-before-<что>.
+- Отвечать по-русски и коротко.
+- На замечания отвечать по существу: если прав, объясни почему; если не уверен, проверь; если ошибся, назови ошибку и исправь.
+- Если способ не сработал, попробуй другой в рамках задачи. Заменять нужный результат другим только после вопроса.
