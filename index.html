@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.36 | Claude Sonnet 5.5 | 16.12.2026 | Числовые поля: T, размеры, глубины, диаметр фрезы и X/Y отверстий по умолчанию пустые (пустой X/Y отверстия уходил как X0 Y0); безопасные высоты, подходы, R, Q, перекрытие, обороты, подачи, G54 и параметры щупа — по последней успешно собранной программе (cncLastInputs_v1). Откат: ветка backup-v146-35-before-fields.
   v146.35 | Claude Sonnet 5.5 | 16.12.2026 | 3D Viewer: модель, открытая из Local storage или «Документов», записывается в свою вкладку (после перезапуска возвращалась прежняя модель). Откат: ветка backup-v146-34-before-model-tab.
   v146.34 | Claude Sonnet 5.5 | 16.12.2026 | Многоцелевое обнуление: X и Y точки по умолчанию пустые и обязательны (пустое поле уходило в программу как X0 Y0); безопасная Z не может быть ниже Z подхода своей и следующей точки. Откат: ветка backup-v146-33-before-zero-checks.
   v146.33 | Claude Sonnet 5.5 | 12.12.2026 | Исправлено: после пуска выбранного инструмента и «Дальше по программе» не рисовались проходы следующих инструментов. Слои траектории перестраиваются после возврата в приложение. Откат: ветка backup-v146-32-before-passfix.
@@ -3098,7 +3099,7 @@ body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));righ
   <div class="card">
     <div class="section-title">Инструмент</div>
     <div class="field"><label>Номер инструмента T (H будет таким же)</label><input class="ios-large-input" type="text" id="m_t" value="" placeholder="например 5" inputmode="numeric"></div>
-    <div class="field"><label>Диаметр фрезы, мм</label><input type="text" id="m_tool" value="10" inputmode="decimal"></div>
+    <div class="field"><label>Диаметр фрезы, мм</label><input type="text" id="m_tool" value="" placeholder="например 10" inputmode="decimal"></div>
   </div>
 
   <div class="card">
@@ -3113,7 +3114,7 @@ body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));righ
       <div class="field"><label>Безопасная Z</label><input class="ios-large-input" id="m_safe" value="100" inputmode="decimal"></div>
       <div class="field"><label>Подход Z</label><input class="ios-large-input" id="m_clear" value="2" inputmode="decimal"></div>
     </div>
-    <div class="field"><label>Глубина Z, мм (всегда со знаком «−»)</label><div style="display:flex;align-items:center;gap:10px"><span class="fixed-minus" aria-hidden="true">&minus;</span><input class="ios-large-input" id="m_depth" value="10" inputmode="decimal" style="flex:1;min-width:0"></div></div>
+    <div class="field"><label>Глубина Z, мм (всегда со знаком «−»)</label><div style="display:flex;align-items:center;gap:10px"><span class="fixed-minus" aria-hidden="true">&minus;</span><input class="ios-large-input" id="m_depth" value="" placeholder="например 10" inputmode="decimal" style="flex:1;min-width:0"></div></div>
     <div class="grid2">
       <div class="field"><label>Подача F</label><input class="ios-large-input" id="m_feed" value="300" inputmode="decimal"></div>
       <div class="field"><label>Обороты</label><input class="ios-large-input" id="m_rpm" value="3000" inputmode="numeric"></div>
@@ -3127,7 +3128,7 @@ body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));righ
         <button type="button" class="mode-choice" id="m_g42_btn" onclick="setMillComp('G42')">G42 — справа</button>
       </div>
     </div>
-    <div class="field" id="m_d_wrap" style="display:none"><label>Номер D-корректора Fanuc</label><input class="ios-large-input" id="m_d" value="1" inputmode="numeric"></div>
+    <div class="field" id="m_d_wrap" style="display:none"><label>Номер D-корректора Fanuc</label><input class="ios-large-input" id="m_d" value="" placeholder="как номер T" inputmode="numeric"></div>
     <details class="help-details"><summary>Как работает коррекция радиуса?</summary><div class="help-content"><p>При G40 радиус траектории рассчитывается генератором. При G41/G42 программируется контур готового отверстия, а радиус фрезы берётся из D-корректора станка. G41 идёт против часовой стрелки (G3), G42 — по часовой (G2): в обоих случаях фреза остаётся внутри отверстия. Проверьте знак и величину D на симуляции перед обработкой.</p></div></details>
   </div>
 
@@ -3136,8 +3137,8 @@ body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));righ
     <details class="help-details"><summary>Центровка и сверло (если остаётся материал в центре)</summary><div class="help-content">
       <p>Нужно, только если диаметр отверстия больше двух диаметров фрезы. Центровка всех таких отверстий и сверление выполняются один раз в начале программы.</p>
       <div class="grid2">
-        <div class="field"><label>T центровки</label><input class="ios-large-input" type="text" id="mc_t" value="2" inputmode="numeric"></div>
-        <div class="field"><label>T сверла</label><input class="ios-large-input" type="text" id="md_t" value="3" inputmode="numeric"></div>
+        <div class="field"><label>T центровки</label><input class="ios-large-input" type="text" id="mc_t" value="" placeholder="например 2" inputmode="numeric"></div>
+        <div class="field"><label>T сверла</label><input class="ios-large-input" type="text" id="md_t" value="" placeholder="например 3" inputmode="numeric"></div>
       </div>
       <div class="grid2">
         <div class="field"><label>Глубина центровки, мм</label><input class="ios-large-input" type="text" id="mc_depth" value="1" inputmode="decimal"></div>
@@ -3220,12 +3221,12 @@ body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));righ
   <header><h1>Торцевание</h1><p>Плоскость зигзагом</p></header>
   <div class="card">
     <div class="section-title">Инструмент</div>
-    <div class="grid2"><div class="field"><label>Номер инструмента T</label><input class="ios-large-input" type="text" id="f_t" value="1" inputmode="numeric"></div><div class="field"><label>Диаметр фрезы, мм</label><input class="ios-large-input" type="text" id="f_tool" value="50" inputmode="decimal"></div></div>
+    <div class="grid2"><div class="field"><label>Номер инструмента T</label><input class="ios-large-input" type="text" id="f_t" value="" placeholder="например 1" inputmode="numeric"></div><div class="field"><label>Диаметр фрезы, мм</label><input class="ios-large-input" type="text" id="f_tool" value="" placeholder="например 50" inputmode="decimal"></div></div>
     <div class="grid2"><div class="field"><label>Обороты</label><input class="ios-large-input" type="text" id="f_rpm" value="3000" inputmode="numeric"></div><div class="field"><label>Подача F</label><input class="ios-large-input" type="text" id="f_feed" value="500" inputmode="decimal"></div></div>
   </div>
   <div class="card">
     <div class="section-title">Заготовка</div>
-    <div class="grid2"><div class="field"><label>Длина по X, мм</label><input class="ios-large-input" type="text" id="f_len" value="100" inputmode="decimal"></div><div class="field"><label>Ширина по Y, мм</label><input class="ios-large-input" type="text" id="f_wid" value="80" inputmode="decimal"></div></div>
+    <div class="grid2"><div class="field"><label>Длина по X, мм</label><input class="ios-large-input" type="text" id="f_len" value="" placeholder="например 100" inputmode="decimal"></div><div class="field"><label>Ширина по Y, мм</label><input class="ios-large-input" type="text" id="f_wid" value="" placeholder="например 80" inputmode="decimal"></div></div>
     <div class="field"><label>Нулевая точка заготовки</label>
       <div class="origin-pick" id="f_origin">
         <div class="origin-rect"></div>
@@ -3240,7 +3241,7 @@ body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));righ
   </div>
   <div class="card">
     <div class="section-title">Съём и проходы</div>
-    <div class="grid2"><div class="field"><label>Общий съём по Z, мм</label><input class="ios-large-input" type="text" id="f_depth" value="1" inputmode="decimal"></div><div class="field"><label>Шаг по Z, мм</label><input class="ios-large-input" type="text" id="f_zstep" value="1" inputmode="decimal"></div></div>
+    <div class="grid2"><div class="field"><label>Общий съём по Z, мм</label><input class="ios-large-input" type="text" id="f_depth" value="" placeholder="например 1" inputmode="decimal"></div><div class="field"><label>Шаг по Z, мм</label><input class="ios-large-input" type="text" id="f_zstep" value="1" inputmode="decimal"></div></div>
     <div class="grid2"><div class="field"><label>Перекрытие, % от D</label><input class="ios-large-input" type="text" id="f_ovl" value="70" inputmode="decimal"></div><div class="field"><label>Вылет по X за край, мм</label><input class="ios-large-input" type="text" id="f_run" value="" inputmode="decimal" placeholder="Авто: D/2"></div></div>
   </div>
   <div class="card">
@@ -3280,10 +3281,10 @@ body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));righ
   <div class="card" id="d_circle_card">
     <div class="section-title">Окружность</div>
     <div class="grid2"><div class="field"><label>Центр X</label><input class="ios-large-input" type="text" id="d_cx" value="0" inputmode="decimal"></div><div class="field"><label>Центр Y</label><input class="ios-large-input" type="text" id="d_cy" value="0" inputmode="decimal"></div></div>
-    <div class="grid2"><div class="field"><label>Диаметр окружности, мм</label><input class="ios-large-input" type="text" id="d_pcd" value="50" inputmode="decimal"></div><div class="field"><label>Начальный угол, °</label><input class="ios-large-input" type="text" id="d_a0" value="0" inputmode="decimal"></div></div>
+    <div class="grid2"><div class="field"><label>Диаметр окружности, мм</label><input class="ios-large-input" type="text" id="d_pcd" value="" placeholder="например 50" inputmode="decimal"></div><div class="field"><label>Начальный угол, °</label><input class="ios-large-input" type="text" id="d_a0" value="0" inputmode="decimal"></div></div>
     <div class="grid2">
-      <div class="field"><label>Количество</label><input class="ios-large-input" type="text" id="d_n" value="4" inputmode="numeric" oninput="syncAngleFromCount()"></div>
-      <div class="field"><label>Угол между, °</label><input class="ios-large-input" type="text" id="d_astep" value="90" inputmode="decimal" oninput="syncCountFromAngle()"></div>
+      <div class="field"><label>Количество</label><input class="ios-large-input" type="text" id="d_n" value="" placeholder="например 4" inputmode="numeric" oninput="syncAngleFromCount()"></div>
+      <div class="field"><label>Угол между, °</label><input class="ios-large-input" type="text" id="d_astep" value="" placeholder="например 90" inputmode="decimal" oninput="syncCountFromAngle()"></div>
     </div>
   </div>
   <div class="card" id="d_line_card" style="display:none">
@@ -3297,7 +3298,7 @@ body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));righ
       </div>
     </div>
     <div id="d_ang_wrap" style="display:none"><div class="field"><label>Угол направления, °</label><input class="ios-large-input" type="text" id="d_ang" value="45" inputmode="decimal"></div></div>
-    <div class="grid2"><div class="field"><label>Шаг между отверстиями</label><input class="ios-large-input" type="text" id="d_step" value="20" inputmode="decimal"></div><div class="field"><label>Количество</label><input class="ios-large-input" type="text" id="d_cnt" value="4" inputmode="numeric"></div></div>
+    <div class="grid2"><div class="field"><label>Шаг между отверстиями</label><input class="ios-large-input" type="text" id="d_step" value="" placeholder="например 20" inputmode="decimal"></div><div class="field"><label>Количество</label><input class="ios-large-input" type="text" id="d_cnt" value="" placeholder="например 4" inputmode="numeric"></div></div>
   </div>
   <div class="card">
     <div class="section-title">Общие</div>
@@ -3312,13 +3313,13 @@ body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));righ
       <button type="button" class="mode-choice" id="d_c_off" onclick="setDrillCenter(false)">Выключено</button>
     </div>
     <div id="d_center_fields" style="margin-top:14px">
-      <div class="grid2"><div class="field"><label>Номер инструмента T</label><input class="ios-large-input" type="text" id="dc_t" value="1" inputmode="numeric"></div><div class="field"><label>Глубина, мм</label><input class="ios-large-input" type="text" id="dc_depth" value="1" inputmode="decimal"></div></div>
+      <div class="grid2"><div class="field"><label>Номер инструмента T</label><input class="ios-large-input" type="text" id="dc_t" value="" placeholder="например 1" inputmode="numeric"></div><div class="field"><label>Глубина, мм</label><input class="ios-large-input" type="text" id="dc_depth" value="1" inputmode="decimal"></div></div>
       <div class="grid2"><div class="field"><label>Обороты</label><input class="ios-large-input" type="text" id="dc_rpm" value="2000" inputmode="numeric"></div><div class="field"><label>Подача F</label><input class="ios-large-input" type="text" id="dc_feed" value="100" inputmode="decimal"></div></div>
     </div>
   </div>
   <div class="card">
     <div class="section-title">Сверление (G83)</div>
-    <div class="grid2"><div class="field"><label>Номер инструмента T</label><input class="ios-large-input" type="text" id="dd_t" value="2" inputmode="numeric"></div><div class="field"><label>Глубина, мм</label><input class="ios-large-input" type="text" id="dd_depth" value="10" inputmode="decimal"></div></div>
+    <div class="grid2"><div class="field"><label>Номер инструмента T</label><input class="ios-large-input" type="text" id="dd_t" value="" placeholder="например 2" inputmode="numeric"></div><div class="field"><label>Глубина, мм</label><input class="ios-large-input" type="text" id="dd_depth" value="" placeholder="например 10" inputmode="decimal"></div></div>
     <div class="grid2"><div class="field"><label>Шаг заглубления Q, мм</label><input class="ios-large-input" type="text" id="dd_q" value="3" inputmode="decimal"></div><div class="field"><label>Обороты</label><input class="ios-large-input" type="text" id="dd_rpm" value="1500" inputmode="numeric"></div></div>
     <div class="field"><label>Подача F</label><input class="ios-large-input" type="text" id="dd_feed" value="100" inputmode="decimal"></div>
     <p class="subtle-note">Глубина в коде ровно как введена, без добавки на конус сверла. Для сквозного отверстия заложите запас в поле глубины. Между отверстиями сверло возвращается на предбезопасную Z.</p>
@@ -3823,6 +3824,28 @@ function setMillComp(mode) {
   document.getElementById('m_d_wrap').style.display = millComp ? 'block' : 'none';
 }
 
+// Последние значения, с которыми программа успешно собралась. Размеры, T и координаты сюда не входят.
+var LAST_KEY='cncLastInputs_v1';
+var LAST_FIELDS={
+  holes:['m_safe','m_clear','m_rpm','m_feed','m_wcs','m_pre','md_q','mc_depth','mc_rpm','mc_feed'],
+  face:['f_safe','f_clear','f_ovl','f_zstep','f_rpm','f_feed','f_wcs'],
+  drill:['d_safe','d_pre','d_r','dd_q','dd_rpm','dd_feed','dc_depth','dc_rpm','dc_feed','d_wcs']
+};
+function lastLoad(){try{return JSON.parse(localStorage.getItem(LAST_KEY)||'{}')||{};}catch(e){return {};}}
+function lastPut(vals){
+  var o=lastLoad();Object.keys(vals).forEach(function(k){if(vals[k]!==''&&vals[k]!=null)o[k]=vals[k];});
+  try{localStorage.setItem(LAST_KEY,JSON.stringify(o));}catch(e){}
+}
+function lastSaveFields(group){
+  var v={};LAST_FIELDS[group].forEach(function(id){var e=document.getElementById(id);if(e)v[id]=String(e.value).trim();});
+  lastPut(v);
+}
+(function lastRestore(){
+  var o=lastLoad();
+  Object.keys(LAST_FIELDS).forEach(function(g){LAST_FIELDS[g].forEach(function(id){
+    var e=document.getElementById(id);if(e&&o[id])e.value=o[id];
+  });});
+})();
 var MILL_ZSTEP_KEY='cncMillZstep_v1';
 function millSaveZstep(){try{var v=document.getElementById('m_zstep').value.trim();if(v!=='')localStorage.setItem(MILL_ZSTEP_KEY,v);}catch(e){}}
 function millLoadZstep(){try{var v=localStorage.getItem(MILL_ZSTEP_KEY),el=document.getElementById('m_zstep');if(v&&el)el.value=v;}catch(e){}}
@@ -3852,7 +3875,7 @@ function setMillMode(mode) {
 }
 
 function addMillPoint() {
-  millPoints.push({ id: Date.now() + Math.random(), x: '0', y: '0', end: '', prepared: false, preDiameter: '' });
+  millPoints.push({ id: Date.now() + Math.random(), x: '', y: '', end: '', prepared: false, preDiameter: '' });
   renderMillPoints();
 }
 
@@ -4080,6 +4103,8 @@ function generateMilling() {
   var plans=[], boreCache={};
   for(var i=0;i<millPoints.length;i++){
     var pt=millPoints[i],x=Number(String(pt.x).trim().replace(',','.')),y=Number(String(pt.y).trim().replace(',','.')),dia=Number(String(pt.end).trim().replace(',','.'));
+    if(String(pt.x).trim()==='')return fail('Отверстие '+(i+1)+': укажите X');
+    if(String(pt.y).trim()==='')return fail('Отверстие '+(i+1)+': укажите Y');
     if(String(pt.end).trim()==='')return fail('Отверстие '+(i+1)+': укажите диаметр готового отверстия');
     if(![x,y,dia].every(Number.isFinite))return fail('Отверстие '+(i+1)+': проверьте X, Y и диаметр');
     if(dia<=tool)return fail('Отверстие '+(i+1)+': диаметр готового отверстия должен быть больше диаметра фрезы');
@@ -4194,7 +4219,7 @@ function generateMilling() {
   var finalCode=withTimeComment(lines);millOriginalCode=finalCode;millCompressionApplied=false;
   document.getElementById('mill_compress_btn').textContent='Сократить программу';
   document.getElementById('mill_compress_msg').textContent='';document.getElementById('mill_compress_msg').className='hint';
-  document.getElementById('mill_out').innerText=finalCode;pushHistory('code','Фрезеровка: '+millPoints.length+' отв.',finalCode);
+  document.getElementById('mill_out').innerText=finalCode;lastSaveFields('holes');pushHistory('code','Фрезеровка: '+millPoints.length+' отв.',finalCode);
   document.getElementById('mill_msg').innerText='';go('millResult');
 }
 
@@ -6951,7 +6976,7 @@ function openProbeCycle(kind) {
   document.getElementById('rc_size_label').textContent = kind === 'M4' ? 'Размер паза, мм' : 'Размер выступа, мм';
   document.getElementById('rc_depth_field').style.display = kind === 'M5' ? 'block' : 'none';
   document.getElementById('rc_size').value = '';
-  document.getElementById('rc_depth').value = '10';
+  document.getElementById('rc_depth').value = lastLoad().p_depth || '10';
   document.getElementById('rc_msg').textContent = '';
   chooseRenAxis('X');
   go('renCycleAxis');
@@ -6981,6 +7006,7 @@ function generateRenCycleFromPage() {
       msg.classList.add('error'); depth.classList.add('error'); return;
     }
   }
+  if (isBoss) lastPut({ p_depth: depth.value.trim() });
   var wcs = document.getElementById('rc_wcs').value;
   var code = machine === 'renishaw'
     ? renLine(currentOp, wcs, false, Math.abs(n), edge)
@@ -7247,7 +7273,7 @@ function obPickOp(op) {
   OB.op = op;
   OB.val = '';
   OB.neg = obFixedNeg(OB.machine, op);
-  OB.depth = '';
+  OB.depth = obNeedDepth(op) ? (lastLoad().p_depth || '') : '';
   obParamsRender();
   go('probeParams');
 }
@@ -7363,6 +7389,7 @@ function obGoResult() {
   }
   msg.textContent = '';
   msg.className = 'hint';
+  if (obNeedDepth(OB.op)) lastPut({ p_depth: OB.depth });
   obRenderResult();
   pushHistory('code', machineName() + ': ' + OB_OPS[OB.op].title, OB.code);
   go('probeResult');
@@ -7431,7 +7458,8 @@ function obZUp(op) { return op === 'Z' || obNeedDepth(op); }
 function addPoint() {
   var l = points.length ? points[points.length - 1] : null;
   // Z опускания: у Z и наружных циклов своё значение (+5), у остальных своё (−10)
-  var up = ['5', false], low = ['10', true];
+  var L = lastLoad();
+  var up = [L.p_up || '5', !!L.p_upNeg], low = [L.p_low || '10', L.p_lowNeg === undefined ? true : !!L.p_lowNeg];
   if (l) {
     var cur = [l.start, l.startNeg], other = [l.alt, l.altNeg];
     up = obZUp(l.op) ? cur : other;
@@ -7439,10 +7467,10 @@ function addPoint() {
   }
   points.push({
     id: 'p' + Date.now() + Math.random().toString(16).slice(2),
-    op: 'Z', val: '', neg: obFixedNeg(machine, 'Z'), depth: '10',
+    op: 'Z', val: '', neg: obFixedNeg(machine, 'Z'), depth: l ? l.depth : (L.p_depth || '10'),
     x: '', y: '', xNeg: false, yNeg: false,
-    app: l ? l.app : '50', appNeg: l ? !!l.appNeg : false, start: up[0], startNeg: up[1], alt: low[0], altNeg: low[1],
-    feed: l ? l.feed : '500', safe: l ? l.safe : '200', safeNeg: l ? !!l.safeNeg : false
+    app: l ? l.app : (L.p_app || '50'), appNeg: l ? !!l.appNeg : !!L.p_appNeg, start: up[0], startNeg: up[1], alt: low[0], altNeg: low[1],
+    feed: l ? l.feed : (L.p_feed || '500'), safe: l ? l.safe : (L.p_safe || '200'), safeNeg: l ? !!l.safeNeg : !!L.p_safeNeg
   });
   renderPoints();
 }
@@ -7639,6 +7667,11 @@ function genProgram() {
 
   var code = lines.join('\n');
   OB.code = code;
+  var lp = points[points.length - 1], lz = obZUp(lp.op);
+  var keep = { p_app: lp.app, p_appNeg: !!lp.appNeg, p_feed: lp.feed, p_safe: lp.safe, p_safeNeg: !!lp.safeNeg,
+    p_up: lz ? lp.start : lp.alt, p_upNeg: !!(lz ? lp.startNeg : lp.altNeg), p_low: lz ? lp.alt : lp.start, p_lowNeg: !!(lz ? lp.altNeg : lp.startNeg) };
+  points.forEach(function (q) { if (obNeedDepth(q.op)) keep.p_depth = q.depth; });
+  lastPut(keep);
   obEl('prog_out').innerText = code;
   obEl('prog_msg').innerText = '';
   pushHistory('code', 'Подход щупа (' + machineName() + '): ' + points.length + ' т.', code);
@@ -7715,6 +7748,10 @@ function generateFace() {
   var safe = millNumber('f_safe'), clear = millNumber('f_clear');
   var wcs = document.getElementById('f_wcs').value;
   if (!/^\d+$/.test(t)) return fail('Укажите корректный номер инструмента T');
+  if (tool === null) return fail('Укажите диаметр фрезы');
+  if (len === null) return fail('Укажите длину по X');
+  if (wid === null) return fail('Укажите ширину по Y');
+  if (depth === null) return fail('Укажите общий съём по Z');
   if ([tool, rpm, feed, len, wid, depth, zstep, ovl, safe, clear].some(function (v) { return v === null; })) return fail('Проверьте числовые поля');
   if (tool <= 0 || rpm <= 0 || feed <= 0 || len <= 0 || wid <= 0 || depth <= 0 || zstep <= 0) return fail('Диаметр, обороты, подача, размеры, съём и шаг должны быть больше 0');
   if (ovl <= 0 || ovl > 95) return fail('Перекрытие должно быть от 1 до 95 %');
@@ -7769,6 +7806,7 @@ function generateFace() {
   var finalCode = withTimeComment(lines);
   document.getElementById('face_out').innerText = finalCode;
   document.getElementById('face_msg').innerText = '';
+  lastSaveFields('face');
   pushHistory('code', 'Торцевание: ' + fmt(len) + '×' + fmt(wid), finalCode);
   go('faceResult');
 }
@@ -7838,6 +7876,8 @@ function generateDrill() {
   if (drillLayout === 'circle') {
     var cx = millNumber('d_cx'), cy = millNumber('d_cy'), pcd = millNumber('d_pcd'), a0 = millNumber('d_a0');
     var n = millNumber('d_n'), as = millNumber('d_astep');
+    if (pcd === null) return fail('Укажите диаметр окружности');
+    if (n === null) return fail('Укажите количество отверстий');
     if ([cx, cy, pcd, a0, n, as].some(function (v) { return v === null; })) return fail('Проверьте поля окружности');
     if (pcd <= 0) return fail('Диаметр окружности должен быть больше 0');
     if (!Number.isInteger(n) || n < 1 || n > 360) return fail('Количество отверстий: целое от 1 до 360');
@@ -7849,6 +7889,8 @@ function generateDrill() {
   } else {
     var sx = millNumber('d_lx'), sy = millNumber('d_ly'), st = millNumber('d_step'), cnt = millNumber('d_cnt');
     var ang = drillLine === 'x' ? 0 : (drillLine === 'y' ? 90 : millNumber('d_ang'));
+    if (st === null) return fail('Укажите шаг между отверстиями');
+    if (cnt === null) return fail('Укажите количество отверстий');
     if ([sx, sy, st, cnt, ang].some(function (v) { return v === null; })) return fail('Проверьте поля прямой');
     if (!Number.isInteger(cnt) || cnt < 1 || cnt > 500) return fail('Количество отверстий: целое от 1 до 500');
     if (cnt > 1 && st <= 0) return fail('Шаг между отверстиями должен быть больше 0');
@@ -7859,6 +7901,7 @@ function generateDrill() {
   var dt = document.getElementById('dd_t').value.trim();
   var dDepth = millNumber('dd_depth'), dq = millNumber('dd_q'), drpm = millNumber('dd_rpm'), dfeed = millNumber('dd_feed');
   if (!/^\d+$/.test(dt)) return fail('Укажите номер инструмента сверла');
+  if (dDepth === null) return fail('Укажите глубину сверления');
   if ([dDepth, dq, drpm, dfeed].some(function (v) { return v === null; })) return fail('Проверьте поля сверления');
   if (dDepth === 0 || dq <= 0 || drpm <= 0 || dfeed <= 0) return fail('Глубина, шаг Q, обороты и подача должны быть больше 0');
 
@@ -7879,6 +7922,7 @@ function generateDrill() {
   var finalCode = withTimeComment(lines);
   document.getElementById('drill_out').innerText = finalCode;
   document.getElementById('drill_msg').innerText = '';
+  lastSaveFields('drill');
   pushHistory('code', 'Сверление: ' + pts.length + ' отв.', finalCode);
   go('drillProgResult');
 }
@@ -13024,7 +13068,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.35',APP_DATE='16.12.2026';
+var APP_VERSION='v146.36',APP_DATE='16.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
