@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.35 | Claude Sonnet 5.5 | 16.12.2026 | 3D Viewer: модель, открытая из Local storage или «Документов», записывается в свою вкладку (после перезапуска возвращалась прежняя модель). Откат: ветка backup-v146-34-before-model-tab.
   v146.34 | Claude Sonnet 5.5 | 16.12.2026 | Многоцелевое обнуление: X и Y точки по умолчанию пустые и обязательны (пустое поле уходило в программу как X0 Y0); безопасная Z не может быть ниже Z подхода своей и следующей точки. Откат: ветка backup-v146-33-before-zero-checks.
   v146.33 | Claude Sonnet 5.5 | 12.12.2026 | Исправлено: после пуска выбранного инструмента и «Дальше по программе» не рисовались проходы следующих инструментов. Слои траектории перестраиваются после возврата в приложение. Откат: ветка backup-v146-32-before-passfix.
   v146.32 | Claude Sonnet 5.5 | 12.12.2026 | Список инструментов: сначала инструмент (тип и Ø), операция одной строкой; линии между разными инструментами; крупнее стрелка раскрытия; список не заходит под строку состояния. Откат: ветка backup-v146-31-before-compact.
@@ -12921,6 +12922,7 @@ function gcModelSaveGeomAs(key){
   }catch(e){}
 }
 function gcModelRestoreFrom(key,meta){
+  var tid=gcMTab();   // модель ставится в ту вкладку, которая была открыта в момент выбора
   try{
     if(window.indexedDB){
       var req=indexedDB.open('cncGcModels',1);
@@ -12929,8 +12931,10 @@ function gcModelRestoreFrom(key,meta){
         var db=req.result,tx=db.transaction('geom','readonly'),g=tx.objectStore('geom').get(key);
         g.onsuccess=function(){
           var v=g.result;
+          if(gcMTab()!==tid)return;
           if(v&&v.tri){
             gcModelBuild((meta&&meta.name)||'model',v.tri,meta.off||[0,0,0],meta.rz||0,meta.zref||'bottom',meta.mode||'solid',v.seg||null,meta.al||{});
+            gcModelSaveParams(true);gcModelSaveGeom();
             gcModelUi();gcDraw();
             try{gcOnModelOpened();}catch(e){}
           }else if(gc.model){
@@ -13020,7 +13024,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.34',APP_DATE='16.12.2026';
+var APP_VERSION='v146.35',APP_DATE='16.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
