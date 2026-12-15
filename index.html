@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.34 | Claude Sonnet 5.5 | 16.12.2026 | Многоцелевое обнуление: X и Y точки по умолчанию пустые и обязательны (пустое поле уходило в программу как X0 Y0); безопасная Z не может быть ниже Z подхода своей и следующей точки. Откат: ветка backup-v146-33-before-zero-checks.
   v146.33 | Claude Sonnet 5.5 | 12.12.2026 | Исправлено: после пуска выбранного инструмента и «Дальше по программе» не рисовались проходы следующих инструментов. Слои траектории перестраиваются после возврата в приложение. Откат: ветка backup-v146-32-before-passfix.
   v146.32 | Claude Sonnet 5.5 | 12.12.2026 | Список инструментов: сначала инструмент (тип и Ø), операция одной строкой; линии между разными инструментами; крупнее стрелка раскрытия; список не заходит под строку состояния. Откат: ветка backup-v146-31-before-compact.
   v146.31 | Claude Sonnet 5.5 | 12.12.2026 | 3D Viewer: в списке инструментов повторы подряд объединены, ▶ слева — только этот инструмент и стоп, « » — соседний инструмент, точка замечаний, отметка отработанных. Плавность: траектория рисуется слоями и не перерисовывается каждый кадр; при выбранных инструментах положение интерполируется. Откат: ветка backup-v146-30-before-smooth. Не проверено на iPhone.
@@ -7438,7 +7439,7 @@ function addPoint() {
   points.push({
     id: 'p' + Date.now() + Math.random().toString(16).slice(2),
     op: 'Z', val: '', neg: obFixedNeg(machine, 'Z'), depth: '10',
-    x: '0', y: '0', xNeg: false, yNeg: false,
+    x: '', y: '', xNeg: false, yNeg: false,
     app: l ? l.app : '50', appNeg: l ? !!l.appNeg : false, start: up[0], startNeg: up[1], alt: low[0], altNeg: low[1],
     feed: l ? l.feed : '500', safe: l ? l.safe : '200', safeNeg: l ? !!l.safeNeg : false
   });
@@ -7492,8 +7493,8 @@ function renderPoints() {
       + (points.length > 1 ? '<button class="del" type="button" aria-label="Удалить точку" onclick="removePoint(\'' + p.id + '\')">✕</button>' : '')
       + '<div class="mini-ops">' + mini + '</div>'
       + '<div class="grid2">'
-        + '<div class="field"><label>X, мм</label><div class="row ob-field">' + obSignBtn('x', p.xNeg) + '<input type="text" inputmode="decimal" data-ob-f="x" value="' + esc(p.x) + '"></div></div>'
-        + '<div class="field"><label>Y, мм</label><div class="row ob-field">' + obSignBtn('y', p.yNeg) + '<input type="text" inputmode="decimal" data-ob-f="y" value="' + esc(p.y) + '"></div></div>'
+        + '<div class="field"><label>X, мм</label><div class="row ob-field">' + obSignBtn('x', p.xNeg) + '<input type="text" inputmode="decimal" data-ob-f="x" value="' + esc(p.x) + '" placeholder="например 0"></div></div>'
+        + '<div class="field"><label>Y, мм</label><div class="row ob-field">' + obSignBtn('y', p.yNeg) + '<input type="text" inputmode="decimal" data-ob-f="y" value="' + esc(p.y) + '" placeholder="например 0"></div></div>'
       + '</div>'
       + obControlsHtml(m, p.op, p)
       + '<div class="grid2" style="margin-top:12px">'
@@ -7514,7 +7515,7 @@ function ptCheckLive() {
   var host = obEl('pointsList'); if (!host) return;
   host.querySelectorAll('input.error').forEach(function (e) { e.classList.remove('error'); });
   host.querySelectorAll('.pt-err').forEach(function (e) { e.remove(); });
-  points.forEach(function (p) {
+  points.forEach(function (p, pi) {
     var card = host.querySelector('[data-pt="' + p.id + '"]'); if (!card) return;
     var err = obCheck(OB.machine, p.op, p);
     if (err) {
@@ -7522,7 +7523,7 @@ function ptCheckLive() {
       var i = card.querySelector('input[data-ob-f="' + f + '"]');
       if (i) i.classList.add('error');
     }
-    var a = obSigned(p.app, p.appNeg), z = obNum(p.start), f2 = obNum(p.feed), s = obNum(p.safe);
+    var a = obSigned(p.app, p.appNeg), z = obNum(p.start), f2 = obNum(p.feed), s = obSigned(p.safe, p.safeNeg);
     function mark(field, text) {
       var inp = card.querySelector('input[data-ob-f="' + field + '"]');
       if (inp) inp.classList.add('error');
@@ -7531,10 +7532,16 @@ function ptCheckLive() {
       h.textContent = text;
       card.appendChild(h);
     }
+    if (obNum(p.x) === null) mark('x', 'Укажите X');
+    if (obNum(p.y) === null) mark('y', 'Укажите Y');
     if (a === null) mark('app', 'Укажите Z подхода');
     if (z === null) mark('start', 'Укажите Z опускания');
     if (f2 === null || f2 <= 0) mark('feed', 'Подача должна быть больше 0');
     if (s === null) mark('safe', 'Укажите безопасную Z');
+    else {
+      var se = obSafeError(pi, a, s);
+      if (se) mark('safe', se);
+    }
     if (a !== null && z !== null) {
       var zs = (p.startNeg || z < 0) ? -Math.abs(z) : Math.abs(z);
       if (!(a > zs)) mark('app', 'Z подхода (' + dot(a) + ') должна быть выше Z опускания (' + dot(zs) + ')');
@@ -7543,6 +7550,13 @@ function ptCheckLive() {
 }
 
 /* ---------- многоцелевое: программа ---------- */
+// Переезд по XY к следующей точке идёт на безопасной Z текущей, поэтому она сверяется с обоими подходами.
+function obSafeError(i, app, safe) {
+  if (app !== null && safe < app) return 'Безопасная Z (' + dot(safe) + ') ниже Z подхода (' + dot(app) + ')';
+  var next = points[i + 1], na = next ? obSigned(next.app, next.appNeg) : null;
+  if (na !== null && safe < na) return 'Безопасная Z (' + dot(safe) + ') ниже Z подхода точки ' + (i + 2) + ' (' + dot(na) + '): переезд к ней пойдёт на этой высоте';
+  return null;
+}
 function genClick() {
   if (points.length < 2 || progChecked) { genProgram(); progUnconfirm(); return; }
   function sg(raw, neg) { var r = String(raw).trim().replace(/^[\u2212\u2013\u2014\-]\s*/, ''); return (neg || obHasNeg(raw) ? '-' : '') + r; }
@@ -7586,6 +7600,8 @@ function genProgram() {
     if (err) return fail(n + err);
     var diam = obIsDiam(p.op), cycle = obIsCycle(p.op);
     var xn = obNum(p.x), yn = obNum(p.y);
+    if (xn === null) return fail(n + 'укажите X');
+    if (yn === null) return fail(n + 'укажите Y');
     var x = Math.abs(xn || 0), y = Math.abs(yn || 0);
     if (p.xNeg || (xn !== null && xn < 0)) x = -x;
     if (p.yNeg || (yn !== null && yn < 0)) y = -y;
@@ -7599,6 +7615,8 @@ function genProgram() {
     if (app === null) return fail(n + 'укажите Z подхода');
     if (feed === null || feed <= 0) return fail(n + 'подача должна быть больше 0');
     if (safe === null) return fail(n + 'укажите безопасную Z');
+    var se = obSafeError(i, app, safe);
+    if (se) return fail(n + se);
     if (z === null) return fail(n + 'укажите Z опускания');
     z = (p.startNeg || z < 0) ? -Math.abs(z) : Math.abs(z);
     if (!(app > z)) return fail(n + 'Z подхода (' + dot(app) + ') должна быть выше Z опускания (' + dot(z) + ')');
@@ -13002,7 +13020,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.33',APP_DATE='12.12.2026';
+var APP_VERSION='v146.34',APP_DATE='16.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
