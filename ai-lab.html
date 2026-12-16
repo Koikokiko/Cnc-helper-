@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Чертёж по фото · проба</title>
+<style>
+:root{color-scheme:dark;--bg:#050506;--line:#30333a;--line-strong:#626b78;--btn:#e8e9eb;--text:#f4f5f7;--text-2:#b1b5bd;--muted:#9297a1;--ok:#70c7a2;--err:#dc8585;--warn:#d8b36a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 -apple-system,system-ui,sans-serif;padding:calc(20px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom))}
+main{max-width:520px;margin:0 auto}
+h1{font-size:1.9rem;font-weight:650;margin:0 0 6px}
+p.sub{color:var(--muted);margin:0 0 20px}
+.card{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
+.card h2{font-size:1rem;font-weight:600;margin:0 0 10px}
+input,select{width:100%;min-height:48px;background:transparent;color:var(--text);border:1px solid var(--line-strong);border-radius:18px;padding:0 14px;font-size:16px}
+input:focus,select:focus{outline:none;border-color:#fff}
+select option{background:#1b1d21}
+button,.pick{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border-radius:999px;border:1px solid var(--line-strong);background:#1b1d21;color:var(--text);font:600 16px -apple-system,system-ui,sans-serif;cursor:pointer}
+button.main{background:var(--btn);border-color:var(--btn);color:#101114;margin-top:10px}
+button:disabled{opacity:.4;cursor:default}
+details{margin-top:10px;color:var(--text-2);font-size:14px}
+summary{min-height:36px;display:flex;align-items:center}
+ol{padding-left:20px;margin:6px 0 0}
+a{color:#4b90d0}
+img#prev{display:block;width:100%;border-radius:12px;margin-top:10px}
+[hidden]{display:none!important}
+#status{margin:12px 2px;color:var(--text-2);min-height:1.45em}
+#status.err{color:var(--err)}
+#dims{list-style:none;margin:0;padding:0}
+#dims li{display:flex;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+#dims li:first-child{border-top:0}
+#dims b{min-width:84px;font:600 15px ui-monospace,SFMono-Regular,Menlo,monospace}
+#dims span{color:var(--text-2)}
+#unclear{color:var(--warn);margin:10px 0 0;padding-left:20px}
+#svgbox svg{display:block;width:100%;height:auto;max-height:70vh}
+pre{white-space:pre-wrap;word-break:break-word;font:12px ui-monospace,Menlo,monospace;color:var(--text-2)}
+.note{color:var(--warn);font-size:14px;margin:10px 0 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Чертёж по фото</h1>
+<p class="sub">Проба: читает ли нейросеть твои чертежи. В станок отсюда ничего не идёт.</p>
+
+<div class="card">
+  <h2>Ключ OpenRouter</h2>
+  <input id="key" type="password" placeholder="sk-or-..." autocomplete="off" autocapitalize="off" spellcheck="false">
+  <details>
+    <summary>Где взять ключ</summary>
+    <ol>
+      <li>Открой <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a> и войди (можно через Google).</li>
+      <li>Нажми Create Key, скопируй ключ и вставь сюда.</li>
+      <li>Если бесплатные модели отвечают отказом про data policy, разреши их в <a href="https://openrouter.ai/settings/privacy" target="_blank" rel="noopener">настройках приватности</a>.</li>
+    </ol>
+    <p>Ключ хранится только в этом телефоне. Фото уходит в OpenRouter и владельцу модели.</p>
+  </details>
+</div>
+
+<div class="card">
+  <h2>Модель</h2>
+  <select id="model"><option value="">Загружаю список…</option></select>
+</div>
+
+<div class="card">
+  <h2>Фото</h2>
+  <label class="pick">Сфотографировать или выбрать<input id="file" type="file" accept="image/*" hidden></label>
+  <img id="prev" alt="Выбранный чертёж" hidden>
+  <button class="main" id="go" disabled>Прочитать чертёж</button>
+</div>
+
+<div id="status" role="status"></div>
+
+<div class="card" id="resDims" hidden>
+  <h2>Размеры</h2>
+  <ul id="dims"></ul>
+  <ul id="unclear"></ul>
+  <p class="note">Сверь каждую цифру с бумагой. Нейросеть может перепутать и написать уверенно.</p>
+</div>
+<div class="card" id="resSvg" hidden>
+  <h2>Как она поняла контур</h2>
+  <div id="svgbox"></div>
+</div>
+<details id="raw" hidden><summary>Ответ целиком</summary><pre></pre></details>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function put(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  var photo = '', busy = false;
+  var PROMPT = 'На фото чертёж детали для фрезерного станка. Ответь ТОЛЬКО одним JSON без пояснений, по схеме:\n'
+    + '{"dims":[{"value":"Ø120","what":"наружный диаметр"}],"unclear":["что не удалось прочитать"],'
+    + '"figures":[{"type":"circle","cx":0,"cy":0,"d":120},{"type":"rect","x":0,"y":0,"w":200,"h":100,"r":10},{"type":"poly","points":[[0,0],[100,0],[100,50]],"closed":true}]}\n'
+    + 'dims: все размеры, радиусы, диаметры, фаски и глубины, как написано на чертеже, и по-русски к чему каждый относится. '
+    + 'figures: контуры на виде сверху в миллиметрах, X вправо, Y вверх, начало координат в левом нижнем углу детали; у rect x,y это левый нижний угол, r радиус скругления. '
+    + 'Ничего не придумывай: если цифру не видно, добавь это в unclear и не включай фигуру, для которой не хватает размеров.';
+
+  $('key').value = get('cncAiKey');
+  function ready() { $('go').disabled = busy || !photo || !$('key').value.trim() || !$('model').value; }
+  $('key').addEventListener('input', function () { put('cncAiKey', this.value.trim()); ready(); });
+  $('model').addEventListener('change', function () { put('cncAiModel', this.value); ready(); });
+
+  fetch('https://openrouter.ai/api/v1/models').then(function (r) { return r.json(); }).then(function (j) {
+    var list = (j.data || []).filter(function (m) {
+      var a = m.architecture || {}, p = m.pricing || {};
+      return /:free$/.test(m.id) && (a.input_modalities || []).indexOf('image') >= 0
+        && (a.output_modalities || ['text']).indexOf('text') >= 0 && +p.prompt === 0 && +p.completion === 0;
+    });
+    fill(list.map(function (m) { return [m.id, m.name || m.id]; }));
+  }).catch(function () { fill([]); });
+  function fill(list) {
+    list.unshift(['openrouter/free', 'Любая бесплатная (выберет сам)']);
+    var s = $('model'), saved = get('cncAiModel');
+    s.textContent = '';
+    list.forEach(function (m) {
+      var o = document.createElement('option'); o.value = m[0]; o.textContent = m[1];
+      if (m[0] === saved) o.selected = true;
+      s.appendChild(o);
+    });
+    ready();
+  }
+
+  $('file').addEventListener('change', function () {
+    var f = this.files[0]; if (!f) return;
+    var url = URL.createObjectURL(f), im = new Image();
+    im.onload = function () {
+      var k = Math.min(1, 1800 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+      photo = c.toDataURL('image/jpeg', 0.85);
+      $('prev').src = photo; $('prev').hidden = false;
+      URL.revokeObjectURL(url); say(''); ready();
+    };
+    im.onerror = function () { say('Не получилось открыть это фото. Попробуй другое.', true); };
+    im.src = url;
+  });
+
+  function say(t, err) { $('status').textContent = t; $('status').className = err ? 'err' : ''; }
+  function explain(code, msg) {
+    if (code === 401) return 'Ключ не подошёл. Проверь, что скопирован целиком.';
+    if (code === 429) return 'Лимит бесплатных запросов или модель занята. Подожди или выбери другую модель.';
+    if (code === 402) return 'OpenRouter просит пополнить счёт. Выбери другую бесплатную модель.';
+    if (code === 403) return 'OpenRouter отказал в доступе. Возможно, блокируют по стране: попробуй с VPN. (' + msg + ')';
+    if (/data policy|privacy/i.test(msg)) return 'Нужно разрешить бесплатные модели: openrouter.ai/settings/privacy';
+    return 'Ошибка ' + code + ': ' + msg;
+  }
+
+  $('go').addEventListener('click', function () {
+    busy = true; ready();
+    ['resDims', 'resSvg', 'raw'].forEach(function (id) { $(id).hidden = true; });
+    var t0 = Date.now(), tick = setInterval(function () { say('Читаю… ' + Math.round((Date.now() - t0) / 1000) + ' с'); }, 500);
+    say('Читаю…');
+    var ac = new AbortController(), to = setTimeout(function () { ac.abort(); }, 120000);
+    fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST', signal: ac.signal,
+      headers: { 'Authorization': 'Bearer ' + $('key').value.trim(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: $('model').value, messages: [{ role: 'user', content: [
+        { type: 'text', text: PROMPT }, { type: 'image_url', image_url: { url: photo } }] }] })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok || j.error) { var e = j.error || {}; throw { say: explain(+e.code || r.status, e.message || r.statusText) }; }
+        var t = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+        if (!t) throw { say: 'Модель ответила пусто. Попробуй другую.' };
+        show(t);
+        say('Готово за ' + Math.round((Date.now() - t0) / 1000) + ' с' + (j.model ? ' · ' + j.model : ''));
+      });
+    }).catch(function (e) {
+      say(e && e.say ? e.say : e && e.name === 'AbortError' ? 'Модель не ответила за 2 минуты. Выбери другую.' : 'Нет связи с OpenRouter. Проверь интернет; из России может понадобиться VPN.', true);
+    }).then(function () {
+      clearInterval(tick); clearTimeout(to); busy = false; ready();
+    });
+  });
+
+  function show(text) {
+    $('raw').hidden = false; $('raw').querySelector('pre').textContent = text;
+    var a = text.indexOf('{'), z = text.lastIndexOf('}'), d;
+    try { d = JSON.parse(text.slice(a, z + 1)); } catch (e) { $('raw').open = true; return; }
+    var ul = $('dims'); ul.textContent = '';
+    (Array.isArray(d.dims) ? d.dims : []).forEach(function (x) {
+      var li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span');
+      b.textContent = x && x.value != null ? x.value : '?'; s.textContent = x && x.what || '';
+      li.appendChild(b); li.appendChild(s); ul.appendChild(li);
+    });
+    if (!ul.children.length) { var none = document.createElement('li'); none.textContent = 'Размеров не нашла.'; ul.appendChild(none); }
+    var un = $('unclear'); un.textContent = '';
+    (Array.isArray(d.unclear) ? d.unclear : []).forEach(function (x) {
+      var li = document.createElement('li'); li.textContent = 'Не прочитала: ' + x; un.appendChild(li);
+    });
+    $('resDims').hidden = false;
+    var svg = draw(Array.isArray(d.figures) ? d.figures : []);
+    if (svg) { $('svgbox').innerHTML = svg; $('resSvg').hidden = false; }
+  }
+
+  function draw(F) {
+    var shapes = [], xs = [], ys = [];
+    function ok() { for (var i = 0; i < arguments.length; i++) if (!isFinite(arguments[i])) return false; return true; }
+    F.forEach(function (f) {
+      if (!f) return;
+      if (f.type === 'circle') {
+        var cx = +f.cx, cy = +f.cy, r = f.d / 2;
+        if (!ok(cx, cy, r) || r <= 0) return;
+        xs.push(cx - r, cx + r); ys.push(cy - r, cy + r);
+        shapes.push('<circle cx="' + cx + '" cy="' + -cy + '" r="' + r + '"/>');
+      } else if (f.type === 'rect') {
+        var x = +f.x, y = +f.y, w = +f.w, h = +f.h, rr = +f.r || 0;
+        if (!ok(x, y, w, h) || w <= 0 || h <= 0) return;
+        xs.push(x, x + w); ys.push(y, y + h);
+        shapes.push('<rect x="' + x + '" y="' + -(y + h) + '" width="' + w + '" height="' + h + '" rx="' + rr + '"/>');
+      } else if (f.type === 'poly' && Array.isArray(f.points)) {
+        var P = f.points.filter(function (p) { return Array.isArray(p) && ok(+p[0], +p[1]); });
+        if (P.length < 2) return;
+        P.forEach(function (p) { xs.push(+p[0]); ys.push(+p[1]); });
+        shapes.push('<' + (f.closed ? 'polygon' : 'polyline') + ' points="' + P.map(function (p) { return +p[0] + ',' + -p[1]; }).join(' ') + '"/>');
+      }
+    });
+    if (!shapes.length) return '';
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    var m = Math.max(x1 - x0, y1 - y0, 1) * 0.08;
+    return '<svg viewBox="' + [x0 - m, -y1 - m, x1 - x0 + 2 * m, y1 - y0 + 2 * m].join(' ') + '" role="img" aria-label="Контур по версии нейросети"><g fill="none" stroke="#4b90d0" stroke-width="2" stroke-linejoin="round" style="vector-effect:non-scaling-stroke">'
+      + shapes.map(function (s) { return s.replace('/>', ' vector-effect="non-scaling-stroke"/>'); }).join('') + '</g></svg>';
+  }
+})();
+</script>
+</body>
+</html>
