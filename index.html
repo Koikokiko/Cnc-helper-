@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.39 | Claude Sonnet 5.5 | 16.12.2026 | Начертить: удержание в конце линии превращает её в прямую, дугу, окружность или ломаную; дуги уходят в программу как G2/G3 с I J (на обратном проходе направление меняется); скругление угла по R; правка радиуса и диаметра. Откат: ветка backup-v146-38-before-arcs.
   v146.38 | Claude Sonnet 5.5 | 16.12.2026 | Плоскость: режим «Начертить» (траектория пальцем по сетке, длины и координаты правятся числом), заготовка с выборкой в 3D по «Показать траекторию», второстепенные поля свёрнуты в «Остальное». Откат: ветка backup-v146-37-before-draw.
   v146.37 | Claude Sonnet 5.5 | 16.12.2026 | Фрезерование › Плоскость: режимы «По прямой» и «По траектории» — ход туда, опускание на шаг, ход обратно; опускание G1 (по умолчанию) или G0, поворот A по желанию, превью точек. Откат: ветка backup-v146-36-before-path.
   v146.36 | Claude Sonnet 5.5 | 16.12.2026 | Числовые поля: T, размеры, глубины, диаметр фрезы и X/Y отверстий по умолчанию пустые (пустой X/Y отверстия уходил как X0 Y0); безопасные высоты, подходы, R, Q, перекрытие, обороты, подачи, G54 и параметры щупа — по последней успешно собранной программе (cncLastInputs_v1). Откат: ветка backup-v146-35-before-fields.
@@ -7786,6 +7787,24 @@ function fpSetPlunge(g) {
     ? 'Опускается быстрым ходом. Только если в обоих концах фреза полностью вышла из металла.'
     : 'Опускается на подаче врезания.';
 }
+// Отрезок чертежа задан конечной точкой и b = tan(угол дуги / 4): 0 — прямая, > 0 — против часовой (G3), < 0 — по часовой (G2).
+function fpArc(a, z, b) {
+  var dx = z[0] - a[0], dy = z[1] - a[1], c = Math.hypot(dx, dy), off = (c / 2) * (1 - b * b) / (2 * b);
+  var cx = (a[0] + z[0]) / 2 - dy / c * off, cy = (a[1] + z[1]) / 2 + dx / c * off;
+  return { cx: cx, cy: cy, r: Math.hypot(a[0] - cx, a[1] - cy), a0: Math.atan2(a[1] - cy, a[0] - cx), sw: 4 * Math.atan(b) };
+}
+function fpFlat(P) {
+  var out = P.length ? [[P[0][0], P[0][1]]] : [];
+  for (var i = 1; i < P.length; i++) {
+    var b = P[i][2] || 0;
+    if (b) {
+      var A = fpArc(P[i - 1], P[i], b), n = Math.max(2, Math.ceil(Math.abs(A.sw) / 0.05));
+      for (var k = 1; k < n; k++) out.push([A.cx + A.r * Math.cos(A.a0 + A.sw * k / n), A.cy + A.r * Math.sin(A.a0 + A.sw * k / n)]);
+    }
+    out.push([P[i][0], P[i][1]]);
+  }
+  return out;
+}
 function fpRender() {
   var pts = fpPts[fpMode], box = document.getElementById('fp_points');
   box.innerHTML = fpMode !== 'line' ? '' : pts.map(function (p, i) {
@@ -7801,13 +7820,15 @@ function fpRender() {
 }
 function fpPreview() {
   var box = document.getElementById('fp_preview');
-  var P = fpPts[fpMode].map(function (p) { return [fpNum(p.x, p.xNeg), fpNum(p.y, p.yNeg)]; });
+  var P = fpPts[fpMode].map(function (p) { return [fpNum(p.x, p.xNeg), fpNum(p.y, p.yNeg), p.b || 0]; });
   if (!P.length || P.some(function (q) { return q[0] === null || q[1] === null; })) { box.innerHTML = ''; return; }
-  var xs = P.map(function (q) { return q[0]; }), ys = P.map(function (q) { return q[1]; });
+  var F = fpFlat(P);
+  var xs = F.map(function (q) { return q[0]; }), ys = F.map(function (q) { return q[1]; });
   var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
   var W = 300, H = 200, pad = 28, k = Math.min((W - 2 * pad) / ((x1 - x0) || 1), (H - 2 * pad) / ((y1 - y0) || 1));
-  var S = P.map(function (q) { return [(W / 2 + (q[0] - (x0 + x1) / 2) * k).toFixed(1), (H / 2 - (q[1] - (y0 + y1) / 2) * k).toFixed(1)]; });
-  box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Траектория, вид сверху"><polyline points="' + S.map(function (q) { return q.join(','); }).join(' ') + '" fill="none" stroke="#4b90d0" stroke-width="2" stroke-linejoin="round"/>'
+  function sc(q) { return [(W / 2 + (q[0] - (x0 + x1) / 2) * k).toFixed(1), (H / 2 - (q[1] - (y0 + y1) / 2) * k).toFixed(1)]; }
+  var S = P.map(sc);
+  box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Траектория, вид сверху"><polyline points="' + F.map(function (q) { return sc(q).join(','); }).join(' ') + '" fill="none" stroke="#4b90d0" stroke-width="2" stroke-linejoin="round"/>'
     + S.map(function (q, i) { return '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="11" fill="#e8e9eb"/><text x="' + q[0] + '" y="' + q[1] + '" dy="4" text-anchor="middle" font-size="12" font-weight="700" fill="#101114">' + (i + 1) + '</text>'; }).join('')
     + '</svg><p class="subtle-note" style="text-align:center">Вид сверху: X вправо, Y вверх</p>';
 }
@@ -7860,7 +7881,7 @@ function generatePath() {
     if (x === null) return fail('Точка ' + (i + 1) + ': укажите X');
     if (y === null) return fail('Точка ' + (i + 1) + ': укажите Y');
     if (i && dot(x) === dot(P[i - 1][0]) && dot(y) === dot(P[i - 1][1])) return fail('Точки ' + i + ' и ' + (i + 1) + ' совпадают');
-    P.push([x, y]);
+    P.push([x, y, i ? (src[i].b || 0) : 0]);
   }
   var z1 = signed('fp_z1'), z2 = signed('fp_z2'), step = millNumber('fp_step');
   if (z1 === null) return fail('Укажите Z первого прохода');
@@ -7892,12 +7913,19 @@ function generatePath() {
   if (g1) lines.push('G0 Z' + dot(top) + ';');
   zs.forEach(function (z, pass) {
     lines.push(g1 ? 'G1 Z' + dot(z) + ' F' + dot(pf) + ';' : 'G0 Z' + dot(z) + ';');
-    var path = pass % 2 ? P.slice().reverse() : P;
+    // на обратном проходе отрезок берёт дугу у своего прежнего конца, и направление дуги меняется
+    var path = pass % 2 ? P.map(function (q, i) { return [q[0], q[1], i + 1 < P.length ? -P[i + 1][2] : 0]; }).reverse() : P;
+    var mode = '';
     for (var j = 1; j < path.length; j++) {
-      var w = [];
-      if (dot(path[j][0]) !== dot(path[j - 1][0])) w.push('X' + dot(path[j][0]));
-      if (dot(path[j][1]) !== dot(path[j - 1][1])) w.push('Y' + dot(path[j][1]));
-      lines.push(j === 1 ? 'G1 ' + w.join(' ') + ' F' + dot(feed) + ';' : w.join(' ') + ';');
+      var b = path[j][2], g = !b ? 'G1' : b > 0 ? 'G3' : 'G2', w = [];
+      if (b || dot(path[j][0]) !== dot(path[j - 1][0])) w.push('X' + dot(path[j][0]));
+      if (b || dot(path[j][1]) !== dot(path[j - 1][1])) w.push('Y' + dot(path[j][1]));
+      if (b) {
+        var A = fpArc(path[j - 1], path[j], b);
+        w.push('I' + dot(A.cx - path[j - 1][0]), 'J' + dot(A.cy - path[j - 1][1]));
+      }
+      lines.push((g !== mode ? g + ' ' : '') + w.join(' ') + (j === 1 ? ' F' + dot(feed) : '') + ';');
+      mode = g;
     }
   });
   lines.push('G0 Z' + dot(safe) + ';');
@@ -7909,7 +7937,7 @@ function generatePath() {
   document.getElementById('face_out').innerText = finalCode;
   document.getElementById('face_msg').innerText = '';
   lastSaveFields('path');
-  fpLast = { code: document.getElementById('face_out').innerText, P: P, r: tool / 2, top: z1 + step, floor: z2, margin: Math.max(0, millNumber('fp_margin') || 0) };
+  fpLast = { code: document.getElementById('face_out').innerText, P: fpFlat(P), r: tool / 2, top: z1 + step, floor: z2, margin: Math.max(0, millNumber('fp_margin') || 0) };
   pushHistory('code', (fpMode === 'line' ? 'По прямой' : 'По траектории') + ': ' + zs.length + ' прох.', finalCode);
   go('faceResult');
 }
@@ -7988,14 +8016,14 @@ function fpDrawOpen() {
     document.body.appendChild(ov);
     fpDrawBind(ov);
   }
-  var pts = fpPts.path.map(function (p) { return [fpNum(p.x, p.xNeg), fpNum(p.y, p.yNeg)]; });
+  var pts = fpPts.path.map(function (p) { return [fpNum(p.x, p.xNeg), fpNum(p.y, p.yNeg), p.b || 0]; });
   fpD = { ov: ov, svg: ov.querySelector('svg'), pts: pts, hist: [], s: 1, cx: 0, cy: 0, ptr: {}, stroke: null };
   ov.classList.add('on');
   ov.querySelector('.fpd-sheet').hidden = true;
   fpDrawFit();
 }
 function fpDrawFit() {
-  var r = fpD.svg.getBoundingClientRect(), P = fpD.pts;
+  var r = fpD.svg.getBoundingClientRect(), P = fpFlat(fpD.pts);
   if (P.length < 2) { fpD.s = r.width / 400; fpD.cx = P.length ? P[0][0] : 120; fpD.cy = P.length ? P[0][1] : 120; }
   else {
     var xs = P.map(function (q) { return q[0]; }), ys = P.map(function (q) { return q[1]; });
@@ -8022,31 +8050,119 @@ function fpDrawPush() { fpD.hist.push(JSON.stringify(fpD.pts)); if (fpD.hist.len
 function fpDrawAdd(q) {
   var last = fpD.pts[fpD.pts.length - 1], p = fpSnap(q, last);
   if (last && Math.hypot(p[0] - last[0], p[1] - last[1]) < 0.01) return;
-  fpD.pts.push(p);
+  fpD.pts.push([p[0], p[1], 0]);
+}
+function fpIsCircle(P) {
+  return P.length === 3 && Math.abs(Math.abs(P[1][2]) - 1) < 1e-9 && P[1][2] === P[2][2] && Math.hypot(P[2][0] - P[0][0], P[2][1] - P[0][1]) < 0.01;
+}
+// Во что превратится линия, если задержать палец: прямая, дуга, окружность или ломаная.
+function fpRecognize(S) {
+  var s = fpD.s, a = S[0], z = S[S.length - 1], len = 0, i;
+  for (i = 1; i < S.length; i++) len += Math.hypot(S[i][0] - S[i - 1][0], S[i][1] - S[i - 1][1]);
+  if (len * s < 30) return null;
+  var chord = Math.hypot(z[0] - a[0], z[1] - a[1]), closed = chord < 0.2 * len && len * s > 120;
+  var R = [a], step = len / 64, acc = 0;
+  for (i = 1; i < S.length; i++) {
+    var p = S[i - 1], q = S[i], d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    while (d > 0 && acc + d >= step) {
+      var t = (step - acc) / d; p = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+      R.push(p); d = Math.hypot(q[0] - p[0], q[1] - p[1]); acc = 0;
+    }
+    acc += d;
+  }
+  var mx = 0, my = 0, n = R.length;
+  R.forEach(function (v) { mx += v[0] / n; my += v[1] / n; });
+  var suu = 0, svv = 0, suv = 0, bu = 0, bv = 0;
+  R.forEach(function (v) { var u = v[0] - mx, w = v[1] - my, k = u * u + w * w; suu += u * u; svv += w * w; suv += u * w; bu += u * k / 2; bv += w * k / 2; });
+  var det = suu * svv - suv * suv, fit = null;
+  if (Math.abs(det) > 1e-9) {
+    var uc = (bu * svv - bv * suv) / det, vc = (bv * suu - bu * suv) / det;
+    fit = { cx: mx + uc, cy: my + vc, r: Math.sqrt(uc * uc + vc * vc + (suu + svv) / n), rms: 0, max: 0 };
+    R.forEach(function (v) { var e = Math.abs(Math.hypot(v[0] - fit.cx, v[1] - fit.cy) - fit.r); fit.rms += e * e / n; fit.max = Math.max(fit.max, e); });
+    fit.rms = Math.sqrt(fit.rms);
+  }
+  var last = fpD.pts[fpD.pts.length - 1], joined = last && Math.hypot(a[0] - last[0], a[1] - last[1]) * s < 30;
+  if (closed && fit && fit.rms < 0.065 * fit.r) {
+    if (last) return { kind: 'busy' };
+    var area = 0;
+    for (i = 1; i < R.length; i++) area += R[i - 1][0] * R[i][1] - R[i][0] * R[i - 1][1];
+    return { kind: 'circle', cx: Math.round(fit.cx / 5) * 5 || 0, cy: Math.round(fit.cy / 5) * 5 || 0, r: Math.max(5, Math.round(fit.r * 2 / 5) * 2.5), dir: area < 0 ? -1 : 1 };
+  }
+  var start = joined ? [last[0], last[1]] : fpSnap(a, null);
+  if (!closed) {
+    var dev = 0;
+    R.forEach(function (v) { dev = Math.max(dev, Math.abs((v[0] - a[0]) * (z[1] - a[1]) - (v[1] - a[1]) * (z[0] - a[0])) / (chord || 1)); });
+    if (dev < Math.max(10 / s, 0.06 * chord)) return { kind: 'line', a: start, z: fpSnap(z, start) };
+    if (fit && fit.rms < Math.max(6 / s, 0.04 * fit.r) && fit.max < 0.12 * fit.r) {
+      var sw = 0;
+      for (i = 1; i < R.length; i++) {
+        var da = Math.atan2(R[i][1] - fit.cy, R[i][0] - fit.cx) - Math.atan2(R[i - 1][1] - fit.cy, R[i - 1][0] - fit.cx);
+        if (da > Math.PI) da -= 2 * Math.PI;
+        if (da < -Math.PI) da += 2 * Math.PI;
+        sw += da;
+      }
+      var deg = Math.round(Math.abs(sw) * 180 / Math.PI / 15) * 15;
+      if (deg >= 15 && deg <= 330) return { kind: 'arc', a: start, z: fpSnap(z, null), b: (sw < 0 ? -1 : 1) * Math.tan(deg * Math.PI / 720) };
+    }
+  }
+  var V = fpSimplify(S, 16 / s), out = [start];
+  V.slice(1).forEach(function (v, k) {
+    var from = out[out.length - 1], e = closed && k === V.length - 2 ? start : fpSnap(v, from);
+    if (Math.hypot(e[0] - from[0], e[1] - from[1]) > 0.01) out.push(e);
+  });
+  return out.length > 1 ? { kind: 'poly', pts: out } : null;
+}
+function fpShapePts(sh) {
+  if (sh.kind === 'circle') return [[sh.cx - sh.r, sh.cy, 0], [sh.cx + sh.r, sh.cy, sh.dir], [sh.cx - sh.r, sh.cy, sh.dir]];
+  if (sh.kind === 'poly') return sh.pts.map(function (q) { return [q[0], q[1], 0]; });
+  return [[sh.a[0], sh.a[1], 0], [sh.z[0], sh.z[1], sh.kind === 'arc' ? sh.b : 0]];
+}
+function fpShapeDrag(sh, q) {
+  if (sh.kind === 'circle') sh.r = Math.max(5, Math.round(Math.hypot(q[0] - sh.cx, q[1] - sh.cy) * 2 / 5) * 2.5);
+  else if (sh.kind === 'line') sh.z = fpSnap(q, sh.a);
+  else if (sh.kind === 'arc') sh.z = fpSnap(q, null);
+  else if (sh.kind === 'poly') sh.pts[sh.pts.length - 1] = fpSnap(q, sh.pts[sh.pts.length - 2]);
+}
+function fpShapeCommit(sh) {
+  if (sh.kind === 'busy') return;
+  var N = fpShapePts(sh), last = fpD.pts[fpD.pts.length - 1];
+  fpDrawPush();
+  if (last && Math.hypot(N[0][0] - last[0], N[0][1] - last[1]) < 0.01) N = N.slice(1);
+  else if (last) N[0][2] = 0;
+  N.forEach(function (q) {
+    var p = fpD.pts[fpD.pts.length - 1];
+    if (!p || Math.hypot(q[0] - p[0], q[1] - p[1]) > 0.01) fpD.pts.push(q);
+  });
 }
 function fpDrawPaint() {
-  var r = fpD.svg.getBoundingClientRect(), h = [], P = fpD.pts.map(fpToScr);
+  var r = fpD.svg.getBoundingClientRect(), h = [], P = fpD.pts.map(fpToScr), F = fpFlat(fpD.pts).map(fpToScr), circle = fpIsCircle(fpD.pts);
   var g = [5, 10, 20, 50, 100, 200, 500, 1000].filter(function (v) { return v * fpD.s >= 26; })[0] || 1000;
   var a = fpToMm(r.left, r.bottom), b = fpToMm(r.right, r.top), x, y, q;
   for (x = Math.ceil(a[0] / g) * g; x <= b[0]; x += g) for (y = Math.ceil(a[1] / g) * g; y <= b[1]; y += g) { q = fpToScr([x, y]); h.push('<circle cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="1.2" fill="#3a3f48"/>'); }
   var z = fpToScr([0, 0]);
   h.push('<path d="M' + (z[0] - 14) + ' ' + z[1] + 'h28M' + z[0] + ' ' + (z[1] - 14) + 'v28" stroke="#d8b36a" stroke-width="1.5"/><text x="' + (z[0] + 8) + '" y="' + (z[1] + 20) + '" font-size="11" fill="#d8b36a">X0 Y0</text>');
-  var D = millNumber('f_tool'), line = P.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+  var D = millNumber('f_tool'), line = F.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
   if (P.length > 1) {
     if (D > 0) h.push('<polyline points="' + line + '" fill="none" stroke="#4b90d0" stroke-opacity=".18" stroke-width="' + (D * fpD.s) + '" stroke-linejoin="round" stroke-linecap="round"/>');
     h.push('<polyline points="' + line + '" fill="none" stroke="#4b90d0" stroke-width="2" stroke-linejoin="round"/>');
   }
   for (var i = 1; i < P.length; i++) {
-    var L = fpR3(Math.hypot(fpD.pts[i][0] - fpD.pts[i - 1][0], fpD.pts[i][1] - fpD.pts[i - 1][1])), txt = String(Math.round(L * 100) / 100);
-    var mx = (P[i][0] + P[i - 1][0]) / 2, my = (P[i][1] + P[i - 1][1]) / 2, w = txt.length * 8 + 22;
+    if (circle && i === 2) continue;
+    var bl = fpD.pts[i][2], A = bl ? fpArc(fpD.pts[i - 1], fpD.pts[i], bl) : null;
+    var L = A ? A.r : Math.hypot(fpD.pts[i][0] - fpD.pts[i - 1][0], fpD.pts[i][1] - fpD.pts[i - 1][1]);
+    var txt = !A ? String(Math.round(L * 100) / 100) : circle ? 'Ø' + Math.round(L * 200) / 100 : 'R' + Math.round(L * 100) / 100;
+    var mid = A ? fpToScr([A.cx + A.r * Math.cos(A.a0 + A.sw / 2), A.cy + A.r * Math.sin(A.a0 + A.sw / 2)]) : [(P[i][0] + P[i - 1][0]) / 2, (P[i][1] + P[i - 1][1]) / 2];
+    var mx = mid[0], my = mid[1], w = txt.length * 8 + 22;
     h.push('<g data-seg="' + i + '"><rect x="' + (mx - w / 2) + '" y="' + (my - 15) + '" width="' + w + '" height="30" rx="15" fill="#1b1d21" stroke="#626b78"/><text x="' + mx + '" y="' + (my + 4) + '" text-anchor="middle" font-size="13" fill="#f4f5f7">' + txt + '</text></g>');
   }
   P.forEach(function (p, n) {
+    if (circle && n === 2) return;
     h.push('<g data-pt="' + n + '"><circle cx="' + p[0] + '" cy="' + p[1] + '" r="14" fill="#e8e9eb"/><text x="' + p[0] + '" y="' + (p[1] + 4.5) + '" text-anchor="middle" font-size="13" font-weight="700" fill="#101114">' + (n + 1) + '</text></g>');
   });
-  if (fpD.stroke && fpD.stroke.length > 1) h.push('<polyline points="' + fpD.stroke.map(function (s) { var t = fpToScr(s); return t[0].toFixed(1) + ',' + t[1].toFixed(1); }).join(' ') + '" fill="none" stroke="#9297a1" stroke-width="2" stroke-dasharray="4 4"/>');
+  if (fpD.shape && fpD.shape.kind !== 'busy') h.push('<polyline points="' + fpFlat(fpShapePts(fpD.shape)).map(function (v) { var t = fpToScr(v); return t[0].toFixed(1) + ',' + t[1].toFixed(1); }).join(' ') + '" fill="none" stroke="#70c7a2" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>');
+  else if (fpD.stroke && fpD.stroke.length > 1) h.push('<polyline points="' + fpD.stroke.map(function (s) { var t = fpToScr(s); return t[0].toFixed(1) + ',' + t[1].toFixed(1); }).join(' ') + '" fill="none" stroke="#9297a1" stroke-width="2" stroke-dasharray="4 4"/>');
   fpD.svg.innerHTML = h.join('');
-  fpD.ov.querySelector('.fpd-hint').textContent = !P.length ? 'Коснитесь, где начало. Или сразу ведите пальцем.' : P.length < 2 ? 'Коснитесь, куда идёт фреза.' : 'Размер и номер точки можно нажать и вписать точно.';
+  fpD.ov.querySelector('.fpd-hint').textContent = fpD.shape ? { line: 'Прямая', arc: 'Дуга', circle: 'Окружность', poly: 'Прямые отрезки', busy: 'Окружность чертится отдельно: сначала «Очистить»' }[fpD.shape.kind] : !P.length ? 'Ведите пальцем и задержите в конце: линия станет фигурой.' : P.length < 2 ? 'Коснитесь, куда идёт фреза.' : 'Размер и номер точки можно нажать и вписать точно.';
 }
 function fpSimplify(S, eps) {
   if (S.length < 3) return S.slice();
@@ -8059,13 +8175,26 @@ function fpSimplify(S, eps) {
   return fpSimplify(S.slice(0, idx + 1), eps).slice(0, -1).concat(fpSimplify(S.slice(idx), eps));
 }
 function fpSheet(kind, i) {
-  var sh = fpD.ov.querySelector('.fpd-sheet'), c = sh.firstChild, P = fpD.pts;
-  function row(k, label, v, sign) {
-    return '<div class="field"><label>' + label + '</label><div class="row ob-field">' + (sign ? '<button type="button" class="ob-sign' + (v < 0 ? ' active' : '') + '" data-a="sign">' + (v < 0 ? '−' : '+') + '</button>' : '') + '<input type="text" inputmode="decimal" data-k="' + k + '" value="' + fpR3(Math.abs(v)) + '"></div></div>';
+  var sh = fpD.ov.querySelector('.fpd-sheet'), c = sh.firstChild, P = fpD.pts, h, btns = '';
+  function row(k, label, v, sign, ph) {
+    return '<div class="field"><label>' + label + '</label><div class="row ob-field">' + (sign ? '<button type="button" class="ob-sign' + (v < 0 ? ' active' : '') + '" data-a="sign">' + (v < 0 ? '−' : '+') + '</button>' : '') + '<input type="text" inputmode="decimal" data-k="' + k + '" value="' + (v === null ? '' : fpR3(Math.abs(v))) + '" placeholder="' + (ph || '') + '"></div></div>';
   }
-  if (kind === 'seg') c.innerHTML = '<b>Отрезок ' + i + ' → ' + (i + 1) + '</b>' + row('len', 'Длина, мм', Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]), false);
-  else c.innerHTML = '<b>Точка ' + (i + 1) + '</b>' + (i === 0 ? '<p class="subtle-note">Это начало: весь чертёж сдвинется вместе с ней.</p>' : '') + row('x', 'X', P[i][0], true) + row('y', 'Y', P[i][1], true);
-  c.innerHTML += '<p class="hint error" data-err></p><button type="button" class="btn" data-a="apply">Применить</button>' + (kind === 'pt' ? '<button type="button" class="btn btn-secondary" data-a="del">Удалить точку</button>' : '') + '<button type="button" class="btn btn-secondary" data-a="close">Закрыть</button>';
+  function btn(a, t) { return '<button type="button" class="btn btn-secondary" data-a="' + a + '">' + t + '</button>'; }
+  if (kind === 'seg' && fpIsCircle(P)) {
+    h = '<b>Окружность</b>' + row('dia', 'Диаметр, мм', fpArc(P[0], P[1], P[1][2]).r * 2, false);
+    btns = btn('flip', P[1][2] > 0 ? 'Сейчас G3, сделать G2' : 'Сейчас G2, сделать G3');
+  } else if (kind === 'seg' && P[i][2]) {
+    h = '<b>Дуга ' + i + ' → ' + (i + 1) + ' · ' + (P[i][2] > 0 ? 'G3' : 'G2') + '</b>' + row('rad', 'Радиус, мм', fpArc(P[i - 1], P[i], P[i][2]).r, false);
+    btns = btn('flip', 'Выгнуть в другую сторону') + btn('straight', 'Сделать прямой');
+  } else if (kind === 'seg') {
+    h = '<b>Отрезок ' + i + ' → ' + (i + 1) + '</b>' + row('len', 'Длина, мм', Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]), false);
+  } else {
+    var corner = i > 0 && i < P.length - 1 && !P[i][2] && !P[i + 1][2];
+    h = '<b>Точка ' + (i + 1) + '</b>' + (i === 0 ? '<p class="subtle-note">Это начало: весь чертёж сдвинется вместе с ней.</p>' : '') + row('x', 'X', P[i][0], true) + row('y', 'Y', P[i][1], true)
+      + (corner ? row('fil', 'Скругление угла R, мм', null, false, 'например 20') : '');
+    btns = btn('del', 'Удалить точку');
+  }
+  c.innerHTML = h + '<p class="hint error" data-err></p><button type="button" class="btn" data-a="apply">Применить</button>' + btns + btn('close', 'Закрыть');
   fpD.edit = { kind: kind, i: i, t: Date.now() };
   sh.hidden = false;
 }
@@ -8076,19 +8205,52 @@ function fpSheetApply() {
     return fpNum(inp.value, sb && sb.classList.contains('active'));
   }
   function bad(t) { c.querySelector('[data-err]').textContent = t; }
-  if (fpD.edit.kind === 'seg') {
+  if (fpD.edit.kind === 'seg' && fpIsCircle(P)) {
+    var dia = val('dia');
+    if (dia === null || dia <= 0) return bad('Диаметр должен быть больше 0');
+    fpDrawPush();
+    var O = fpArc(P[0], P[1], P[1][2]), dir = P[1][2], cx = fpR3(O.cx), cy = fpR3(O.cy);
+    fpD.pts = fpShapePts({ kind: 'circle', cx: cx, cy: cy, r: dia / 2, dir: dir });
+  } else if (fpD.edit.kind === 'seg' && P[i][2]) {
+    var R = val('rad'), half = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) / 2;
+    if (R === null || R <= 0) return bad('Радиус должен быть больше 0');
+    if (R < half - 0.0005) return bad('Между этими точками радиус не меньше ' + fpR3(half));
+    fpDrawPush();
+    var big = Math.abs(P[i][2]) > 1, th = 2 * Math.asin(Math.min(1, half / R));
+    if (big) th = 2 * Math.PI - th;
+    P[i][2] = (P[i][2] < 0 ? -1 : 1) * Math.tan(th / 4);
+  } else if (fpD.edit.kind === 'seg') {
     var L = val('len');
     if (L === null || L <= 0) return bad('Длина должна быть больше 0');
     fpDrawPush();
     var ox = P[i][0] - P[i - 1][0], oy = P[i][1] - P[i - 1][1], o = Math.hypot(ox, oy);
     var ddx = ox / o * L - ox, ddy = oy / o * L - oy;
-    for (var n = i; n < P.length; n++) P[n] = [fpR3(P[n][0] + ddx), fpR3(P[n][1] + ddy)];
+    for (var n = i; n < P.length; n++) P[n] = [fpR3(P[n][0] + ddx), fpR3(P[n][1] + ddy), P[n][2]];
   } else {
-    var x = val('x'), y = val('y');
+    var x = val('x'), y = val('y'), fi = c.querySelector('[data-k="fil"]');
     if (x === null || y === null) return bad('Укажите X и Y');
-    fpDrawPush();
-    if (i === 0) { var sx = x - P[0][0], sy = y - P[0][1]; for (var m = 0; m < P.length; m++) P[m] = [fpR3(P[m][0] + sx), fpR3(P[m][1] + sy)]; }
-    else P[i] = [x, y];
+    if (fi && fi.value.trim() !== '') {
+      var fr = val('fil');
+      if (fr === null || fr <= 0) return bad('Радиус скругления должен быть больше 0');
+      var A = P[i - 1], B = [x, y], C = P[i + 1];
+      var l1 = Math.hypot(B[0] - A[0], B[1] - A[1]), l2 = Math.hypot(C[0] - B[0], C[1] - B[1]);
+      var u = [(B[0] - A[0]) / l1, (B[1] - A[1]) / l1], v = [(C[0] - B[0]) / l2, (C[1] - B[1]) / l2];
+      var turn = Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1]);
+      if (Math.abs(turn) < 0.01 || Math.abs(turn) > Math.PI - 0.01) return bad('Здесь нет угла, скруглять нечего');
+      var k = Math.tan(Math.abs(turn) / 2), d = fr * k, room = Math.min(l1, l2);
+      if (d > room + 0.0005) return bad('Не помещается. Для этого угла R не больше ' + Math.floor(room / k * 1000) / 1000);
+      fpDrawPush();
+      var T1 = [fpR3(B[0] - u[0] * d), fpR3(B[1] - u[1] * d), 0], T2 = [fpR3(B[0] + v[0] * d), fpR3(B[1] + v[1] * d), Math.tan(turn / 4)];
+      var ins = [];
+      if (Math.hypot(T1[0] - A[0], T1[1] - A[1]) > 0.01) ins.push(T1); else T1 = A;
+      ins.push(T2);
+      if (Math.hypot(T2[0] - C[0], T2[1] - C[1]) <= 0.01) { T2[0] = C[0]; T2[1] = C[1]; P.splice.apply(P, [i, 2].concat(ins)); }
+      else P.splice.apply(P, [i, 1].concat(ins));
+    } else {
+      fpDrawPush();
+      if (i === 0) { var sx = x - P[0][0], sy = y - P[0][1]; for (var m = 0; m < P.length; m++) P[m] = [fpR3(P[m][0] + sx), fpR3(P[m][1] + sy), P[m][2]]; }
+      else P[i] = [x, y, P[i][2]];
+    }
   }
   c.parentNode.hidden = true;
   fpDrawFit();
@@ -8102,7 +8264,7 @@ function fpDrawBind(ov) {
     if (k === 'cancel') { ov.classList.remove('on'); }
     else if (k === 'done') {
       if (fpD.pts.length < 2) { ov.querySelector('.fpd-hint').textContent = 'Нужны хотя бы две точки.'; return; }
-      fpPts.path = fpD.pts.map(function (q) { return { x: String(fpR3(Math.abs(q[0]))), xNeg: q[0] < 0, y: String(fpR3(Math.abs(q[1]))), yNeg: q[1] < 0 }; });
+      fpPts.path = fpD.pts.map(function (q) { return { x: String(fpR3(Math.abs(q[0]))), xNeg: q[0] < 0, y: String(fpR3(Math.abs(q[1]))), yNeg: q[1] < 0, b: q[2] || 0 }; });
       ov.classList.remove('on'); fpRender();
       document.getElementById('f_msg').textContent = '';
     }
@@ -8112,9 +8274,30 @@ function fpDrawBind(ov) {
     else if (k === 'sign') { b.classList.toggle('active'); b.textContent = b.classList.contains('active') ? '−' : '+'; }
     else if (k === 'apply') fpSheetApply();
     else if (k === 'close') sh.hidden = true;
-    else if (k === 'del') { fpDrawPush(); fpD.pts.splice(fpD.edit.i, 1); sh.hidden = true; fpDrawPaint(); }
+    else if (k === 'del') {
+      fpDrawPush();
+      if (fpIsCircle(fpD.pts)) fpD.pts = [];
+      else { fpD.pts.splice(fpD.edit.i, 1); if (fpD.pts[fpD.edit.i]) fpD.pts[fpD.edit.i][2] = 0; }
+      sh.hidden = true; fpDrawPaint();
+    }
+    else if (k === 'flip' || k === 'straight') {
+      fpDrawPush();
+      if (fpIsCircle(fpD.pts)) { fpD.pts[1][2] *= -1; fpD.pts[2][2] *= -1; }
+      else fpD.pts[fpD.edit.i][2] = k === 'flip' ? -fpD.pts[fpD.edit.i][2] : 0;
+      sh.hidden = true; fpDrawPaint();
+    }
   });
-  var g = null;
+  var g = null, hold = 0;
+  function holdArm(x, y) {
+    clearTimeout(hold);
+    g.hx = x; g.hy = y;
+    hold = setTimeout(function () {
+      if (!g || g.multi || !g.moved || !fpD.stroke) return;
+      fpD.shape = fpRecognize(fpD.stroke);
+      if (fpD.shape && navigator.vibrate) navigator.vibrate(15);
+      fpDrawPaint();
+    }, 500);
+  }
   svg.addEventListener('pointerdown', function (e) {
     e.preventDefault();
     try { svg.setPointerCapture(e.pointerId); } catch (err) {}
@@ -8123,7 +8306,7 @@ function fpDrawBind(ov) {
     if (ids.length === 1) {
       var el = document.elementFromPoint(e.clientX, e.clientY), hit = el && el.closest ? el.closest('[data-pt],[data-seg]') : null;
       g = { x: e.clientX, y: e.clientY, moved: false, multi: false, hit: hit ? (hit.hasAttribute('data-pt') ? ['pt', +hit.getAttribute('data-pt')] : ['seg', +hit.getAttribute('data-seg')]) : null };
-    } else if (g) { g.multi = true; fpD.stroke = null; }
+    } else if (g) { g.multi = true; clearTimeout(hold); fpD.stroke = null; fpD.shape = null; }
   });
   svg.addEventListener('pointermove', function (e) {
     var old = fpD.ptr[e.pointerId]; if (!old || !g) return;
@@ -8137,7 +8320,12 @@ function fpDrawBind(ov) {
       fpD.cx += m0[0] - m1[0]; fpD.cy += m0[1] - m1[1];
     } else if (!g.multi) {
       if (!g.moved && Math.hypot(e.clientX - g.x, e.clientY - g.y) > 10) { g.moved = true; fpD.stroke = [fpToMm(g.x, g.y)]; }
-      if (g.moved) fpD.stroke.push(fpToMm(e.clientX, e.clientY));
+      if (fpD.shape) {
+        if (g.drag || Math.hypot(e.clientX - g.hx, e.clientY - g.hy) > 14) { g.drag = true; fpShapeDrag(fpD.shape, fpToMm(e.clientX, e.clientY)); }
+      } else if (g.moved) {
+        fpD.stroke.push(fpToMm(e.clientX, e.clientY));
+        if (!hold || Math.hypot(e.clientX - g.hx, e.clientY - g.hy) > 6 || g.hx === undefined) holdArm(e.clientX, e.clientY);
+      }
     }
     fpD.ptr[e.pointerId] = [e.clientX, e.clientY];
     fpDrawPaint();
@@ -8146,8 +8334,10 @@ function fpDrawBind(ov) {
     if (!fpD.ptr[e.pointerId]) return;
     delete fpD.ptr[e.pointerId];
     if (Object.keys(fpD.ptr).length || !g) return;
+    clearTimeout(hold);
     if (!cancel && !g.multi) {
-      if (g.moved) {
+      if (fpD.shape) fpShapeCommit(fpD.shape);
+      else if (g.moved) {
         var S = fpSimplify(fpD.stroke, 16 / fpD.s), last = fpD.pts[fpD.pts.length - 1];
         fpDrawPush();
         if (last && Math.hypot(S[0][0] - last[0], S[0][1] - last[1]) * fpD.s < 30) S = S.slice(1);
@@ -8155,7 +8345,7 @@ function fpDrawBind(ov) {
       } else if (g.hit) fpSheet(g.hit[0], g.hit[1]);
       else { fpDrawPush(); fpDrawAdd(fpToMm(e.clientX, e.clientY)); }
     }
-    g = null; fpD.stroke = null; fpDrawPaint();
+    g = null; fpD.stroke = null; fpD.shape = null; fpDrawPaint();
   }
   svg.addEventListener('pointerup', function (e) { end(e, false); });
   svg.addEventListener('pointercancel', function (e) { end(e, true); });
@@ -13492,7 +13682,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.38',APP_DATE='16.12.2026';
+var APP_VERSION='v146.39',APP_DATE='16.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
