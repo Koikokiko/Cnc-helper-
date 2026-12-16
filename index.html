@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.38 | Claude Sonnet 5.5 | 16.12.2026 | Плоскость: режим «Начертить» (траектория пальцем по сетке, длины и координаты правятся числом), заготовка с выборкой в 3D по «Показать траекторию», второстепенные поля свёрнуты в «Остальное». Откат: ветка backup-v146-37-before-draw.
   v146.37 | Claude Sonnet 5.5 | 16.12.2026 | Фрезерование › Плоскость: режимы «По прямой» и «По траектории» — ход туда, опускание на шаг, ход обратно; опускание G1 (по умолчанию) или G0, поворот A по желанию, превью точек. Откат: ветка backup-v146-36-before-path.
   v146.36 | Claude Sonnet 5.5 | 16.12.2026 | Числовые поля: T, размеры, глубины, диаметр фрезы и X/Y отверстий по умолчанию пустые (пустой X/Y отверстия уходил как X0 Y0); безопасные высоты, подходы, R, Q, перекрытие, обороты, подачи, G54 и параметры щупа — по последней успешно собранной программе (cncLastInputs_v1). Откат: ветка backup-v146-35-before-fields.
   v146.35 | Claude Sonnet 5.5 | 16.12.2026 | 3D Viewer: модель, открытая из Local storage или «Документов», записывается в свою вкладку (после перезапуска возвращалась прежняя модель). Откат: ветка backup-v146-34-before-model-tab.
@@ -3223,32 +3224,23 @@ body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));righ
   <div class="fp-modes" role="group" aria-label="Как идёт фреза">
     <button type="button" class="mode-choice active" data-fp-mode="zig">Зигзаг</button>
     <button type="button" class="mode-choice" data-fp-mode="line">По прямой</button>
-    <button type="button" class="mode-choice" data-fp-mode="path">По траектории</button>
+    <button type="button" class="mode-choice" data-fp-mode="path">Начертить</button>
   </div>
   <div class="card">
-    <div class="section-title">Инструмент</div>
-    <div class="grid2"><div class="field"><label>Номер инструмента T</label><input class="ios-large-input" type="text" id="f_t" value="" placeholder="например 1" inputmode="numeric"></div><div class="field"><label>Диаметр фрезы, мм</label><input class="ios-large-input" type="text" id="f_tool" value="" placeholder="например 50" inputmode="decimal"></div></div>
-    <div class="grid2"><div class="field"><label>Обороты</label><input class="ios-large-input" type="text" id="f_rpm" value="3000" inputmode="numeric"></div><div class="field"><label>Подача F</label><input class="ios-large-input" type="text" id="f_feed" value="500" inputmode="decimal"></div></div>
+    <div class="grid2"><div class="field"><label>Номер T</label><input class="ios-large-input" type="text" id="f_t" value="" placeholder="например 1" inputmode="numeric"></div><div class="field"><label>Диаметр фрезы, мм</label><input class="ios-large-input" type="text" id="f_tool" value="" placeholder="например 50" inputmode="decimal"></div></div>
   </div>
   <div class="card" data-fp-only="path-any" hidden>
-    <div class="section-title">Точки, центр фрезы</div>
     <div id="fp_points"></div>
-    <button type="button" class="btn btn-secondary" id="fp_add">+ Точка</button>
     <div id="fp_preview"></div>
+    <button type="button" class="btn btn-secondary" id="fp_draw">Начертить траекторию</button>
   </div>
   <div class="card" data-fp-only="path-any" hidden>
-    <div class="section-title">Проходы по Z</div>
-    <div class="grid2"><div class="field"><label>Z первого прохода</label><div class="row ob-field"><button type="button" class="ob-sign" data-fp-sign="fp_z1" aria-label="Сменить знак">+</button><input type="text" id="fp_z1" placeholder="например 91.5" inputmode="decimal"></div></div><div class="field"><label>Z последнего прохода</label><div class="row ob-field"><button type="button" class="ob-sign" data-fp-sign="fp_z2" aria-label="Сменить знак">+</button><input type="text" id="fp_z2" placeholder="например 90" inputmode="decimal"></div></div></div>
-    <div class="grid2"><div class="field"><label>Шаг вниз, мм</label><input class="ios-large-input" type="text" id="fp_step" value="" placeholder="например 0.5" inputmode="decimal"></div><div class="field"><label>Поворот A, если нужен</label><div class="row ob-field"><button type="button" class="ob-sign" data-fp-sign="fp_a" aria-label="Сменить знак">+</button><input type="text" id="fp_a" placeholder="пусто" inputmode="decimal"></div></div></div>
-    <div class="field"><label>Опускание между проходами</label>
-      <div class="grid2"><button type="button" class="mode-choice active" data-fp-plunge="G1">Конец в детали · G1</button><button type="button" class="mode-choice" data-fp-plunge="G0">Конец вне детали · G0</button></div>
-      <p class="subtle-note" id="fp_plunge_note"></p>
-    </div>
-    <div class="grid2" id="fp_g1_fields"><div class="field"><label>Подача врезания F</label><input class="ios-large-input" type="text" id="fp_pf" value="200" inputmode="decimal"></div><div class="field"><label>Подход над первым проходом, мм</label><input class="ios-large-input" type="text" id="fp_clear" value="2" inputmode="decimal"></div></div>
+    <div class="grid2"><div class="field"><label>Z от</label><div class="row ob-field"><button type="button" class="ob-sign" data-fp-sign="fp_z1" aria-label="Сменить знак">+</button><input type="text" id="fp_z1" placeholder="91.5" inputmode="decimal"></div></div><div class="field"><label>Z до</label><div class="row ob-field"><button type="button" class="ob-sign" data-fp-sign="fp_z2" aria-label="Сменить знак">+</button><input type="text" id="fp_z2" placeholder="90" inputmode="decimal"></div></div></div>
+    <div class="field"><label>Шаг вниз, мм</label><input class="ios-large-input" type="text" id="fp_step" value="" placeholder="например 0.5" inputmode="decimal"></div>
   </div>
   <div class="card" data-fp-only="zig">
-    <div class="section-title">Заготовка</div>
     <div class="grid2"><div class="field"><label>Длина по X, мм</label><input class="ios-large-input" type="text" id="f_len" value="" placeholder="например 100" inputmode="decimal"></div><div class="field"><label>Ширина по Y, мм</label><input class="ios-large-input" type="text" id="f_wid" value="" placeholder="например 80" inputmode="decimal"></div></div>
+    <div class="field"><label>Общий съём по Z, мм</label><input class="ios-large-input" type="text" id="f_depth" value="" placeholder="например 1" inputmode="decimal"></div>
     <div class="field"><label>Нулевая точка заготовки</label>
       <div class="origin-pick" id="f_origin">
         <div class="origin-rect"></div>
@@ -3261,16 +3253,23 @@ body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));righ
       <div class="subtle-note" id="f_origin_txt" style="text-align:center;margin-top:8px"></div>
     </div>
   </div>
-  <div class="card" data-fp-only="zig">
-    <div class="section-title">Съём и проходы</div>
-    <div class="grid2"><div class="field"><label>Общий съём по Z, мм</label><input class="ios-large-input" type="text" id="f_depth" value="" placeholder="например 1" inputmode="decimal"></div><div class="field"><label>Шаг по Z, мм</label><input class="ios-large-input" type="text" id="f_zstep" value="1" inputmode="decimal"></div></div>
-    <div class="grid2"><div class="field"><label>Перекрытие, % от D</label><input class="ios-large-input" type="text" id="f_ovl" value="70" inputmode="decimal"></div><div class="field"><label>Вылет по X за край, мм</label><input class="ios-large-input" type="text" id="f_run" value="" inputmode="decimal" placeholder="Авто: D/2"></div></div>
-  </div>
-  <div class="card">
-    <div class="section-title">Шапка программы</div>
-    <div class="field"><label>Система координат</label><select id="f_wcs" class="ios-large-select"><option>G54</option><option>G55</option><option>G56</option><option>G57</option><option>G58</option><option>G59</option></select></div>
-    <div class="grid2"><div class="field"><label>Безопасная Z</label><input class="ios-large-input" type="text" id="f_safe" value="100" inputmode="decimal"></div><div class="field" data-fp-only="zig"><label>Подход Z</label><input class="ios-large-input" type="text" id="f_clear" value="2" inputmode="decimal"></div></div>
-  </div>
+  <details class="card fp-more" id="fp_more">
+    <summary><b>Остальное</b><span id="fp_sum"></span></summary>
+    <div class="grid2"><div class="field"><label>Обороты</label><input class="ios-large-input" type="text" id="f_rpm" value="3000" placeholder="" inputmode="numeric"></div><div class="field"><label>Подача F</label><input class="ios-large-input" type="text" id="f_feed" value="500" placeholder="" inputmode="decimal"></div></div>
+    <div class="grid2"><div class="field"><label>Система координат</label><select id="f_wcs" class="ios-large-select"><option>G54</option><option>G55</option><option>G56</option><option>G57</option><option>G58</option><option>G59</option></select></div><div class="field"><label>Безопасная Z</label><input class="ios-large-input" type="text" id="f_safe" value="100" placeholder="" inputmode="decimal"></div></div>
+    <div data-fp-only="zig">
+      <div class="grid2"><div class="field"><label>Шаг по Z, мм</label><input class="ios-large-input" type="text" id="f_zstep" value="1" placeholder="" inputmode="decimal"></div><div class="field"><label>Подход Z</label><input class="ios-large-input" type="text" id="f_clear" value="2" placeholder="" inputmode="decimal"></div></div>
+      <div class="grid2"><div class="field"><label>Перекрытие, % от D</label><input class="ios-large-input" type="text" id="f_ovl" value="70" placeholder="" inputmode="decimal"></div><div class="field"><label>Вылет по X за край, мм</label><input class="ios-large-input" type="text" id="f_run" value="" placeholder="Авто: D/2" inputmode="decimal"></div></div>
+    </div>
+    <div data-fp-only="path-any" hidden>
+      <div class="field"><label>Опускание между проходами</label>
+        <div class="grid2"><button type="button" class="mode-choice active" data-fp-plunge="G1">Конец в детали · G1</button><button type="button" class="mode-choice" data-fp-plunge="G0">Конец вне детали · G0</button></div>
+        <p class="subtle-note" id="fp_plunge_note"></p>
+      </div>
+      <div class="grid2" id="fp_g1_fields"><div class="field"><label>Подача врезания F</label><input class="ios-large-input" type="text" id="fp_pf" value="200" placeholder="" inputmode="decimal"></div><div class="field"><label>Подход над первым проходом, мм</label><input class="ios-large-input" type="text" id="fp_clear" value="2" placeholder="" inputmode="decimal"></div></div>
+      <div class="grid2"><div class="field"><label>Поворот A, если нужен</label><div class="row ob-field"><button type="button" class="ob-sign" data-fp-sign="fp_a" aria-label="Сменить знак">+</button><input type="text" id="fp_a" placeholder="пусто" inputmode="decimal"></div></div><div class="field"><label>Запас заготовки в 3D, мм</label><input class="ios-large-input" type="text" id="fp_margin" value="10" placeholder="" inputmode="decimal"></div></div>
+    </div>
+  </details>
   <button class="btn" onclick="generateFace()">Сгенерировать G-код</button>
   <div class="hint" id="f_msg"></div>
 </div>
@@ -3281,7 +3280,7 @@ body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));righ
   <header><h1>Программа торцевания</h1></header>
   <div class="result-box" id="face_out"></div>
   <button class="btn" onclick="copyText('face_out','face_msg')">Скопировать</button>
-  <button class="btn btn-secondary" onclick="gcOpen('face_out','faceResult')">Показать траекторию</button>
+  <button class="btn btn-secondary" onclick="fpShow3d()">Показать траекторию</button>
   <button class="btn btn-secondary" onclick="sendNC('face_out')">Отправить в NC</button>
   <button class="btn btn-secondary" onclick="addToEditor('face_out','face_msg')">Добавить в редактор</button>
   <button class="btn btn-secondary" onclick="go('home')">В меню</button>
@@ -3851,7 +3850,7 @@ var LAST_KEY='cncLastInputs_v1';
 var LAST_FIELDS={
   holes:['m_safe','m_clear','m_rpm','m_feed','m_wcs','m_pre','md_q','mc_depth','mc_rpm','mc_feed'],
   face:['f_safe','f_clear','f_ovl','f_zstep','f_rpm','f_feed','f_wcs'],
-  path:['f_safe','f_rpm','f_feed','f_wcs','fp_step','fp_pf','fp_clear'],
+  path:['f_safe','f_rpm','f_feed','f_wcs','fp_step','fp_pf','fp_clear','fp_margin'],
   drill:['d_safe','d_pre','d_r','dd_q','dd_rpm','dd_feed','dc_depth','dc_rpm','dc_feed','d_wcs']
 };
 function lastLoad(){try{return JSON.parse(localStorage.getItem(LAST_KEY)||'{}')||{};}catch(e){return {};}}
@@ -7763,7 +7762,8 @@ function setFaceOrigin(o) {
 // Проходы по прямой или по ломаной: туда, опускание, обратно.
 var fpMode = 'zig', fpPlunge = 'G1';
 function fpBlank() { return { x: '', xNeg: false, y: '', yNeg: false }; }
-var fpPts = { line: [fpBlank(), fpBlank()], path: [fpBlank(), fpBlank(), fpBlank(), fpBlank()] };
+var fpPts = { line: [fpBlank(), fpBlank()], path: [] };
+var fpLast = null;
 function fpNum(raw, neg) {
   var n = obNum(raw);
   if (n === null) return null;
@@ -7774,7 +7774,7 @@ function fpSetMode(m) {
   var scr = document.getElementById('faceScreen');
   scr.querySelectorAll('[data-fp-mode]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-fp-mode') === m); });
   scr.querySelectorAll('[data-fp-only]').forEach(function (e) { e.hidden = (e.getAttribute('data-fp-only') === 'zig') !== (m === 'zig'); });
-  document.getElementById('fp_sub').textContent = { zig: 'Плоскость зигзагом', line: 'Туда и обратно по одной линии, с опусканием', path: 'Туда и обратно по точкам, с опусканием' }[m];
+  document.getElementById('fp_sub').textContent = { zig: 'Плоскость зигзагом', line: 'Туда и обратно по одной линии, с опусканием', path: 'Туда и обратно по чертежу, с опусканием' }[m];
   document.getElementById('f_msg').textContent = '';
   if (m !== 'zig') fpRender();
 }
@@ -7788,20 +7788,21 @@ function fpSetPlunge(g) {
 }
 function fpRender() {
   var pts = fpPts[fpMode], box = document.getElementById('fp_points');
-  box.innerHTML = pts.map(function (p, i) {
+  box.innerHTML = fpMode !== 'line' ? '' : pts.map(function (p, i) {
     function f(k, L) {
       return '<div class="field"><label>' + L + (i + 1) + '</label><div class="row ob-field"><button type="button" class="ob-sign' + (p[k + 'Neg'] ? ' active' : '') + '" data-fp-pt="' + i + '" data-fp-k="' + k + '" aria-label="Сменить знак">' + (p[k + 'Neg'] ? '−' : '+') + '</button><input type="text" inputmode="decimal" data-fp-pt="' + i + '" data-fp-k="' + k + '" value="' + esc(p[k]) + '"></div></div>';
     }
-    return '<div class="fp-pt"><div class="grid2">' + f('x', 'X') + f('y', 'Y') + '</div>'
-      + (fpMode === 'path' && pts.length > 2 ? '<button type="button" class="fp-del" data-fp-del="' + i + '">Убрать точку ' + (i + 1) + '</button>' : '') + '</div>';
+    return '<div class="fp-pt"><div class="grid2">' + f('x', 'X') + f('y', 'Y') + '</div></div>';
   }).join('');
-  document.getElementById('fp_add').hidden = fpMode !== 'path';
+  var d = document.getElementById('fp_draw');
+  d.hidden = fpMode !== 'path';
+  d.textContent = pts.length ? 'Изменить чертёж' : 'Начертить траекторию';
   fpPreview();
 }
 function fpPreview() {
   var box = document.getElementById('fp_preview');
   var P = fpPts[fpMode].map(function (p) { return [fpNum(p.x, p.xNeg), fpNum(p.y, p.yNeg)]; });
-  if (P.some(function (q) { return q[0] === null || q[1] === null; })) { box.innerHTML = '<p class="subtle-note">Заполните точки, здесь появится траектория.</p>'; return; }
+  if (!P.length || P.some(function (q) { return q[0] === null || q[1] === null; })) { box.innerHTML = ''; return; }
   var xs = P.map(function (q) { return q[0]; }), ys = P.map(function (q) { return q[1]; });
   var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
   var W = 300, H = 200, pad = 28, k = Math.min((W - 2 * pad) / ((x1 - x0) || 1), (H - 2 * pad) / ((y1 - y0) || 1));
@@ -7816,8 +7817,7 @@ function fpPreview() {
     var b = e.target.closest('button'); if (!b) return;
     if (b.dataset.fpMode) return fpSetMode(b.dataset.fpMode);
     if (b.dataset.fpPlunge) return fpSetPlunge(b.dataset.fpPlunge);
-    if (b.id === 'fp_add') { fpPts.path.push(fpBlank()); return fpRender(); }
-    if (b.dataset.fpDel !== undefined) { fpPts.path.splice(+b.dataset.fpDel, 1); return fpRender(); }
+    if (b.id === 'fp_draw') return fpDrawOpen();
     if (b.dataset.fpSign) { b.classList.toggle('active'); b.textContent = b.classList.contains('active') ? '−' : '+'; return; }
     if (b.dataset.fpK) {
       var p = fpPts[fpMode][+b.dataset.fpPt], k = b.dataset.fpK;
@@ -7829,7 +7829,18 @@ function fpPreview() {
     var t = e.target;
     if (t.dataset && t.dataset.fpK) { fpPts[fpMode][+t.dataset.fpPt][t.dataset.fpK] = t.value; fpPreview(); }
   });
+  function sum() {
+    function v(id) { return document.getElementById(id).value; }
+    document.getElementById('fp_sum').textContent = 'S' + (v('f_rpm') || '—') + ' · F' + (v('f_feed') || '—') + ' · ' + v('f_wcs') + ' · безопасная ' + (v('f_safe') || '—')
+      + (fpMode === 'zig' ? '' : ' · ' + fpPlunge + (v('fp_a').trim() ? ' · есть поворот A' : ''));
+  }
+  ['click', 'input', 'change'].forEach(function (ev) { scr.addEventListener(ev, sum); });
   fpSetPlunge('G1');
+  setTimeout(sum, 0);
+  // ошибка в свёрнутом поле: раскрыть «Остальное»
+  new MutationObserver(function () {
+    if (/Безопасная|обороты|подач|Подход|Перекрытие|поворот|числовые|Вылет|шаги/i.test(document.getElementById('f_msg').textContent)) document.getElementById('fp_more').open = true;
+  }).observe(document.getElementById('f_msg'), { childList: true, characterData: true, subtree: true });
 })();
 function generatePath() {
   var msg = document.getElementById('f_msg');
@@ -7843,6 +7854,7 @@ function generatePath() {
   if (rpm === null || rpm <= 0) return fail('Укажите обороты');
   if (feed === null || feed <= 0) return fail('Укажите подачу F');
   var P = [], src = fpPts[fpMode];
+  if (src.length < 2) return fail('Начертите траекторию: нужны хотя бы две точки');
   for (var i = 0; i < src.length; i++) {
     var x = fpNum(src[i].x, src[i].xNeg), y = fpNum(src[i].y, src[i].yNeg);
     if (x === null) return fail('Точка ' + (i + 1) + ': укажите X');
@@ -7897,8 +7909,256 @@ function generatePath() {
   document.getElementById('face_out').innerText = finalCode;
   document.getElementById('face_msg').innerText = '';
   lastSaveFields('path');
+  fpLast = { code: document.getElementById('face_out').innerText, P: P, r: tool / 2, top: z1 + step, floor: z2, margin: Math.max(0, millNumber('fp_margin') || 0) };
   pushHistory('code', (fpMode === 'line' ? 'По прямой' : 'По траектории') + ': ' + zs.length + ' прох.', finalCode);
   go('faceResult');
+}
+
+// Заготовка с выборкой для 3D: верх, дно канавки на Z последнего прохода, стенки по линии «расстояние до траектории = радиус».
+function fpStockTris(o) {
+  var P = o.P, R = o.r, m = R + o.margin;
+  var xs = P.map(function (q) { return q[0]; }), ys = P.map(function (q) { return q[1]; });
+  var x0 = Math.min.apply(null, xs) - m, x1 = Math.max.apply(null, xs) + m, y0 = Math.min.apply(null, ys) - m, y1 = Math.max.apply(null, ys) + m;
+  var top = o.top, fl = o.floor, bot = fl - Math.max(10, top - fl);
+  var cell = Math.max(x1 - x0, y1 - y0) / 200, nx = Math.ceil((x1 - x0) / cell), ny = Math.ceil((y1 - y0) / cell);
+  var dx = (x1 - x0) / nx, dy = (y1 - y0) / ny, out = [];
+  function sd(x, y) {
+    var best = 1e18;
+    for (var i = 1; i < P.length; i++) {
+      var ax = P[i - 1][0], ay = P[i - 1][1], bx = P[i][0] - ax, by = P[i][1] - ay;
+      var t = Math.max(0, Math.min(1, ((x - ax) * bx + (y - ay) * by) / (bx * bx + by * by || 1)));
+      best = Math.min(best, Math.hypot(x - ax - t * bx, y - ay - t * by));
+    }
+    return best - R;
+  }
+  function tri(a, b, c) { out.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); }
+  function quad(a, b, c, d) { tri(a, b, c); tri(a, c, d); }
+  var D = new Float64Array((nx + 1) * (ny + 1));
+  for (var j = 0; j <= ny; j++) for (var i = 0; i <= nx; i++) D[j * (nx + 1) + i] = sd(x0 + i * dx, y0 + j * dy);
+  function face(T) {
+    var inn = [], outp = [], cut = [], exitAt = null, enterAt = null;
+    for (var k = 0; k < 3; k++) {
+      var a = T[k], b = T[(k + 1) % 3], ia = a[2] < 0, ib = b[2] < 0;
+      (ia ? inn : outp).push([a[0], a[1]]);
+      if (ia !== ib) {
+        var t = a[2] / (a[2] - b[2]), q = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+        inn.push(q); outp.push(q);
+        if (ia) exitAt = q; else enterAt = q;
+      }
+    }
+    function fan(poly, z) { for (var n = 2; n < poly.length; n++) tri([poly[0][0], poly[0][1], z], [poly[n - 1][0], poly[n - 1][1], z], [poly[n][0], poly[n][1], z]); }
+    if (inn.length > 2) fan(inn, fl);
+    if (outp.length > 2) fan(outp, top);
+    if (exitAt && enterAt) quad([enterAt[0], enterAt[1], fl], [exitAt[0], exitAt[1], fl], [exitAt[0], exitAt[1], top], [enterAt[0], enterAt[1], top]);
+  }
+  for (j = 0; j < ny; j++) for (i = 0; i < nx; i++) {
+    var p00 = [x0 + i * dx, y0 + j * dy, D[j * (nx + 1) + i]], p10 = [x0 + (i + 1) * dx, y0 + j * dy, D[j * (nx + 1) + i + 1]];
+    var p01 = [x0 + i * dx, y0 + (j + 1) * dy, D[(j + 1) * (nx + 1) + i]], p11 = [x0 + (i + 1) * dx, y0 + (j + 1) * dy, D[(j + 1) * (nx + 1) + i + 1]];
+    face([p00, p10, p11]); face([p00, p11, p01]);
+  }
+  function side(ax, ay, bx, by) {
+    function z(x, y) { return sd(x, y) < 0 ? fl : top; }
+    quad([ax, ay, bot], [bx, by, bot], [bx, by, z(bx, by)], [ax, ay, z(ax, ay)]);
+  }
+  side(x0, y0, x1, y0); side(x1, y0, x1, y1); side(x1, y1, x0, y1); side(x0, y1, x0, y0);
+  quad([x0, y0, bot], [x0, y1, bot], [x1, y1, bot], [x1, y0, bot]);
+  return new Float32Array(out);
+}
+function fpShow3d() {
+  gcOpen('face_out', 'faceResult');
+  if (!fpLast || fpLast.code !== document.getElementById('face_out').innerText) return;
+  try {
+    gcBindClose(true);
+    gc.libId = null;
+    gcModelBuild('Заготовка', fpStockTris(fpLast), [0, 0, 0], 0, 'bottom', 'solid', null, { wizSkip: true });
+    gcModelTx(); gcModelUi(); gcModelSaveParams(true); gcModelSaveGeom(); gcDraw();
+  } catch (e) { console.error(e); gcToast('Траектория открыта, заготовку построить не удалось', 6000, 'warn'); }
+}
+
+// Черчение траектории пальцем: точки с привязкой к 5 мм и к углам 45°, длины и координаты правятся числом.
+var fpD = null;
+function fpDrawOpen() {
+  var ov = document.getElementById('fpDraw');
+  if (!ov) {
+    ov = document.createElement('div'); ov.id = 'fpDraw';
+    ov.innerHTML = '<div class="fpd-top"><button type="button" data-a="cancel">Отмена</button><span>Путь центра фрезы</span><button type="button" data-a="done" class="go">Готово</button></div>'
+      + '<svg></svg><p class="fpd-hint"></p>'
+      + '<div class="fpd-bot"><button type="button" data-a="undo">↶ Назад</button><button type="button" data-a="clear">Очистить</button><button type="button" data-a="fit">Вписать</button></div>'
+      + '<div class="fpd-sheet" hidden><div class="fpd-card"></div></div>';
+    document.body.appendChild(ov);
+    fpDrawBind(ov);
+  }
+  var pts = fpPts.path.map(function (p) { return [fpNum(p.x, p.xNeg), fpNum(p.y, p.yNeg)]; });
+  fpD = { ov: ov, svg: ov.querySelector('svg'), pts: pts, hist: [], s: 1, cx: 0, cy: 0, ptr: {}, stroke: null };
+  ov.classList.add('on');
+  ov.querySelector('.fpd-sheet').hidden = true;
+  fpDrawFit();
+}
+function fpDrawFit() {
+  var r = fpD.svg.getBoundingClientRect(), P = fpD.pts;
+  if (P.length < 2) { fpD.s = r.width / 400; fpD.cx = P.length ? P[0][0] : 120; fpD.cy = P.length ? P[0][1] : 120; }
+  else {
+    var xs = P.map(function (q) { return q[0]; }), ys = P.map(function (q) { return q[1]; });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    fpD.s = Math.min((r.width - 120) / ((x1 - x0) || 1), (r.height - 140) / ((y1 - y0) || 1), 8);
+    fpD.cx = (x0 + x1) / 2; fpD.cy = (y0 + y1) / 2;
+  }
+  fpDrawPaint();
+}
+function fpToScr(q) { var r = fpD.svg.getBoundingClientRect(); return [r.width / 2 + (q[0] - fpD.cx) * fpD.s, r.height / 2 - (q[1] - fpD.cy) * fpD.s]; }
+function fpToMm(x, y) { var r = fpD.svg.getBoundingClientRect(); return [fpD.cx + (x - r.left - r.width / 2) / fpD.s, fpD.cy - (y - r.top - r.height / 2) / fpD.s]; }
+function fpR3(v) { return Math.round(v * 1000) / 1000 || 0; }
+function fpSnap(q, from) {
+  if (!from) return [Math.round(q[0] / 5) * 5 || 0, Math.round(q[1] / 5) * 5 || 0];
+  var dx = q[0] - from[0], dy = q[1] - from[1], L = Math.hypot(dx, dy);
+  var ang = Math.atan2(dy, dx), k = Math.round(ang / (Math.PI / 4));
+  if (Math.abs(ang - k * Math.PI / 4) < 0.17) {
+    var ux = Math.cos(k * Math.PI / 4), uy = Math.sin(k * Math.PI / 4), t = Math.round((dx * ux + dy * uy) / 5) * 5;
+    return [fpR3(from[0] + ux * t), fpR3(from[1] + uy * t)];
+  }
+  return [Math.round(q[0] / 5) * 5 || 0, Math.round(q[1] / 5) * 5 || 0];
+}
+function fpDrawPush() { fpD.hist.push(JSON.stringify(fpD.pts)); if (fpD.hist.length > 60) fpD.hist.shift(); }
+function fpDrawAdd(q) {
+  var last = fpD.pts[fpD.pts.length - 1], p = fpSnap(q, last);
+  if (last && Math.hypot(p[0] - last[0], p[1] - last[1]) < 0.01) return;
+  fpD.pts.push(p);
+}
+function fpDrawPaint() {
+  var r = fpD.svg.getBoundingClientRect(), h = [], P = fpD.pts.map(fpToScr);
+  var g = [5, 10, 20, 50, 100, 200, 500, 1000].filter(function (v) { return v * fpD.s >= 26; })[0] || 1000;
+  var a = fpToMm(r.left, r.bottom), b = fpToMm(r.right, r.top), x, y, q;
+  for (x = Math.ceil(a[0] / g) * g; x <= b[0]; x += g) for (y = Math.ceil(a[1] / g) * g; y <= b[1]; y += g) { q = fpToScr([x, y]); h.push('<circle cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="1.2" fill="#3a3f48"/>'); }
+  var z = fpToScr([0, 0]);
+  h.push('<path d="M' + (z[0] - 14) + ' ' + z[1] + 'h28M' + z[0] + ' ' + (z[1] - 14) + 'v28" stroke="#d8b36a" stroke-width="1.5"/><text x="' + (z[0] + 8) + '" y="' + (z[1] + 20) + '" font-size="11" fill="#d8b36a">X0 Y0</text>');
+  var D = millNumber('f_tool'), line = P.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+  if (P.length > 1) {
+    if (D > 0) h.push('<polyline points="' + line + '" fill="none" stroke="#4b90d0" stroke-opacity=".18" stroke-width="' + (D * fpD.s) + '" stroke-linejoin="round" stroke-linecap="round"/>');
+    h.push('<polyline points="' + line + '" fill="none" stroke="#4b90d0" stroke-width="2" stroke-linejoin="round"/>');
+  }
+  for (var i = 1; i < P.length; i++) {
+    var L = fpR3(Math.hypot(fpD.pts[i][0] - fpD.pts[i - 1][0], fpD.pts[i][1] - fpD.pts[i - 1][1])), txt = String(Math.round(L * 100) / 100);
+    var mx = (P[i][0] + P[i - 1][0]) / 2, my = (P[i][1] + P[i - 1][1]) / 2, w = txt.length * 8 + 22;
+    h.push('<g data-seg="' + i + '"><rect x="' + (mx - w / 2) + '" y="' + (my - 15) + '" width="' + w + '" height="30" rx="15" fill="#1b1d21" stroke="#626b78"/><text x="' + mx + '" y="' + (my + 4) + '" text-anchor="middle" font-size="13" fill="#f4f5f7">' + txt + '</text></g>');
+  }
+  P.forEach(function (p, n) {
+    h.push('<g data-pt="' + n + '"><circle cx="' + p[0] + '" cy="' + p[1] + '" r="14" fill="#e8e9eb"/><text x="' + p[0] + '" y="' + (p[1] + 4.5) + '" text-anchor="middle" font-size="13" font-weight="700" fill="#101114">' + (n + 1) + '</text></g>');
+  });
+  if (fpD.stroke && fpD.stroke.length > 1) h.push('<polyline points="' + fpD.stroke.map(function (s) { var t = fpToScr(s); return t[0].toFixed(1) + ',' + t[1].toFixed(1); }).join(' ') + '" fill="none" stroke="#9297a1" stroke-width="2" stroke-dasharray="4 4"/>');
+  fpD.svg.innerHTML = h.join('');
+  fpD.ov.querySelector('.fpd-hint').textContent = !P.length ? 'Коснитесь, где начало. Или сразу ведите пальцем.' : P.length < 2 ? 'Коснитесь, куда идёт фреза.' : 'Размер и номер точки можно нажать и вписать точно.';
+}
+function fpSimplify(S, eps) {
+  if (S.length < 3) return S.slice();
+  var a = S[0], b = S[S.length - 1], far = 0, idx = 0, bx = b[0] - a[0], by = b[1] - a[1], L = Math.hypot(bx, by);
+  for (var i = 1; i < S.length - 1; i++) {
+    var d = L ? Math.abs((S[i][0] - a[0]) * by - (S[i][1] - a[1]) * bx) / L : Math.hypot(S[i][0] - a[0], S[i][1] - a[1]);
+    if (d > far) { far = d; idx = i; }
+  }
+  if (far <= eps) return [a, b];
+  return fpSimplify(S.slice(0, idx + 1), eps).slice(0, -1).concat(fpSimplify(S.slice(idx), eps));
+}
+function fpSheet(kind, i) {
+  var sh = fpD.ov.querySelector('.fpd-sheet'), c = sh.firstChild, P = fpD.pts;
+  function row(k, label, v, sign) {
+    return '<div class="field"><label>' + label + '</label><div class="row ob-field">' + (sign ? '<button type="button" class="ob-sign' + (v < 0 ? ' active' : '') + '" data-a="sign">' + (v < 0 ? '−' : '+') + '</button>' : '') + '<input type="text" inputmode="decimal" data-k="' + k + '" value="' + fpR3(Math.abs(v)) + '"></div></div>';
+  }
+  if (kind === 'seg') c.innerHTML = '<b>Отрезок ' + i + ' → ' + (i + 1) + '</b>' + row('len', 'Длина, мм', Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]), false);
+  else c.innerHTML = '<b>Точка ' + (i + 1) + '</b>' + (i === 0 ? '<p class="subtle-note">Это начало: весь чертёж сдвинется вместе с ней.</p>' : '') + row('x', 'X', P[i][0], true) + row('y', 'Y', P[i][1], true);
+  c.innerHTML += '<p class="hint error" data-err></p><button type="button" class="btn" data-a="apply">Применить</button>' + (kind === 'pt' ? '<button type="button" class="btn btn-secondary" data-a="del">Удалить точку</button>' : '') + '<button type="button" class="btn btn-secondary" data-a="close">Закрыть</button>';
+  fpD.edit = { kind: kind, i: i, t: Date.now() };
+  sh.hidden = false;
+}
+function fpSheetApply() {
+  var c = fpD.ov.querySelector('.fpd-card'), P = fpD.pts, i = fpD.edit.i;
+  function val(k) {
+    var inp = c.querySelector('[data-k="' + k + '"]'), sb = inp.parentNode.querySelector('.ob-sign');
+    return fpNum(inp.value, sb && sb.classList.contains('active'));
+  }
+  function bad(t) { c.querySelector('[data-err]').textContent = t; }
+  if (fpD.edit.kind === 'seg') {
+    var L = val('len');
+    if (L === null || L <= 0) return bad('Длина должна быть больше 0');
+    fpDrawPush();
+    var ox = P[i][0] - P[i - 1][0], oy = P[i][1] - P[i - 1][1], o = Math.hypot(ox, oy);
+    var ddx = ox / o * L - ox, ddy = oy / o * L - oy;
+    for (var n = i; n < P.length; n++) P[n] = [fpR3(P[n][0] + ddx), fpR3(P[n][1] + ddy)];
+  } else {
+    var x = val('x'), y = val('y');
+    if (x === null || y === null) return bad('Укажите X и Y');
+    fpDrawPush();
+    if (i === 0) { var sx = x - P[0][0], sy = y - P[0][1]; for (var m = 0; m < P.length; m++) P[m] = [fpR3(P[m][0] + sx), fpR3(P[m][1] + sy)]; }
+    else P[i] = [x, y];
+  }
+  c.parentNode.hidden = true;
+  fpDrawFit();
+}
+function fpDrawBind(ov) {
+  var svg = ov.querySelector('svg');
+  ov.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-a]'); if (!b) return;
+    var k = b.dataset.a, sh = ov.querySelector('.fpd-sheet');
+    if (!sh.hidden && fpD.edit && Date.now() - fpD.edit.t < 450) return;   // клик от того же касания, которым открыли окно
+    if (k === 'cancel') { ov.classList.remove('on'); }
+    else if (k === 'done') {
+      if (fpD.pts.length < 2) { ov.querySelector('.fpd-hint').textContent = 'Нужны хотя бы две точки.'; return; }
+      fpPts.path = fpD.pts.map(function (q) { return { x: String(fpR3(Math.abs(q[0]))), xNeg: q[0] < 0, y: String(fpR3(Math.abs(q[1]))), yNeg: q[1] < 0 }; });
+      ov.classList.remove('on'); fpRender();
+      document.getElementById('f_msg').textContent = '';
+    }
+    else if (k === 'undo') { if (fpD.hist.length) { fpD.pts = JSON.parse(fpD.hist.pop()); fpDrawPaint(); } }
+    else if (k === 'clear') { if (fpD.pts.length) { fpDrawPush(); fpD.pts = []; fpDrawFit(); } }
+    else if (k === 'fit') fpDrawFit();
+    else if (k === 'sign') { b.classList.toggle('active'); b.textContent = b.classList.contains('active') ? '−' : '+'; }
+    else if (k === 'apply') fpSheetApply();
+    else if (k === 'close') sh.hidden = true;
+    else if (k === 'del') { fpDrawPush(); fpD.pts.splice(fpD.edit.i, 1); sh.hidden = true; fpDrawPaint(); }
+  });
+  var g = null;
+  svg.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    try { svg.setPointerCapture(e.pointerId); } catch (err) {}
+    fpD.ptr[e.pointerId] = [e.clientX, e.clientY];
+    var ids = Object.keys(fpD.ptr);
+    if (ids.length === 1) {
+      var el = document.elementFromPoint(e.clientX, e.clientY), hit = el && el.closest ? el.closest('[data-pt],[data-seg]') : null;
+      g = { x: e.clientX, y: e.clientY, moved: false, multi: false, hit: hit ? (hit.hasAttribute('data-pt') ? ['pt', +hit.getAttribute('data-pt')] : ['seg', +hit.getAttribute('data-seg')]) : null };
+    } else if (g) { g.multi = true; fpD.stroke = null; }
+  });
+  svg.addEventListener('pointermove', function (e) {
+    var old = fpD.ptr[e.pointerId]; if (!old || !g) return;
+    var ids = Object.keys(fpD.ptr);
+    if (ids.length >= 2) {
+      var o = fpD.ptr[ids[0] == e.pointerId ? ids[1] : ids[0]];
+      var d0 = Math.hypot(old[0] - o[0], old[1] - o[1]), d1 = Math.hypot(e.clientX - o[0], e.clientY - o[1]);
+      var m0 = fpToMm((old[0] + o[0]) / 2, (old[1] + o[1]) / 2);
+      if (d0 > 10 && d1 > 10) fpD.s = Math.max(0.05, Math.min(30, fpD.s * d1 / d0));
+      var m1 = fpToMm((e.clientX + o[0]) / 2, (e.clientY + o[1]) / 2);
+      fpD.cx += m0[0] - m1[0]; fpD.cy += m0[1] - m1[1];
+    } else if (!g.multi) {
+      if (!g.moved && Math.hypot(e.clientX - g.x, e.clientY - g.y) > 10) { g.moved = true; fpD.stroke = [fpToMm(g.x, g.y)]; }
+      if (g.moved) fpD.stroke.push(fpToMm(e.clientX, e.clientY));
+    }
+    fpD.ptr[e.pointerId] = [e.clientX, e.clientY];
+    fpDrawPaint();
+  });
+  function end(e, cancel) {
+    if (!fpD.ptr[e.pointerId]) return;
+    delete fpD.ptr[e.pointerId];
+    if (Object.keys(fpD.ptr).length || !g) return;
+    if (!cancel && !g.multi) {
+      if (g.moved) {
+        var S = fpSimplify(fpD.stroke, 16 / fpD.s), last = fpD.pts[fpD.pts.length - 1];
+        fpDrawPush();
+        if (last && Math.hypot(S[0][0] - last[0], S[0][1] - last[1]) * fpD.s < 30) S = S.slice(1);
+        S.forEach(fpDrawAdd);
+      } else if (g.hit) fpSheet(g.hit[0], g.hit[1]);
+      else { fpDrawPush(); fpDrawAdd(fpToMm(e.clientX, e.clientY)); }
+    }
+    g = null; fpD.stroke = null; fpDrawPaint();
+  }
+  svg.addEventListener('pointerup', function (e) { end(e, false); });
+  svg.addEventListener('pointercancel', function (e) { end(e, true); });
 }
 function generateFace() {
   if (fpMode !== 'zig') return generatePath();
@@ -13232,7 +13492,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.37',APP_DATE='16.12.2026';
+var APP_VERSION='v146.38',APP_DATE='16.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
@@ -13362,7 +13622,26 @@ if('serviceWorker' in navigator){
 .fp-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 14px}
 .fp-modes .mode-choice{min-width:0;padding:8px 4px;font-size:.84rem}
 .fp-pt{margin-bottom:10px}
-.fp-del{display:block;margin:2px 0 0 auto;min-height:40px;padding:0 13px;border:0;background:transparent;box-shadow:none;color:var(--muted);font-size:13px}
+#fp_draw{margin-top:12px}
+#fp_points:empty + #fp_preview:empty + #fp_draw{margin-top:0}
+.fp-more summary{display:flex;flex-direction:column;gap:4px;min-height:44px;justify-content:center;cursor:pointer;list-style:none}
+.fp-more summary::-webkit-details-marker{display:none}
+.fp-more summary b{font-size:14px}
+.fp-more summary span{font-size:13px;color:var(--muted);line-height:1.4}
+.fp-more[open] summary{margin-bottom:12px}
+#fpDraw{position:fixed;inset:0;z-index:5000;display:none;flex-direction:column;background:#050506;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#fpDraw.on{display:flex}
+#fpDraw svg{flex:1;min-height:0;width:100%;touch-action:none;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+#fpDraw svg text{pointer-events:none}
+.fpd-top,.fpd-bot{display:flex;align-items:center;gap:8px;padding:10px 12px}
+.fpd-top span{flex:1;text-align:center;font-size:13px;color:var(--muted)}
+.fpd-top button,.fpd-bot button{min-height:44px;margin:0;padding:0 16px;border-radius:999px;border:1px solid var(--line-strong);background:#1b1d21;color:#f4f5f7;font-size:14px;font-weight:600}
+.fpd-top button.go{background:#e8e9eb;color:#101114;border-color:#e8e9eb}
+.fpd-bot button{flex:1;padding:0 6px}
+.fpd-hint{margin:0;padding:8px 16px 0;text-align:center;font-size:13px;color:var(--muted)}
+.fpd-sheet{position:absolute;inset:0;background:rgba(0,0,0,.6);display:flex;justify-content:center;align-items:flex-start;padding:calc(env(safe-area-inset-top) + 56px) 16px 16px}
+.fpd-sheet[hidden]{display:none}
+.fpd-card{width:100%;max-width:400px;background:#101114;border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
 #fp_preview svg{display:block;width:100%;max-width:340px;margin:12px auto 0;border:1px solid var(--line);border-radius:12px}
 </style>
 <style id="viewer-lab-v7">
