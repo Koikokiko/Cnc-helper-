@@ -45,7 +45,7 @@ pre{white-space:pre-wrap;word-break:break-word;font:12px ui-monospace,Menlo,mono
 
 <div class="card">
   <h2>Сервис</h2>
-  <select id="prov"><option value="zai">Z.ai</option><option value="or">OpenRouter</option></select>
+  <select id="prov"><option value="zai">Z.ai</option><option value="ds">DeepSeek</option><option value="or">OpenRouter</option></select>
 </div>
 
 <div class="card">
@@ -56,6 +56,10 @@ pre{white-space:pre-wrap;word-break:break-word;font:12px ui-monospace,Menlo,mono
     <ol data-help="zai">
       <li>Открой <a href="https://z.ai/manage-apikey/apikey-list" target="_blank" rel="noopener">z.ai/manage-apikey</a> и войди.</li>
       <li>Создай ключ, скопируй и вставь сюда. Подписка не нужна, ничего не оплачивай.</li>
+    </ol>
+    <ol data-help="ds">
+      <li>Ключ лежит на <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">platform.deepseek.com</a>.</li>
+      <li>Запросы списываются с баланса DeepSeek: один чертёж стоит меньше рубля.</li>
     </ol>
     <ol data-help="or">
       <li>Открой <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a> и войди (можно через Google).</li>
@@ -100,7 +104,8 @@ pre{white-space:pre-wrap;word-break:break-word;font:12px ui-monospace,Menlo,mono
   function put(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var photo = '', busy = false, orList = [];
   var PROV = {
-    zai: { name: 'Z.ai', url: 'https://api.z.ai/api/paas/v4/chat/completions', key: 'cncAiKeyZai', model: 'cncAiModelZai', extra: { thinking: { type: 'disabled' } } },
+    zai: { name: 'Z.ai', url: 'https://api.z.ai/api/paas/v4/chat/completions', key: 'cncAiKeyZai', model: 'cncAiModelZai', extra: { thinking: { type: 'disabled' } }, models: [['glm-4.6v-flash', 'GLM-4.6V-Flash (бесплатная)']] },
+    ds: { name: 'DeepSeek', url: 'https://api.deepseek.com/chat/completions', key: 'cncAiKeyDs', model: 'cncAiModelDs', extra: { thinking: { type: 'disabled' } }, models: [['deepseek-flash', 'DeepSeek V4.1 Flash']] },
     or: { name: 'OpenRouter', url: 'https://openrouter.ai/api/v1/chat/completions', key: 'cncAiKey', model: 'cncAiModel', extra: {} }
   };
   function P() { return PROV[$('prov').value]; }
@@ -115,7 +120,7 @@ pre{white-space:pre-wrap;word-break:break-word;font:12px ui-monospace,Menlo,mono
   function switchProv() {
     $('key').value = get(P().key);
     [].forEach.call(document.querySelectorAll('[data-help]'), function (e) { e.hidden = e.dataset.help !== $('prov').value; });
-    fill($('prov').value === 'or' ? orList : [['glm-4.6v-flash', 'GLM-4.6V-Flash (бесплатная)']]);
+    fill(P().models || orList);
     say('');
   }
   $('prov').addEventListener('change', function () { put('cncAiProv', this.value); switchProv(); });
@@ -167,6 +172,7 @@ pre{white-space:pre-wrap;word-break:break-word;font:12px ui-monospace,Menlo,mono
     if (code === 1000 || code === 1002 || code === 1003) return 'Ключ не подошёл. Проверь, что скопирован целиком.';
     if (code === 401) return 'Ключ не подошёл. Проверь, что скопирован целиком.';
     if (code === 429) return 'Лимит бесплатных запросов или модель занята. Подожди или выбери другую модель.';
+    if (code === 402 && $('prov').value === 'ds') return 'На балансе DeepSeek нет денег. Без пополнения он не ответит.';
     if (code === 402) return 'Сервис просит пополнить счёт. Ничего не оплачивай, пришли мне скрин.';
     if (code === 403) return P().name + ' отказал в доступе. Возможно, блокируют по стране: попробуй с VPN. (' + msg + ')';
     if (/data policy|privacy/i.test(msg)) return 'Нужно разрешить бесплатные модели: openrouter.ai/settings/privacy';
