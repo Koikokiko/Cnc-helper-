@@ -173,7 +173,10 @@ pre{white-space:pre-wrap;word-break:break-word;font:12px ui-monospace,Menlo,mono
     return 'Ошибка ' + code + ': ' + msg;
   }
 
-  $('go').addEventListener('click', function () {
+  var RETRY_WAIT = 15, RETRY_MAX = 6;
+  $('go').addEventListener('click', function () { read(1); });
+  function read(attempt) {
+    var again = false;
     busy = true; ready();
     ['resDims', 'resSvg', 'raw'].forEach(function (id) { $(id).hidden = true; });
     var t0 = Date.now(), tick = setInterval(function () { say('Читаю… ' + Math.round((Date.now() - t0) / 1000) + ' с'); }, 500);
@@ -188,7 +191,7 @@ pre{white-space:pre-wrap;word-break:break-word;font:12px ui-monospace,Menlo,mono
       body: JSON.stringify(body)
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
-        if (!r.ok || j.error) { var e = j.error || {}; throw { say: explain(+e.code || r.status, e.message || r.statusText) }; }
+        if (!r.ok || j.error) { var e = j.error || {}; again = r.status === 429 || +e.code === 1302 || +e.code === 1305; throw { say: explain(+e.code || r.status, e.message || r.statusText) }; }
         var t = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
         if (!t) throw { say: 'Модель ответила пусто. Попробуй другую.' };
         show(t);
@@ -197,9 +200,21 @@ pre{white-space:pre-wrap;word-break:break-word;font:12px ui-monospace,Menlo,mono
     }).catch(function (e) {
       say(e && e.say ? e.say : e && e.name === 'AbortError' ? 'Модель не ответила за 2 минуты. Выбери другую.' : 'Нет связи с ' + P().name + '. Либо интернет, либо сервис не пускает запросы из браузера. Пришли мне скрин.', true);
     }).then(function () {
-      clearInterval(tick); clearTimeout(to); busy = false; ready();
+      clearInterval(tick); clearTimeout(to);
+      if (again && attempt < RETRY_MAX) return wait(attempt);
+      if (again) say('Модель занята уже несколько минут. Попробуй позже.', true);
+      busy = false; ready();
     });
-  });
+  }
+  function wait(attempt) {
+    var left = RETRY_WAIT;
+    function step() {
+      if (!left) return read(attempt + 1);
+      say('Модель занята. Повторю сам через ' + left + ' с (попытка ' + (attempt + 1) + ' из ' + RETRY_MAX + '). Страницу не закрывай.');
+      left--; setTimeout(step, 1000);
+    }
+    step();
+  }
 
   switchProv();
 
