@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.37 | Claude Sonnet 5.5 | 16.12.2026 | Фрезерование › Плоскость: режимы «По прямой» и «По траектории» — ход туда, опускание на шаг, ход обратно; опускание G1 (по умолчанию) или G0, поворот A по желанию, превью точек. Откат: ветка backup-v146-36-before-path.
   v146.36 | Claude Sonnet 5.5 | 16.12.2026 | Числовые поля: T, размеры, глубины, диаметр фрезы и X/Y отверстий по умолчанию пустые (пустой X/Y отверстия уходил как X0 Y0); безопасные высоты, подходы, R, Q, перекрытие, обороты, подачи, G54 и параметры щупа — по последней успешно собранной программе (cncLastInputs_v1). Откат: ветка backup-v146-35-before-fields.
   v146.35 | Claude Sonnet 5.5 | 16.12.2026 | 3D Viewer: модель, открытая из Local storage или «Документов», записывается в свою вкладку (после перезапуска возвращалась прежняя модель). Откат: ветка backup-v146-34-before-model-tab.
   v146.34 | Claude Sonnet 5.5 | 16.12.2026 | Многоцелевое обнуление: X и Y точки по умолчанию пустые и обязательны (пустое поле уходило в программу как X0 Y0); безопасная Z не может быть ниже Z подхода своей и следующей точки. Откат: ветка backup-v146-33-before-zero-checks.
@@ -3218,13 +3219,34 @@ body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));righ
 <div class="screen" id="faceScreen">
   <button class="back" onclick="go('home')">← Назад</button>
   <nav class="mill-tabs" aria-label="Операция фрезерования"><button type="button" onclick="millTab('hole')">Отверстия</button><button type="button" aria-current="page" class="on" onclick="millTab('face')">Плоскость</button><button type="button" onclick="millTab('drill')">Сверление</button></nav>
-  <header><h1>Торцевание</h1><p>Плоскость зигзагом</p></header>
+  <header><h1>Торцевание</h1><p id="fp_sub">Плоскость зигзагом</p></header>
+  <div class="fp-modes" role="group" aria-label="Как идёт фреза">
+    <button type="button" class="mode-choice active" data-fp-mode="zig">Зигзаг</button>
+    <button type="button" class="mode-choice" data-fp-mode="line">По прямой</button>
+    <button type="button" class="mode-choice" data-fp-mode="path">По траектории</button>
+  </div>
   <div class="card">
     <div class="section-title">Инструмент</div>
     <div class="grid2"><div class="field"><label>Номер инструмента T</label><input class="ios-large-input" type="text" id="f_t" value="" placeholder="например 1" inputmode="numeric"></div><div class="field"><label>Диаметр фрезы, мм</label><input class="ios-large-input" type="text" id="f_tool" value="" placeholder="например 50" inputmode="decimal"></div></div>
     <div class="grid2"><div class="field"><label>Обороты</label><input class="ios-large-input" type="text" id="f_rpm" value="3000" inputmode="numeric"></div><div class="field"><label>Подача F</label><input class="ios-large-input" type="text" id="f_feed" value="500" inputmode="decimal"></div></div>
   </div>
-  <div class="card">
+  <div class="card" data-fp-only="path-any" hidden>
+    <div class="section-title">Точки, центр фрезы</div>
+    <div id="fp_points"></div>
+    <button type="button" class="btn btn-secondary" id="fp_add">+ Точка</button>
+    <div id="fp_preview"></div>
+  </div>
+  <div class="card" data-fp-only="path-any" hidden>
+    <div class="section-title">Проходы по Z</div>
+    <div class="grid2"><div class="field"><label>Z первого прохода</label><div class="row ob-field"><button type="button" class="ob-sign" data-fp-sign="fp_z1" aria-label="Сменить знак">+</button><input type="text" id="fp_z1" placeholder="например 91.5" inputmode="decimal"></div></div><div class="field"><label>Z последнего прохода</label><div class="row ob-field"><button type="button" class="ob-sign" data-fp-sign="fp_z2" aria-label="Сменить знак">+</button><input type="text" id="fp_z2" placeholder="например 90" inputmode="decimal"></div></div></div>
+    <div class="grid2"><div class="field"><label>Шаг вниз, мм</label><input class="ios-large-input" type="text" id="fp_step" value="" placeholder="например 0.5" inputmode="decimal"></div><div class="field"><label>Поворот A, если нужен</label><div class="row ob-field"><button type="button" class="ob-sign" data-fp-sign="fp_a" aria-label="Сменить знак">+</button><input type="text" id="fp_a" placeholder="пусто" inputmode="decimal"></div></div></div>
+    <div class="field"><label>Опускание между проходами</label>
+      <div class="grid2"><button type="button" class="mode-choice active" data-fp-plunge="G1">Конец в детали · G1</button><button type="button" class="mode-choice" data-fp-plunge="G0">Конец вне детали · G0</button></div>
+      <p class="subtle-note" id="fp_plunge_note"></p>
+    </div>
+    <div class="grid2" id="fp_g1_fields"><div class="field"><label>Подача врезания F</label><input class="ios-large-input" type="text" id="fp_pf" value="200" inputmode="decimal"></div><div class="field"><label>Подход над первым проходом, мм</label><input class="ios-large-input" type="text" id="fp_clear" value="2" inputmode="decimal"></div></div>
+  </div>
+  <div class="card" data-fp-only="zig">
     <div class="section-title">Заготовка</div>
     <div class="grid2"><div class="field"><label>Длина по X, мм</label><input class="ios-large-input" type="text" id="f_len" value="" placeholder="например 100" inputmode="decimal"></div><div class="field"><label>Ширина по Y, мм</label><input class="ios-large-input" type="text" id="f_wid" value="" placeholder="например 80" inputmode="decimal"></div></div>
     <div class="field"><label>Нулевая точка заготовки</label>
@@ -3239,7 +3261,7 @@ body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));righ
       <div class="subtle-note" id="f_origin_txt" style="text-align:center;margin-top:8px"></div>
     </div>
   </div>
-  <div class="card">
+  <div class="card" data-fp-only="zig">
     <div class="section-title">Съём и проходы</div>
     <div class="grid2"><div class="field"><label>Общий съём по Z, мм</label><input class="ios-large-input" type="text" id="f_depth" value="" placeholder="например 1" inputmode="decimal"></div><div class="field"><label>Шаг по Z, мм</label><input class="ios-large-input" type="text" id="f_zstep" value="1" inputmode="decimal"></div></div>
     <div class="grid2"><div class="field"><label>Перекрытие, % от D</label><input class="ios-large-input" type="text" id="f_ovl" value="70" inputmode="decimal"></div><div class="field"><label>Вылет по X за край, мм</label><input class="ios-large-input" type="text" id="f_run" value="" inputmode="decimal" placeholder="Авто: D/2"></div></div>
@@ -3247,7 +3269,7 @@ body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));righ
   <div class="card">
     <div class="section-title">Шапка программы</div>
     <div class="field"><label>Система координат</label><select id="f_wcs" class="ios-large-select"><option>G54</option><option>G55</option><option>G56</option><option>G57</option><option>G58</option><option>G59</option></select></div>
-    <div class="grid2"><div class="field"><label>Безопасная Z</label><input class="ios-large-input" type="text" id="f_safe" value="100" inputmode="decimal"></div><div class="field"><label>Подход Z</label><input class="ios-large-input" type="text" id="f_clear" value="2" inputmode="decimal"></div></div>
+    <div class="grid2"><div class="field"><label>Безопасная Z</label><input class="ios-large-input" type="text" id="f_safe" value="100" inputmode="decimal"></div><div class="field" data-fp-only="zig"><label>Подход Z</label><input class="ios-large-input" type="text" id="f_clear" value="2" inputmode="decimal"></div></div>
   </div>
   <button class="btn" onclick="generateFace()">Сгенерировать G-код</button>
   <div class="hint" id="f_msg"></div>
@@ -3829,6 +3851,7 @@ var LAST_KEY='cncLastInputs_v1';
 var LAST_FIELDS={
   holes:['m_safe','m_clear','m_rpm','m_feed','m_wcs','m_pre','md_q','mc_depth','mc_rpm','mc_feed'],
   face:['f_safe','f_clear','f_ovl','f_zstep','f_rpm','f_feed','f_wcs'],
+  path:['f_safe','f_rpm','f_feed','f_wcs','fp_step','fp_pf','fp_clear'],
   drill:['d_safe','d_pre','d_r','dd_q','dd_rpm','dd_feed','dc_depth','dc_rpm','dc_feed','d_wcs']
 };
 function lastLoad(){try{return JSON.parse(localStorage.getItem(LAST_KEY)||'{}')||{};}catch(e){return {};}}
@@ -7737,7 +7760,148 @@ function setFaceOrigin(o) {
   document.querySelectorAll('#f_origin .origin-dot').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-o') === o); });
   document.getElementById('f_origin_txt').textContent = 'Ноль: ' + faceOriginNames[o];
 }
+// Проходы по прямой или по ломаной: туда, опускание, обратно.
+var fpMode = 'zig', fpPlunge = 'G1';
+function fpBlank() { return { x: '', xNeg: false, y: '', yNeg: false }; }
+var fpPts = { line: [fpBlank(), fpBlank()], path: [fpBlank(), fpBlank(), fpBlank(), fpBlank()] };
+function fpNum(raw, neg) {
+  var n = obNum(raw);
+  if (n === null) return null;
+  return (neg || n < 0) ? -Math.abs(n) : n;
+}
+function fpSetMode(m) {
+  fpMode = m;
+  var scr = document.getElementById('faceScreen');
+  scr.querySelectorAll('[data-fp-mode]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-fp-mode') === m); });
+  scr.querySelectorAll('[data-fp-only]').forEach(function (e) { e.hidden = (e.getAttribute('data-fp-only') === 'zig') !== (m === 'zig'); });
+  document.getElementById('fp_sub').textContent = { zig: 'Плоскость зигзагом', line: 'Туда и обратно по одной линии, с опусканием', path: 'Туда и обратно по точкам, с опусканием' }[m];
+  document.getElementById('f_msg').textContent = '';
+  if (m !== 'zig') fpRender();
+}
+function fpSetPlunge(g) {
+  fpPlunge = g;
+  document.querySelectorAll('[data-fp-plunge]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-fp-plunge') === g); });
+  document.getElementById('fp_g1_fields').hidden = g === 'G0';
+  document.getElementById('fp_plunge_note').textContent = g === 'G0'
+    ? 'Опускается быстрым ходом. Только если в обоих концах фреза полностью вышла из металла.'
+    : 'Опускается на подаче врезания.';
+}
+function fpRender() {
+  var pts = fpPts[fpMode], box = document.getElementById('fp_points');
+  box.innerHTML = pts.map(function (p, i) {
+    function f(k, L) {
+      return '<div class="field"><label>' + L + (i + 1) + '</label><div class="row ob-field"><button type="button" class="ob-sign' + (p[k + 'Neg'] ? ' active' : '') + '" data-fp-pt="' + i + '" data-fp-k="' + k + '" aria-label="Сменить знак">' + (p[k + 'Neg'] ? '−' : '+') + '</button><input type="text" inputmode="decimal" data-fp-pt="' + i + '" data-fp-k="' + k + '" value="' + esc(p[k]) + '"></div></div>';
+    }
+    return '<div class="fp-pt"><div class="grid2">' + f('x', 'X') + f('y', 'Y') + '</div>'
+      + (fpMode === 'path' && pts.length > 2 ? '<button type="button" class="fp-del" data-fp-del="' + i + '">Убрать точку ' + (i + 1) + '</button>' : '') + '</div>';
+  }).join('');
+  document.getElementById('fp_add').hidden = fpMode !== 'path';
+  fpPreview();
+}
+function fpPreview() {
+  var box = document.getElementById('fp_preview');
+  var P = fpPts[fpMode].map(function (p) { return [fpNum(p.x, p.xNeg), fpNum(p.y, p.yNeg)]; });
+  if (P.some(function (q) { return q[0] === null || q[1] === null; })) { box.innerHTML = '<p class="subtle-note">Заполните точки, здесь появится траектория.</p>'; return; }
+  var xs = P.map(function (q) { return q[0]; }), ys = P.map(function (q) { return q[1]; });
+  var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+  var W = 300, H = 200, pad = 28, k = Math.min((W - 2 * pad) / ((x1 - x0) || 1), (H - 2 * pad) / ((y1 - y0) || 1));
+  var S = P.map(function (q) { return [(W / 2 + (q[0] - (x0 + x1) / 2) * k).toFixed(1), (H / 2 - (q[1] - (y0 + y1) / 2) * k).toFixed(1)]; });
+  box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Траектория, вид сверху"><polyline points="' + S.map(function (q) { return q.join(','); }).join(' ') + '" fill="none" stroke="#4b90d0" stroke-width="2" stroke-linejoin="round"/>'
+    + S.map(function (q, i) { return '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="11" fill="#e8e9eb"/><text x="' + q[0] + '" y="' + q[1] + '" dy="4" text-anchor="middle" font-size="12" font-weight="700" fill="#101114">' + (i + 1) + '</text>'; }).join('')
+    + '</svg><p class="subtle-note" style="text-align:center">Вид сверху: X вправо, Y вверх</p>';
+}
+(function fpBind() {
+  var scr = document.getElementById('faceScreen');
+  scr.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.fpMode) return fpSetMode(b.dataset.fpMode);
+    if (b.dataset.fpPlunge) return fpSetPlunge(b.dataset.fpPlunge);
+    if (b.id === 'fp_add') { fpPts.path.push(fpBlank()); return fpRender(); }
+    if (b.dataset.fpDel !== undefined) { fpPts.path.splice(+b.dataset.fpDel, 1); return fpRender(); }
+    if (b.dataset.fpSign) { b.classList.toggle('active'); b.textContent = b.classList.contains('active') ? '−' : '+'; return; }
+    if (b.dataset.fpK) {
+      var p = fpPts[fpMode][+b.dataset.fpPt], k = b.dataset.fpK;
+      p[k] = String(p[k]).replace(/^\s*[\u2212\-]\s*/, ''); p[k + 'Neg'] = !p[k + 'Neg'];
+      fpRender();
+    }
+  });
+  scr.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.dataset && t.dataset.fpK) { fpPts[fpMode][+t.dataset.fpPt][t.dataset.fpK] = t.value; fpPreview(); }
+  });
+  fpSetPlunge('G1');
+})();
+function generatePath() {
+  var msg = document.getElementById('f_msg');
+  msg.className = 'hint'; msg.innerText = '';
+  function fail(t) { msg.innerText = t; msg.classList.add('error'); return false; }
+  function signed(id) { return fpNum(document.getElementById(id).value, document.querySelector('[data-fp-sign="' + id + '"]').classList.contains('active')); }
+  var t = document.getElementById('f_t').value.trim();
+  var tool = millNumber('f_tool'), rpm = millNumber('f_rpm'), feed = millNumber('f_feed'), safe = millNumber('f_safe');
+  if (!/^\d+$/.test(t)) return fail('Укажите корректный номер инструмента T');
+  if (tool === null || tool <= 0) return fail('Укажите диаметр фрезы');
+  if (rpm === null || rpm <= 0) return fail('Укажите обороты');
+  if (feed === null || feed <= 0) return fail('Укажите подачу F');
+  var P = [], src = fpPts[fpMode];
+  for (var i = 0; i < src.length; i++) {
+    var x = fpNum(src[i].x, src[i].xNeg), y = fpNum(src[i].y, src[i].yNeg);
+    if (x === null) return fail('Точка ' + (i + 1) + ': укажите X');
+    if (y === null) return fail('Точка ' + (i + 1) + ': укажите Y');
+    if (i && dot(x) === dot(P[i - 1][0]) && dot(y) === dot(P[i - 1][1])) return fail('Точки ' + i + ' и ' + (i + 1) + ' совпадают');
+    P.push([x, y]);
+  }
+  var z1 = signed('fp_z1'), z2 = signed('fp_z2'), step = millNumber('fp_step');
+  if (z1 === null) return fail('Укажите Z первого прохода');
+  if (z2 === null) return fail('Укажите Z последнего прохода');
+  if (z2 > z1) return fail('Z последнего прохода (' + dot(z2) + ') выше первого (' + dot(z1) + ')');
+  if (step === null || step <= 0) return fail('Укажите шаг вниз');
+  if ((z1 - z2) / step > 1000) return fail('Слишком много проходов, проверьте шаг');
+  var g1 = fpPlunge === 'G1', pf = millNumber('fp_pf'), clear = millNumber('fp_clear');
+  if (g1 && (pf === null || pf <= 0)) return fail('Укажите подачу врезания');
+  if (g1 && (clear === null || clear <= 0)) return fail('Подход над первым проходом должен быть больше 0');
+  var top = g1 ? z1 + clear : z1;
+  if (safe === null || safe <= top) return fail('Безопасная Z должна быть выше ' + dot(top));
+  var aRaw = document.getElementById('fp_a').value.trim(), a = null;
+  if (aRaw !== '') { a = signed('fp_a'); if (a === null) return fail('Проверьте поворот A'); }
+
+  var zs = [z1], n = Math.ceil((z1 - z2) / step - 1e-9);
+  for (var k = 1; k <= n; k++) zs.push(Math.max(z2, z1 - k * step));
+  var wcs = document.getElementById('f_wcs').value;
+  var lines = [];
+  lines.push('(' + (fpMode === 'line' ? 'PO PRJAMOJ' : 'PO TRAEKTORII') + ')');
+  lines.push('T' + t + ' M06;');
+  lines.push('G0 G90 ' + wcs + (a === null ? '' : ' A' + dot(a)) + ';');
+  lines.push('G43 Z' + dot(safe) + ' H' + t + ';');
+  lines.push('S' + fmt(rpm) + ' M03;');
+  lines.push('M08;');
+  lines.push('(FREZA D' + fmt(tool) + ' MM)');
+  lines.push('G17 G40;');
+  lines.push('G0 X' + dot(P[0][0]) + ' Y' + dot(P[0][1]) + ';');
+  if (g1) lines.push('G0 Z' + dot(top) + ';');
+  zs.forEach(function (z, pass) {
+    lines.push(g1 ? 'G1 Z' + dot(z) + ' F' + dot(pf) + ';' : 'G0 Z' + dot(z) + ';');
+    var path = pass % 2 ? P.slice().reverse() : P;
+    for (var j = 1; j < path.length; j++) {
+      var w = [];
+      if (dot(path[j][0]) !== dot(path[j - 1][0])) w.push('X' + dot(path[j][0]));
+      if (dot(path[j][1]) !== dot(path[j - 1][1])) w.push('Y' + dot(path[j][1]));
+      lines.push(j === 1 ? 'G1 ' + w.join(' ') + ' F' + dot(feed) + ';' : w.join(' ') + ';');
+    }
+  });
+  lines.push('G0 Z' + dot(safe) + ';');
+  lines.push('M05;');
+  lines.push('M09;');
+  lines.push('G53 G0 Y0;');
+  lines.push('M30;');
+  var finalCode = withTimeComment(lines);
+  document.getElementById('face_out').innerText = finalCode;
+  document.getElementById('face_msg').innerText = '';
+  lastSaveFields('path');
+  pushHistory('code', (fpMode === 'line' ? 'По прямой' : 'По траектории') + ': ' + zs.length + ' прох.', finalCode);
+  go('faceResult');
+}
 function generateFace() {
+  if (fpMode !== 'zig') return generatePath();
   var msg = document.getElementById('f_msg');
   msg.className = 'hint'; msg.innerText = '';
   function fail(t) { msg.innerText = t; msg.classList.add('error'); return false; }
@@ -13068,7 +13232,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.36',APP_DATE='16.12.2026';
+var APP_VERSION='v146.37',APP_DATE='16.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
@@ -13192,6 +13356,15 @@ if('serviceWorker' in navigator){
 </script>
 
 
+<style>
+/* v146.37: режимы «По прямой» и «По траектории» */
+#faceScreen [hidden]{display:none !important}
+.fp-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 14px}
+.fp-modes .mode-choice{min-width:0;padding:8px 4px;font-size:.84rem}
+.fp-pt{margin-bottom:10px}
+.fp-del{display:block;margin:2px 0 0 auto;min-height:40px;padding:0 13px;border:0;background:transparent;box-shadow:none;color:var(--muted);font-size:13px}
+#fp_preview svg{display:block;width:100%;max-width:340px;margin:12px auto 0;border:1px solid var(--line);border-radius:12px}
+</style>
 <style id="viewer-lab-v7">
 /* lab-7: «Замер» — отверстия и плоскости модели, значения в координатах программы */
 #gcodeView:not(.gc-fs) .lab-nav{grid-template-columns:repeat(5,minmax(0,1fr));}
