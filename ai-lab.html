@@ -44,16 +44,25 @@ pre{white-space:pre-wrap;word-break:break-word;font:12px ui-monospace,Menlo,mono
 <p class="sub">Проба: читает ли нейросеть твои чертежи. В станок отсюда ничего не идёт.</p>
 
 <div class="card">
-  <h2>Ключ OpenRouter</h2>
-  <input id="key" type="password" placeholder="sk-or-..." autocomplete="off" autocapitalize="off" spellcheck="false">
+  <h2>Сервис</h2>
+  <select id="prov"><option value="zai">Z.ai</option><option value="or">OpenRouter</option></select>
+</div>
+
+<div class="card">
+  <h2>Ключ</h2>
+  <input id="key" type="password" placeholder="Вставь ключ" aria-label="Ключ сервиса" autocomplete="off" autocapitalize="off" spellcheck="false">
   <details>
     <summary>Где взять ключ</summary>
-    <ol>
+    <ol data-help="zai">
+      <li>Открой <a href="https://z.ai/manage-apikey/apikey-list" target="_blank" rel="noopener">z.ai/manage-apikey</a> и войди.</li>
+      <li>Создай ключ, скопируй и вставь сюда. Подписка не нужна, ничего не оплачивай.</li>
+    </ol>
+    <ol data-help="or">
       <li>Открой <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a> и войди (можно через Google).</li>
       <li>Нажми Create Key, скопируй ключ и вставь сюда.</li>
       <li>Если бесплатные модели отвечают отказом про data policy, разреши их в <a href="https://openrouter.ai/settings/privacy" target="_blank" rel="noopener">настройках приватности</a>.</li>
     </ol>
-    <p>Ключ хранится только в этом телефоне. Фото уходит в OpenRouter и владельцу модели.</p>
+    <p>Ключ хранится только в этом телефоне. Фото уходит в выбранный сервис.</p>
   </details>
 </div>
 
@@ -89,7 +98,12 @@ pre{white-space:pre-wrap;word-break:break-word;font:12px ui-monospace,Menlo,mono
   var $ = function (id) { return document.getElementById(id); };
   function get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
   function put(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-  var photo = '', busy = false;
+  var photo = '', busy = false, orList = [];
+  var PROV = {
+    zai: { name: 'Z.ai', url: 'https://api.z.ai/api/paas/v4/chat/completions', key: 'cncAiKeyZai', model: 'cncAiModelZai', extra: { thinking: { type: 'disabled' } } },
+    or: { name: 'OpenRouter', url: 'https://openrouter.ai/api/v1/chat/completions', key: 'cncAiKey', model: 'cncAiModel', extra: {} }
+  };
+  function P() { return PROV[$('prov').value]; }
   var PROMPT = 'На фото чертёж детали для фрезерного станка. Ответь ТОЛЬКО одним JSON без пояснений, по схеме:\n'
     + '{"dims":[{"value":"Ø120","what":"наружный диаметр"}],"unclear":["что не удалось прочитать"],'
     + '"figures":[{"type":"circle","cx":0,"cy":0,"d":120},{"type":"rect","x":0,"y":0,"w":200,"h":100,"r":10},{"type":"poly","points":[[0,0],[100,0],[100,50]],"closed":true}]}\n'
@@ -97,10 +111,17 @@ pre{white-space:pre-wrap;word-break:break-word;font:12px ui-monospace,Menlo,mono
     + 'figures: контуры на виде сверху в миллиметрах, X вправо, Y вверх, начало координат в левом нижнем углу детали; у rect x,y это левый нижний угол, r радиус скругления. '
     + 'Ничего не придумывай: если цифру не видно, добавь это в unclear и не включай фигуру, для которой не хватает размеров.';
 
-  $('key').value = get('cncAiKey');
+  $('prov').value = PROV[get('cncAiProv')] ? get('cncAiProv') : 'zai';
+  function switchProv() {
+    $('key').value = get(P().key);
+    [].forEach.call(document.querySelectorAll('[data-help]'), function (e) { e.hidden = e.dataset.help !== $('prov').value; });
+    fill($('prov').value === 'or' ? orList : [['glm-4.6v-flash', 'GLM-4.6V-Flash (бесплатная)']]);
+    say('');
+  }
+  $('prov').addEventListener('change', function () { put('cncAiProv', this.value); switchProv(); });
   function ready() { $('go').disabled = busy || !photo || !$('key').value.trim() || !$('model').value; }
-  $('key').addEventListener('input', function () { put('cncAiKey', this.value.trim()); ready(); });
-  $('model').addEventListener('change', function () { put('cncAiModel', this.value); ready(); });
+  $('key').addEventListener('input', function () { put(P().key, this.value.trim()); ready(); });
+  $('model').addEventListener('change', function () { put(P().model, this.value); ready(); });
 
   fetch('https://openrouter.ai/api/v1/models').then(function (r) { return r.json(); }).then(function (j) {
     var list = (j.data || []).filter(function (m) {
@@ -108,11 +129,13 @@ pre{white-space:pre-wrap;word-break:break-word;font:12px ui-monospace,Menlo,mono
       return /:free$/.test(m.id) && (a.input_modalities || []).indexOf('image') >= 0
         && (a.output_modalities || ['text']).indexOf('text') >= 0 && +p.prompt === 0 && +p.completion === 0;
     });
-    fill(list.map(function (m) { return [m.id, m.name || m.id]; }));
-  }).catch(function () { fill([]); });
+    orList = list.map(function (m) { return [m.id, m.name || m.id]; });
+  }).catch(function () {}).then(function () {
+    orList.unshift(['openrouter/free', 'Любая бесплатная (выберет сам)']);
+    if ($('prov').value === 'or') switchProv();
+  });
   function fill(list) {
-    list.unshift(['openrouter/free', 'Любая бесплатная (выберет сам)']);
-    var s = $('model'), saved = get('cncAiModel');
+    var s = $('model'), saved = get(P().model);
     s.textContent = '';
     list.forEach(function (m) {
       var o = document.createElement('option'); o.value = m[0]; o.textContent = m[1];
@@ -139,10 +162,13 @@ pre{white-space:pre-wrap;word-break:break-word;font:12px ui-monospace,Menlo,mono
 
   function say(t, err) { $('status').textContent = t; $('status').className = err ? 'err' : ''; }
   function explain(code, msg) {
+    if (code === 1113 || /balance|recharge|insufficient/i.test(msg)) return 'Сервис просит пополнить счёт. Ничего не оплачивай, пришли мне скрин. (' + msg + ')';
+    if (code === 1302 || code === 1305) return 'Бесплатная модель занята или кончился лимит. Подожди минуту и нажми ещё раз.';
+    if (code === 1000 || code === 1002 || code === 1003) return 'Ключ не подошёл. Проверь, что скопирован целиком.';
     if (code === 401) return 'Ключ не подошёл. Проверь, что скопирован целиком.';
     if (code === 429) return 'Лимит бесплатных запросов или модель занята. Подожди или выбери другую модель.';
-    if (code === 402) return 'OpenRouter просит пополнить счёт. Выбери другую бесплатную модель.';
-    if (code === 403) return 'OpenRouter отказал в доступе. Возможно, блокируют по стране: попробуй с VPN. (' + msg + ')';
+    if (code === 402) return 'Сервис просит пополнить счёт. Ничего не оплачивай, пришли мне скрин.';
+    if (code === 403) return P().name + ' отказал в доступе. Возможно, блокируют по стране: попробуй с VPN. (' + msg + ')';
     if (/data policy|privacy/i.test(msg)) return 'Нужно разрешить бесплатные модели: openrouter.ai/settings/privacy';
     return 'Ошибка ' + code + ': ' + msg;
   }
@@ -153,11 +179,13 @@ pre{white-space:pre-wrap;word-break:break-word;font:12px ui-monospace,Menlo,mono
     var t0 = Date.now(), tick = setInterval(function () { say('Читаю… ' + Math.round((Date.now() - t0) / 1000) + ' с'); }, 500);
     say('Читаю…');
     var ac = new AbortController(), to = setTimeout(function () { ac.abort(); }, 120000);
-    fetch('https://openrouter.ai/api/v1/chat/completions', {
+    var body = { model: $('model').value, messages: [{ role: 'user', content: [
+        { type: 'text', text: PROMPT }, { type: 'image_url', image_url: { url: photo } }] }] };
+    Object.keys(P().extra).forEach(function (k) { body[k] = P().extra[k]; });
+    fetch(P().url, {
       method: 'POST', signal: ac.signal,
       headers: { 'Authorization': 'Bearer ' + $('key').value.trim(), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: $('model').value, messages: [{ role: 'user', content: [
-        { type: 'text', text: PROMPT }, { type: 'image_url', image_url: { url: photo } }] }] })
+      body: JSON.stringify(body)
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
         if (!r.ok || j.error) { var e = j.error || {}; throw { say: explain(+e.code || r.status, e.message || r.statusText) }; }
@@ -167,11 +195,13 @@ pre{white-space:pre-wrap;word-break:break-word;font:12px ui-monospace,Menlo,mono
         say('Готово за ' + Math.round((Date.now() - t0) / 1000) + ' с' + (j.model ? ' · ' + j.model : ''));
       });
     }).catch(function (e) {
-      say(e && e.say ? e.say : e && e.name === 'AbortError' ? 'Модель не ответила за 2 минуты. Выбери другую.' : 'Нет связи с OpenRouter. Проверь интернет; из России может понадобиться VPN.', true);
+      say(e && e.say ? e.say : e && e.name === 'AbortError' ? 'Модель не ответила за 2 минуты. Выбери другую.' : 'Нет связи с ' + P().name + '. Либо интернет, либо сервис не пускает запросы из браузера. Пришли мне скрин.', true);
     }).then(function () {
       clearInterval(tick); clearTimeout(to); busy = false; ready();
     });
   });
+
+  switchProv();
 
   function show(text) {
     $('raw').hidden = false; $('raw').querySelector('pre').textContent = text;
