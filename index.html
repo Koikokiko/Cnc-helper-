@@ -11713,7 +11713,7 @@ function gcDrillShiftIssues(add,f2){
     var pt=null;
     for(var pi=0;pi<P.length;pi++){
       var p=P[pi];
-      if(p.line===li&&p.cyc&&String(p.tool||'')===String(tool||'')){pt=p;break;}
+      if(p.line===li&&p.cyc&&String(Number(p.tool||0))===String(Number(tool||0))){pt=p;break;}
     }
     if(!pt)continue;
     var key=String(pt.wi),bucket=events[key]||(events[key]={center:[],drill:[]});
