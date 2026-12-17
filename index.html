@@ -11771,6 +11771,7 @@ function gcDrillShiftIssues(add,f2){
   });
 }
 function gcRunChecks(){
+  gcIssuesCollapsed=false;
   var zTop=gcNumField('gcTop',0),zBot=gcNumField('gcBot',null),P=gc.pts,issues=(gc.parseIssues||[]).slice(),seen={};
   issues.forEach(function(i){seen[i.kind+':'+i.line]=1;});
   var add=function(sev,kind,line,idx,msg){var k=kind+':'+line;if(seen[k])return;seen[k]=1;issues.push({sev:sev,kind:kind,line:line,idx:idx,msg:msg});};
