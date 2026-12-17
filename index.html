@@ -58,7 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
-  v146.43 | GPT-6 | 17.12.2026 | Проверка центровки и сверления: центровка определяется по комментарию операции, G81 для притупления исключается; при разном количестве точек выводится предупреждение. Проверено на программе O04028: обнаружено смещение сверления X +0,50 мм. Откат: ветка backup-v146-42-before-centering-drilling-check-fix. iPhone не проверен.
+  v146.44 | GPT-6 | 17.12.2026 | Проверка центровки/сверления: точное смещение выводится до 0,001 мм; добавлена компактная кнопка сворачивания/раскрытия всего списка замечаний. Откат: ветка backup-v146-43-before-exact-shift-hide-issues. iPhone не проверен.
   v146.41 | Claude Sonnet 5.5 | 16.12.2026 | Начертить: линия пальца и без удержания распознаётся в прямые и дуги, конец у первой точки замыкает контур, штрих в стороне начинает новую фигуру. Откат: ветка backup-v146-40-before-fit.
   v146.40 | Claude Sonnet 5.5 | 16.12.2026 | Начертить: привязки (центр, середина, точка, X0 Y0, та же X или Y), кнопка «Центр», несколько фигур в одном чертеже («+ Фигура»), между фигурами подъём на безопасную Z. Откат: ветка backup-v146-39-before-snap.
   v146.39 | Claude Sonnet 5.5 | 16.12.2026 | Начертить: удержание в конце линии превращает её в прямую, дугу, окружность или ломаную; дуги уходят в программу как G2/G3 с I J (на обратном проходе направление меняется); скругление угла по R; правка радиуса и диаметра. Откат: ветка backup-v146-38-before-arcs.
@@ -1141,6 +1141,9 @@ button:disabled { opacity: .42; cursor: not-allowed; transform: none; }
   .gc-stock label{display:block;color:#91a2b8;font-size:.67rem;margin-bottom:6px;min-height:2.1em;line-height:1.25}
   .gc-stock input{width:100%;box-sizing:border-box;font-size:16px;padding:10px 12px;min-height:44px;border-radius:11px;background:#161616;border:1px solid #474747;color:#edf4fc}
   .gc-sum{color:#c5d2e2;font-size:.78rem;margin:2px 0 2px}
+  .gc-check-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .gc-check-head h3{margin:0}
+  .gc-issues-fold{flex:0 0 auto;min-height:30px;padding:3px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--muted);font-size:.7rem;font-weight:600;line-height:1}
   .gc-sum.gc-ok{color:#86efac}
   .gc-issue{display:flex;gap:9px;align-items:flex-start;width:100%;box-sizing:border-box;text-align:left;margin:6px 0 0;padding:9px 10px;border-radius:10px;border:1px solid #474747;background:#252525;color:#dfe8f3;font-size:.78rem;line-height:1.35;font-weight:500}
   .gc-issue i{flex:0 0 9px;height:9px;border-radius:50%;margin-top:4px}
@@ -3677,7 +3680,7 @@ body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));righ
     </div>
     <div class="cnc3d-status"><span id="gcStage"></span></div>
     <div class="gc-check" id="gcCheckBox" style="display:none">
-      <h3>Замечания по программе</h3>
+      <div class="gc-check-head"><h3>Замечания по программе</h3><button type="button" id="gcIssuesFold" class="gc-issues-fold" onclick="gcToggleIssuesCollapsed()" aria-expanded="true">Скрыть все</button></div>
       <div id="gcSummary" class="gc-sum"></div>
       <div id="gcIssues"></div>
     </div>
@@ -11697,6 +11700,7 @@ function gcView(v){
 function gcNumField(id,def){var el=document.getElementById(id);if(!el)return def;var v=String(el.value).trim().replace(',','.');if(v==='')return def;var n=Number(v);return Number.isFinite(n)?n:def;}
 // v146.43: центровка определяется по комментарию операции; прочие G81 (например, притупление) исключаются.
 function gcDrillShiftIssues(add,f2){
+  var f3=function(v){return (Math.round(v*1000)/1000).toFixed(3);};
   var src=String(gc.src||'').split(/\r?\n/),P=gc.pts||[],cycle=null,tool='',opText='',events={};
   for(var li=0;li<src.length;li++){
     var raw=String(src[li]||''),cm=(raw.match(/\(([^)]*)\)/g)||[]).map(function(x){return x.slice(1,-1).trim();});
@@ -11759,10 +11763,10 @@ function gcDrillShiftIssues(add,f2){
       var c=C[match[di]],d=D[di],dx=d.x-c.x,dy=d.y-c.y,dist=Math.hypot(dx,dy);
       if(Math.abs(dx)<=0.01&&Math.abs(dy)<=0.01)continue;
       var parts=[];
-      if(Math.abs(dx)>0.01)parts.push('X '+(dx>0?'+':'')+f2(dx));
-      if(Math.abs(dy)>0.01)parts.push('Y '+(dy>0?'+':'')+f2(dy));
+      if(Math.abs(dx)>0.01)parts.push('X '+(dx>0?'+':'')+f3(dx));
+      if(Math.abs(dy)>0.01)parts.push('Y '+(dy>0?'+':'')+f3(dy));
       var idx=gc.lineFirst&&gc.lineFirst[d.line]!==undefined?gc.lineFirst[d.line]:0;
-      add('warn','drillShift',d.line,idx,'Сверление '+d.toolInfo+' (строка '+(d.line+1)+') смещено относительно центровки '+c.toolInfo+' (строка '+(c.line+1)+'): '+parts.join(', ')+' мм; общее смещение '+f2(dist)+' мм');
+      add('warn','drillShift',d.line,idx,'Сверление '+d.toolInfo+' (строка '+(d.line+1)+') смещено относительно центровки '+c.toolInfo+' (строка '+(c.line+1)+'): '+parts.join(', ')+' мм; общее смещение '+f3(dist)+' мм');
     }
   });
 }
@@ -11786,7 +11790,8 @@ function gcRunChecks(){
   gcDraw();
 }
 // Информационные заметки (например «нет M30») в список не попадают. Предупреждения можно скрыть — это запоминается для программы.
-var gcHid={};
+var gcHid={},gcIssuesCollapsed=false;
+function gcToggleIssuesCollapsed(){gcIssuesCollapsed=!gcIssuesCollapsed;gcRenderIssues();}
 function gcHash(str){var h=2166136261>>>0,i;for(i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}return h.toString(36)+'_'+str.length;}
 function gcIssueKey(i){return i.sev+'|'+i.line+'|'+i.msg;}
 function gcLsGet(k){try{return JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(e){return {};}}
@@ -11822,6 +11827,8 @@ function gcRenderIssues(){
   var byLine=function(x,y){return (x.sev==='error'?0:1)-(y.sev==='error'?0:1)||x.line-y.line;};
   var list=gcShownIssues().sort(byLine),hid=gcHiddenIssues().sort(byLine);
   if(wrap)wrap.style.display=(gc.pts.length&&(list.length||hid.length))?'':'none';
+  var fold=document.getElementById('gcIssuesFold');if(fold){fold.style.display=(list.length||hid.length)?'':'none';fold.textContent=gcIssuesCollapsed?'Показать все':'Скрыть все';fold.setAttribute('aria-expanded',String(!gcIssuesCollapsed));}
+  box.style.display=gcIssuesCollapsed?'none':'';
   if(!gc.pts.length||(!list.length&&!hid.length)){sum.textContent='';sum.className='gc-sum';return;}
   var cnt={error:0,warn:0};list.forEach(function(i){cnt[i.sev]++;});
   var parts=[];if(cnt.error)parts.push('ошибок: '+cnt.error);if(cnt.warn)parts.push('предупреждений: '+cnt.warn);
@@ -13922,7 +13929,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.43',APP_DATE='17.12.2026';
+var APP_VERSION='v146.44',APP_DATE='17.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
