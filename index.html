@@ -11721,10 +11721,30 @@ function gcDrillShiftIssues(add,f2){
     var list=cycle===81?bucket.center:bucket.drill;
     if(!list.some(function(x){return x.line===li;}))list.push({line:li,x:pt.mx,y:pt.my,toolInfo:info});
   }
+  // Сопоставление без зависимости от порядка: венгерский алгоритм минимальной суммарной дистанции.
   Object.keys(events).forEach(function(key){
-    var b=events[key],n=Math.min(b.center.length,b.drill.length);
-    for(var i=0;i<n;i++){
-      var c=b.center[i],d=b.drill[i],dx=d.x-c.x,dy=d.y-c.y,dist=Math.hypot(dx,dy);
+    var b=events[key],C=b.center,D=b.drill,n=C.length;
+    if(!n||D.length!==n)return;
+    var u=new Array(n+1).fill(0),v=new Array(n+1).fill(0),p=new Array(n+1).fill(0),way=new Array(n+1).fill(0);
+    for(var i=1;i<=n;i++){
+      p[0]=i;var j0=0,minv=new Array(n+1).fill(Infinity),used=new Array(n+1).fill(false);
+      do{
+        used[j0]=true;var i0=p[j0],delta=Infinity,j1=0;
+        for(var j=1;j<=n;j++)if(!used[j]){
+          var dx0=D[i0-1].x-C[j-1].x,dy0=D[i0-1].y-C[j-1].y;
+          var cur=dx0*dx0+dy0*dy0-u[i0]-v[j];
+          if(cur<minv[j]){minv[j]=cur;way[j]=j0;}
+          if(minv[j]<delta){delta=minv[j];j1=j;}
+        }
+        for(var j=0;j<=n;j++){if(used[j]){u[p[j]]+=delta;v[j]-=delta;}else minv[j]-=delta;}
+        j0=j1;
+      }while(p[j0]!==0);
+      do{var j1=way[j0];p[j0]=p[j1];j0=j1;}while(j0!==0);
+    }
+    var match=new Array(n);
+    for(var j=1;j<=n;j++)match[p[j]-1]=j-1;
+    for(var di=0;di<n;di++){
+      var c=C[match[di]],d=D[di],dx=d.x-c.x,dy=d.y-c.y,dist=Math.hypot(dx,dy);
       if(Math.abs(dx)<=0.01&&Math.abs(dy)<=0.01)continue;
       var parts=[];
       if(Math.abs(dx)>0.01)parts.push('X '+(dx>0?'+':'')+f2(dx));
