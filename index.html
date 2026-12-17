@@ -11700,16 +11700,16 @@ function gcDrillShiftIssues(add,f2){
   var src=String(gc.src||'').split(/\r?\n/),P=gc.pts||[],cycle=null,tool='',toolComment='',events={};
   for(var li=0;li<src.length;li++){
     var raw=String(src[li]||''),cm=(raw.match(/\(([^)]*)\)/g)||[]).map(function(x){return x.slice(1,-1).trim();});
-    var code=raw.replace(/\([^)]*\)/g,'').replace(/;.*$/,'').toUpperCase(),tm=code.match(/\bT\s*(\d+(?:\.\d+)?)/);
+    var code=raw.replace(/\([^)]*\)/g,'').replace(/;.*$/,'').toUpperCase(),tm=code.match(/T\s*(\d+(?:\.\d+)?)/);
     if(tm){tool=tm[1];toolComment=cm.join(' ').trim();}
     else if(cm.length&&tool&&!toolComment&&li>0&&String(src[li-1]||'').toUpperCase().indexOf('T'+tool)>=0)toolComment=cm.join(' ').trim();
-    var gs=[],re=/\bG\s*([-+]?(?:\d+\.?\d*|\.\d+))/g,m;
+    var gs=[],re=/G\s*([-+]?(?:\d+\.?\d*|\.\d+))/g,m;
     while((m=re.exec(code)))gs.push(Number(m[1]));
     gs.forEach(function(g){
       if(g===81||g===83)cycle=g;
       else if(g===80||g===0||g===1||g===2||g===3)cycle=null;
     });
-    if(!cycle||!/(?:^|\s)[XY]\s*[-+]?(?:\d+\.?\d*|\.\d+)/.test(code))continue;
+    if(!cycle||!/[XY]\s*[-+]?(?:\d+\.?\d*|\.\d+)/.test(code))continue;
     var pt=null;
     for(var pi=0;pi<P.length;pi++){
       var p=P[pi];
