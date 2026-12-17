@@ -11725,7 +11725,7 @@ function gcDrillShiftIssues(add,f2){
     var b=events[key],n=Math.min(b.center.length,b.drill.length);
     for(var i=0;i<n;i++){
       var c=b.center[i],d=b.drill[i],dx=d.x-c.x,dy=d.y-c.y,dist=Math.hypot(dx,dy);
-      if(dist<=0.01)continue;
+      if(Math.abs(dx)<=0.01&&Math.abs(dy)<=0.01)continue;
       var parts=[];
       if(Math.abs(dx)>0.01)parts.push('X '+(dx>0?'+':'')+f2(dx));
       if(Math.abs(dy)>0.01)parts.push('Y '+(dy>0?'+':'')+f2(dy));
