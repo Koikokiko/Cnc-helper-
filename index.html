@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.48 | Claude Sonnet 5.5 | 18.12.2026 | Замечания: после «Скрыть все» та же кнопка превращается в «Вернуть все» — скрытые возвращаются одним нажатием, а не по одному. Откат: ветка backup-v146-47-before-restore-all. iPhone не проверен.
   v146.47 | Алиса | 18.12.2026 | 3D Viewer: новая вкладка программы открывается без модели — модель с привязкой больше не копируется в новую вкладку, модель остаётся в своей вкладке. Откат: ветка backup-v146-46-before-new-tab. iPhone не проверен.
   v146.46 | Claude Sonnet 5.5 | 17.12.2026 | Уведомления: успех 3 с, предупреждение до 5 с, ошибка до 7 с (было до 30 с); «…» заменяется результатом; метка ×, закрытие касанием или свайпом вверх; «Программа»/«Модель» короче, предупреждение о подпрограммах отдельным окном. Откат: ветка backup-v146-45-before-toast. iPhone не проверен.
   v146.45 | GPT-6 | 17.12.2026 | «Скрыть все» теперь игнорирует все текущие замечания (ошибки и предупреждения) для неизменённой программы; новые замечания остаются видимыми. Откат: ветка backup-v146-44-before-ignore-all-remarks. iPhone не проверен.
@@ -3683,7 +3684,7 @@ body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));righ
     </div>
     <div class="cnc3d-status"><span id="gcStage"></span></div>
     <div class="gc-check" id="gcCheckBox" style="display:none">
-      <div class="gc-check-head"><h3>Замечания по программе</h3><button type="button" id="gcIssuesFold" class="gc-issues-fold" onclick="gcIgnoreAllIssues()" aria-label="Скрыть и игнорировать все замечания">Скрыть все</button></div>
+      <div class="gc-check-head"><h3>Замечания по программе</h3><button type="button" id="gcIssuesFold" class="gc-issues-fold" onclick="gcIssuesFoldAct()" aria-label="Скрыть и игнорировать все замечания">Скрыть все</button></div>
       <div id="gcSummary" class="gc-sum"></div>
       <div id="gcIssues"></div>
     </div>
@@ -11827,13 +11828,21 @@ function gcIgnoreAllIssues(){
   var sub=document.getElementById('gc_sub');if(sub)sub.textContent=gcSubText();
   gcDraw();
 }
+function gcRestoreAllIssues(){
+  var list=gcHiddenIssues();if(!list.length)return;
+  list.forEach(function(it){delete gcHid[gcIssueKey(it)];});
+  gcHiddenSave();gc.showHidden=false;gcRenderIssues();
+  var sub=document.getElementById('gc_sub');if(sub)sub.textContent=gcSubText();
+  gcDraw();
+}
+function gcIssuesFoldAct(){if(gcShownIssues().length)gcIgnoreAllIssues();else gcRestoreAllIssues();}   // v146.48: одна кнопка — «Скрыть все» / «Вернуть все»
 function gcRenderIssues(){
   var box=document.getElementById('gcIssues'),sum=document.getElementById('gcSummary'),wrap=document.getElementById('gcCheckBox');if(!box||!sum)return;
   box.textContent='';
   var byLine=function(x,y){return (x.sev==='error'?0:1)-(y.sev==='error'?0:1)||x.line-y.line;};
   var list=gcShownIssues().sort(byLine),hid=gcHiddenIssues().sort(byLine);
   if(wrap)wrap.style.display=(gc.pts.length&&(list.length||hid.length))?'':'none';
-  var fold=document.getElementById('gcIssuesFold');if(fold){fold.style.display=list.length?'':'none';fold.textContent='Скрыть все';fold.setAttribute('aria-label','Скрыть и игнорировать все замечания');fold.removeAttribute('aria-expanded');}
+  var fold=document.getElementById('gcIssuesFold');if(fold){var back=!list.length&&hid.length;fold.style.display=(list.length||hid.length)?'':'none';fold.textContent=back?'Вернуть все':'Скрыть все';fold.setAttribute('aria-label',back?'Вернуть все скрытые замечания':'Скрыть и игнорировать все замечания');fold.removeAttribute('aria-expanded');}
   if(!gc.pts.length||(!list.length&&!hid.length)){sum.textContent='';sum.className='gc-sum';return;}
   var cnt={error:0,warn:0};list.forEach(function(i){cnt[i.sev]++;});
   var parts=[];if(cnt.error)parts.push('ошибок: '+cnt.error);if(cnt.warn)parts.push('предупреждений: '+cnt.warn);
@@ -13941,7 +13950,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.47',APP_DATE='18.12.2026';
+var APP_VERSION='v146.48',APP_DATE='18.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
