@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.49 | Claude Sonnet 5.5 | 18.12.2026 | Названия инструментов: разделитель «(-----)» больше не принимается за название; «DIA: 50.0» с двоеточием даёт диаметр; «TOOL:» и «OPERATION:» из CAM находятся за несколько строк до T (проверено на O00160: 42 смены инструмента). Откат: ветка backup-v146-48-before-toolnames. iPhone не проверен.
   v146.48 | Claude Sonnet 5.5 | 18.12.2026 | Замечания: после «Скрыть все» та же кнопка превращается в «Вернуть все» — скрытые возвращаются одним нажатием, а не по одному. Откат: ветка backup-v146-47-before-restore-all. iPhone не проверен.
   v146.47 | Алиса | 18.12.2026 | 3D Viewer: новая вкладка программы открывается без модели — модель с привязкой больше не копируется в новую вкладку, модель остаётся в своей вкладке. Откат: ветка backup-v146-46-before-new-tab. iPhone не проверен.
   v146.46 | Claude Sonnet 5.5 | 17.12.2026 | Уведомления: успех 3 с, предупреждение до 5 с, ошибка до 7 с (было до 30 с); «…» заменяется результатом; метка ×, закрытие касанием или свайпом вверх; «Программа»/«Модель» короче, предупреждение о подпрограммах отдельным окном. Откат: ветка backup-v146-45-before-toast. iPhone не проверен.
@@ -11152,12 +11153,12 @@ function gcModelDelete(){gcBindClose(true);gc.model=null;gcModelUi();gcModelSave
 // ---------- Инструмент из комментария: (FREZA D4) → фреза Ø4 ----------
 function gcToolParseComment(txt){
   var raw=String(txt||'').trim();
-  if(!raw)return null;
+  if(!raw||!/[A-Za-zА-Яа-я0-9]/.test(raw))return null;   // v146.49: «(-----)» не название
   var u=raw.toUpperCase().replace(/_/g,' '),type='',d=0,m,score=0;
   var types=[[/ЦЕНТР|CENTER|CENTR/,'центровка'],[/ЗЕНК|ZENK|CSINK|COUNTERSINK/,'зенкер'],[/МЕТЧ|METCH|\bTAP\b/,'метчик'],[/РАЗВЁРТ|РАЗВЕРТ|RAZVERT|REAMER/,'развёртка'],[/РАСТОЧ|RASTOCH|BORING/,'расточной'],[/СВЕРЛ|SVERL|DRILL/,'сверло'],[/ФРЕЗ|FREZ|END\s?MILL|\bFRZ\b|\bF?REZA\b|\bMILL\b|\bEM\b/,'фреза']];
   for(var i=0;i<types.length;i++){if(types[i][1]&&types[i][0].test(u)){type=types[i][1];break;}}
   // «DIA 12.0» — явный диаметр инструмента (CAM пишет его в названии инструмента), он главнее D в названии операции
-  if((m=/\bDIA\s*=?\s*(\d+(?:[.,]\d+)?)/.exec(u))){d=parseFloat(m[1].replace(',','.'));score=3;}
+  if((m=/\bDIA\s*[:=]?\s*(\d+(?:[.,]\d+)?)/.exec(u))){d=parseFloat(m[1].replace(',','.'));score=3;}
   else if((m=/(?:^|[^A-ZА-Я0-9])(?:D|Д|Ø|⌀)\s*=?\s*(\d+(?:[.,]\d+)?)/.exec(u))){d=parseFloat(m[1].replace(',','.'));score=type?2:1;}
   else if(type==='метчик'&&(m=/\bM\s*(\d+(?:[.,]\d+)?)/.exec(u))){d=parseFloat(m[1].replace(',','.'));score=2;}
   else if(type&&(m=/(\d+(?:[.,]\d+)?)/.exec(u))){d=parseFloat(m[1].replace(',','.'));score=2;}
@@ -11185,6 +11186,18 @@ function gcToolScan(lines){
     var order=[i],info=null,cand=null,names=[],isTc=function(k){var ck=code(lines[k]);return /(?:^|[^A-Za-z])T0*\d+(?!\d)/.test(ck)&&(/M0*6(?!\d)/.test(ck)||(k+1<lines.length&&/M0*6(?!\d)/.test(code(lines[k+1]))));};
     for(j=i+1;j<lines.length&&j<=i+10;j++){if(isTc(j))break;order.push(j);}
     order.push(i-1);
+    var camTool='',camOp='';   // v146.49: «(TOOL: …)» и «(OPERATION: …)» бывают за несколько строк до T
+    for(j=i-1;j>=0&&j>=i-12;j--){
+      var cb=code(lines[j]);if(isTc(j)||/[XYZ]\s*[-+]?\d/.test(cb))break;
+      gcToolComments(lines[j]).forEach(function(t){
+        var mt=/^\s*TOOL\s*:\s*(.+)$/i.exec(t),mo=/^\s*OPERATION\s*:\s*(.+)$/i.exec(t);
+        if(mt&&!camTool)camTool=mt[1].trim();if(mo&&!camOp)camOp=mo[1].trim();
+      });
+    }
+    for(j=i;j<Math.min(lines.length,i+11);j++){
+      if(j>i&&isTc(j))break;
+      gcToolComments(lines[j]).forEach(function(t){var mt=/^\s*TOOL\s*:\s*(.+)$/i.exec(t);if(mt&&!camTool)camTool=mt[1].trim();});
+    }
     for(j=0;j<order.length;j++){
       var k=order[j];if(k<0||k>=lines.length)continue;
       if(k!==i){var ck=code(lines[k]);if(/(?:^|[^A-Za-z])T0*\d+(?!\d)/.test(ck)||/[XYZ]\s*[-+]?\d/.test(ck))continue;}
@@ -11197,6 +11210,8 @@ function gcToolScan(lines){
       }
     }
     info=cand;
+    if(camTool){var pc=gcToolParseComment(camTool);if(pc){info=pc;if(!pc.d&&cand&&cand.d)info=Object.assign({},pc,{d:cand.d});names=[];if(camOp)names.push(camOp);names.push(camTool);}}
+    else if(camOp&&names.indexOf(camOp)<0)names.unshift(camOp);
     var nameStr='',toolStr='';
     if(names.length){
       nameStr=names[0];
@@ -13950,7 +13965,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.48',APP_DATE='18.12.2026';
+var APP_VERSION='v146.49',APP_DATE='18.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
