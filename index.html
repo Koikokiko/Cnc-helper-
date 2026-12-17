@@ -58,7 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
-  v146.42 | GPT-6 | 17.12.2026 | Проверка программы: автоматически сравниваются координаты центровки G81 и сверления G83; смещения XY выводятся в общем списке замечаний с номерами строк и величиной смещения. Учитываются рассчитанные парсером координаты и рабочие системы; проверка количества отверстий не добавлена. Откат: ветка backup-v146-41-before-drilling-coordinate-shift-check. Не проверено на iPhone.
+  v146.43 | GPT-6 | 17.12.2026 | Проверка центровки и сверления: центровка определяется по комментарию операции, G81 для притупления исключается; при разном количестве точек выводится предупреждение. Проверено на программе O04028: обнаружено смещение сверления X +0,50 мм. Откат: ветка backup-v146-42-before-centering-drilling-check-fix. iPhone не проверен.
   v146.41 | Claude Sonnet 5.5 | 16.12.2026 | Начертить: линия пальца и без удержания распознаётся в прямые и дуги, конец у первой точки замыкает контур, штрих в стороне начинает новую фигуру. Откат: ветка backup-v146-40-before-fit.
   v146.40 | Claude Sonnet 5.5 | 16.12.2026 | Начертить: привязки (центр, середина, точка, X0 Y0, та же X или Y), кнопка «Центр», несколько фигур в одном чертеже («+ Фигура»), между фигурами подъём на безопасную Z. Откат: ветка backup-v146-39-before-snap.
   v146.39 | Claude Sonnet 5.5 | 16.12.2026 | Начертить: удержание в конце линии превращает её в прямую, дугу, окружность или ломаную; дуги уходят в программу как G2/G3 с I J (на обратном проходе направление меняется); скругление угла по R; правка радиуса и диаметра. Откат: ветка backup-v146-38-before-arcs.
@@ -11695,18 +11695,18 @@ function gcView(v){
 // ===== Проверка программы =====
 // Правила эвристические: они ловят типичные причины аварий, но не заменяют симулятор стойки.
 function gcNumField(id,def){var el=document.getElementById(id);if(!el)return def;var v=String(el.value).trim().replace(',','.');if(v==='')return def;var n=Number(v);return Number.isFinite(n)?n:def;}
-// v146.42: сопоставление центровки G81 и сверления G83 по рассчитанным парсером координатам.
+// v146.43: центровка определяется по комментарию операции; прочие G81 (например, притупление) исключаются.
 function gcDrillShiftIssues(add,f2){
-  var src=String(gc.src||'').split(/\r?\n/),P=gc.pts||[],cycle=null,tool='',toolComment='',events={};
+  var src=String(gc.src||'').split(/\r?\n/),P=gc.pts||[],cycle=null,tool='',opText='',events={};
   for(var li=0;li<src.length;li++){
     var raw=String(src[li]||''),cm=(raw.match(/\(([^)]*)\)/g)||[]).map(function(x){return x.slice(1,-1).trim();});
     var code=raw.replace(/\([^)]*\)/g,'').replace(/;.*$/,'').toUpperCase(),tm=code.match(/T\s*(\d+(?:\.\d+)?)/);
-    if(tm){tool=tm[1];toolComment=cm.join(' ').trim();}
-    else if(cm.length&&tool&&!toolComment&&li>0&&String(src[li-1]||'').toUpperCase().indexOf('T'+tool)>=0)toolComment=cm.join(' ').trim();
+    if(tm){tool=tm[1];opText='';}
+    if(cm.length)opText=(opText+' '+cm.join(' ')).trim();
     var gs=[],re=/G\s*([-+]?(?:\d+\.?\d*|\.\d+))/g,m;
     while((m=re.exec(code)))gs.push(Number(m[1]));
     gs.forEach(function(g){
-      if(g===81||g===83)cycle=g;
+      if(g===81||g===83||g===73)cycle=g;
       else if(g===80||g===0||g===1||g===2||g===3)cycle=null;
     });
     if(!cycle||!/[XY]\s*[-+]?(?:\d+\.?\d*|\.\d+)/.test(code))continue;
@@ -11716,15 +11716,27 @@ function gcDrillShiftIssues(add,f2){
       if(p.line===li&&p.cyc&&String(Number(p.tool||0))===String(Number(tool||0))){pt=p;break;}
     }
     if(!pt)continue;
+    var isCenter=cycle===81&&/CENTR|CENTROV|ЦЕНТР/.test(opText.toUpperCase());
+    var isDrill=cycle===83||cycle===73;
+    if(!isCenter&&!isDrill)continue;
     var key=String(pt.wi),bucket=events[key]||(events[key]={center:[],drill:[]});
-    var info=tool?(('T'+tool)+(toolComment?' ('+toolComment+')':'')):'инструмент';
-    var list=cycle===81?bucket.center:bucket.drill;
+    var info=tool?'T'+tool:'инструмент';
+    var list=isCenter?bucket.center:bucket.drill;
     if(!list.some(function(x){return x.line===li;}))list.push({line:li,x:pt.mx,y:pt.my,toolInfo:info});
   }
+  var keys=Object.keys(events),hasCenter=false,hasDrill=false;
+  keys.forEach(function(key){if(events[key].center.length)hasCenter=true;if(events[key].drill.length)hasDrill=true;});
   // Сопоставление без зависимости от порядка: венгерский алгоритм минимальной суммарной дистанции.
-  Object.keys(events).forEach(function(key){
+  keys.forEach(function(key){
     var b=events[key],C=b.center,D=b.drill,n=C.length;
-    if(!n||D.length!==n)return;
+    if(C.length!==D.length){
+      if(hasCenter&&hasDrill){
+        var ref=D[0]||C[0],idx=gc.lineFirst&&gc.lineFirst[ref.line]!==undefined?gc.lineFirst[ref.line]:0;
+        add('warn','drillCount',ref.line,idx,'Количество точек центровки и сверления не совпадает: центровка — '+C.length+', сверление — '+D.length+' (рабочая система '+key+').');
+      }
+      return;
+    }
+    if(!n)return;
     var u=new Array(n+1).fill(0),v=new Array(n+1).fill(0),p=new Array(n+1).fill(0),way=new Array(n+1).fill(0);
     for(var i=1;i<=n;i++){
       p[0]=i;var j0=0,minv=new Array(n+1).fill(Infinity),used=new Array(n+1).fill(false);
@@ -13910,7 +13922,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.42',APP_DATE='17.12.2026';
+var APP_VERSION='v146.43',APP_DATE='17.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
