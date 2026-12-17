@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.50 | Claude Sonnet 5.5 | 18.12.2026 | Подписи инструментов: сначала название инструмента из CAM (TOOL:), потом то, что он делает (OPERATION:) — в кнопке, списке вызовов, плашке и строке состояния; название инструмента больше не пропадает, если тип не распознан; разделители в списке пропускаются. Откат: ветка backup-v146-49-before-toolorder. iPhone не проверен.
   v146.49 | Claude Sonnet 5.5 | 18.12.2026 | Названия инструментов: разделитель «(-----)» больше не принимается за название; «DIA: 50.0» с двоеточием даёт диаметр; «TOOL:» и «OPERATION:» из CAM находятся за несколько строк до T (проверено на O00160: 42 смены инструмента). Откат: ветка backup-v146-48-before-toolnames. iPhone не проверен.
   v146.48 | Claude Sonnet 5.5 | 18.12.2026 | Замечания: после «Скрыть все» та же кнопка превращается в «Вернуть все» — скрытые возвращаются одним нажатием, а не по одному. Откат: ветка backup-v146-47-before-restore-all. iPhone не проверен.
   v146.47 | Алиса | 18.12.2026 | 3D Viewer: новая вкладка программы открывается без модели — модель с привязкой больше не копируется в новую вкладку, модель остаётся в своей вкладке. Откат: ветка backup-v146-46-before-new-tab. iPhone не проверен.
@@ -9305,10 +9306,10 @@ function gcToolOccMap(){
     if(cl>=0){
       for(j=cl+1;j<L.length&&j<=cl+10;j++){
         if(/(^|[^A-Za-z])T0*\d+(?!\d)/.test(String(L[j]).replace(/\([^)]*\)/g,'').replace(/^\s*N\d+\s*/,''))&&/M0*6(?!\d)/.test(L[j]))break;
-        var cm=/\(([^)]+)\)/.exec(L[j]);if(cm){op=cm[1].trim();break;}
+        var cm=/\(([^)]*[A-Za-zА-Яа-я0-9][^)]*)\)/.exec(L[j]);if(cm){op=cm[1].trim();break;}
       }
     }
-    map[k].push({seqIdx:i,tool:t,line:cl>=0?cl:(e?e.line:0),name:op||(e&&e.name?e.name:''),toolStr:e&&e.toolStr?e.toolStr:(e&&e.label?e.label:''),ang:(anyA&&pw&&pw.a!==undefined)?pw.a:null});
+    map[k].push({seqIdx:i,tool:t,line:cl>=0?cl:(e?e.line:0),name:(e&&e.op)||op||(e&&e.name?e.name:''),toolStr:e&&e.toolStr?e.toolStr:(e&&e.label?e.label:''),ang:(anyA&&pw&&pw.a!==undefined)?pw.a:null});
   }
   return map;
 }
@@ -9320,7 +9321,8 @@ function gcToolCalls(){
   return out.sort(function(a,b){return a.seqIdx-b.seqIdx;});
 }
 function gcSelCount(){return Object.keys(gc.toolSegSet||{}).length;}
-function gcCallText(o){return o?(o.name||o.toolStr||''):'';}
+function gcCallText(o){return o?(o.name||''):'';}   // v146.50: что делает (операция)
+function gcCallToolName(o){return o&&o.toolStr?String(o.toolStr).replace(/\s*\/\s*DIA.*$/i,'').trim():'';}   // v146.50: название инструмента из CAM
 // Что это за инструмент: первый комментарий у смены, где распознан тип («MILL_D4_…» → «фреза Ø4»).
 function gcCallTool(o){
   var L=gc.lines||[],j,q;
@@ -9390,7 +9392,7 @@ function gcToolMenuOpen(anchor){
     var many=run.length>1,names=[];
     run.forEach(function(o){var t=gcCallText(o);if(t&&names.indexOf(t)<0)names.push(t);});
     var kind='';
-    run.some(function(o){kind=gcCallTool(o);return !!kind;});
+    run.some(function(o){kind=gcCallToolName(o)||gcCallTool(o);return !!kind;});
     var h=makeRow(run,'T'+run[0].tool+(kind?' · '+kind:''),many?names[0]||'':subOf(run[0]),false);
     list.appendChild(h.row);
     if(!many)return;
@@ -9483,7 +9485,7 @@ function gcUpdateToolChips(){
   var seq=gcCurrentToolSeqIdx(),n=(gc.toolFilter!=null&&!gc.solo)?gcSelCount():0;
   var key=seq+':'+n;if(gc.curChip===key)return;gc.curChip=key;
   var o=calls[Math.max(0,Math.min(calls.length-1,seq))];
-  var kind=gcCallTool(o),text='T'+o.tool+(kind?' · '+kind:'')+(n?' (выбрано '+n+')':'')+(gcCallText(o)?' · '+gcCallText(o):'');
+  var kind=gcCallToolName(o)||gcCallTool(o),text='T'+o.tool+(kind?' · '+kind:'')+(n?' (выбрано '+n+')':'')+(gcCallText(o)?' · '+gcCallText(o):'');
   [].forEach.call(document.querySelectorAll('.gc-tool-pick span'),function(el){el.textContent=text;});
   [].forEach.call(document.querySelectorAll('#gcToolMenu .gc-tm-row'),function(r){r.classList.toggle('cur',r.dataset.seqs.indexOf(','+seq+',')>=0);});
   var first=+o.tool,lo=seq,hi=seq;while(lo>0&&+calls[lo-1].tool===first)lo--;while(hi<calls.length-1&&+calls[hi+1].tool===first)hi++;
@@ -11218,7 +11220,7 @@ function gcToolScan(lines){
       if(names.length>1)toolStr=names[names.length-1];
       else if(info&&info.label)toolStr=info.label;
     }else if(info){toolStr=info.label||'';}
-    if(info||nameStr)ev.push({line:i,tool:+m[1],type:info?info.type:'',d:info?info.d:0,label:info?info.label:(toolStr||nameStr),name:nameStr,toolStr:toolStr||(info?info.label:'')});
+    if(info||nameStr)ev.push({line:i,tool:+m[1],type:info?info.type:'',d:info?info.d:0,label:info?info.label:(toolStr||nameStr),name:nameStr,op:camOp,toolStr:toolStr||(info?info.label:'')});
   }
   return ev;
 }
@@ -11234,9 +11236,9 @@ function gcToolLabel(p){
   if(!inf)return 'T'+p.tool;
   // T1 · имя операции · MILL D50...
   var parts=['T'+p.tool];
-  if(inf.name&&inf.name!==inf.toolStr)parts.push(inf.name);
-  if(inf.toolStr)parts.push(inf.toolStr);
+  if(inf.toolStr)parts.push(inf.toolStr.replace(/\s*\/\s*DIA.*$/i,''));
   else if(inf.label)parts.push(inf.label);
+  if(inf.name&&inf.name!==inf.toolStr)parts.push(inf.name);
   return parts.join(' · ');
 }
 function gcDrawToolShape(ctx,S,ctr,dir,p0){
@@ -12284,10 +12286,11 @@ function gcReadouts(p,tNow,cur){
     if(!p.tool){box.style.display='none';return;}
     box.style.display='block';
     if(tEl)tEl.textContent='T'+p.tool;
-    if(opEl){opEl.textContent=inf&&inf.name?inf.name:'';opEl.style.display=inf&&inf.name?'':'none';}
+    var tn=(inf&&inf.toolStr)?String(inf.toolStr).replace(/\s*\/\s*DIA.*$/i,''):(inf&&inf.label?inf.label:'');   // v146.50: сначала инструмент, потом операция
+    if(opEl){opEl.textContent=tn;opEl.style.display=tn?'':'none';}
     if(dEl){
-      var desc=(inf&&inf.toolStr)?inf.toolStr:(inf&&inf.label?inf.label:'');
-      if(desc&&inf&&inf.name&&desc===inf.name)desc='';
+      var desc=inf&&inf.name?inf.name:'';
+      if(desc&&desc===tn)desc='';
       dEl.textContent=desc;dEl.style.display=desc?'':'none';
     }
   })();
@@ -13965,7 +13968,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.49',APP_DATE='18.12.2026';
+var APP_VERSION='v146.50',APP_DATE='18.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
