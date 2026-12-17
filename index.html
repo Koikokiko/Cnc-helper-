@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.46 | Claude Sonnet 5.5 | 17.12.2026 | Уведомления: успех 3 с, предупреждение до 5 с, ошибка до 7 с (было до 30 с); «…» заменяется результатом; метка ×, закрытие касанием или свайпом вверх; «Программа»/«Модель» короче, предупреждение о подпрограммах отдельным окном. Откат: ветка backup-v146-45-before-toast. iPhone не проверен.
   v146.45 | GPT-6 | 17.12.2026 | «Скрыть все» теперь игнорирует все текущие замечания (ошибки и предупреждения) для неизменённой программы; новые замечания остаются видимыми. Откат: ветка backup-v146-44-before-ignore-all-remarks. iPhone не проверен.
   v146.44 | GPT-6 | 17.12.2026 | Проверка центровки/сверления: точное смещение выводится до 0,001 мм; добавлена компактная кнопка сворачивания/раскрытия всего списка замечаний. Откат: ветка backup-v146-43-before-exact-shift-hide-issues. iPhone не проверен.
   v146.41 | Claude Sonnet 5.5 | 16.12.2026 | Начертить: линия пальца и без удержания распознаётся в прямые и дуги, конец у первой точки замыкает контур, штрих в стороне начинает новую фигуру. Откат: ветка backup-v146-40-before-fit.
@@ -2190,6 +2191,7 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{
 .cnc-toast-ic{flex:none;width:18px;height:18px;margin-top:1px;color:var(--accent)}
 .cnc-toast-ic svg{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .cnc-toast-tx{flex:1;min-width:0;overflow-wrap:anywhere}
+.cnc-toast-x{flex:none;margin:-6px -8px -6px 0;width:34px;height:34px;padding:0;border:0;background:transparent;color:var(--muted);font-size:1.25rem;line-height:1;pointer-events:none}
 .cnc-toast.is-success .cnc-toast-ic{color:var(--success)}
 .cnc-toast.is-warn .cnc-toast-ic{color:var(--warn)}
 .cnc-toast.is-error .cnc-toast-ic{color:var(--error)}
@@ -11117,7 +11119,7 @@ function gcModelPick(inp){
       gc.pick=null;gc.pickMsg='';
       gcModelUi();gcModelSaveParams(true);gcModelSaveGeom();gcDraw();
       var ok='Модель загружена: '+f.name+(r.skipped?' · DXF пропущено: '+r.skipped:'');
-      gcToast(ok,30000);
+      gcToast('Модель: '+f.name,2500,'success');
       if(inf)inf.textContent=ok;
       try{gcOnModelOpened();}catch(e){}
     }).catch(function(e){
@@ -13455,7 +13457,8 @@ function gcActFilePicked(input){
     var code=String(gc.files[gc.act].text||'');
     gcApplyTitle(code);gcCodeBuild();gcDraw();
     var nw=(gc.warn||[]).filter(function(x){return /подпрограмм/i.test(x);});
-    gcToast(fl.length>1?('Комплект: '+fl.length+' файла(ов)'+(nw.length?' · '+nw[0]:'')):('Программа: '+(gcTitleFromCode(code)||fl[0].name)+(nw.length?' · '+nw[0]:'')),8000);
+    gcToast(fl.length>1?('Комплект: '+fl.length+' файла(ов)'):('Программа: '+(gcTitleFromCode(code)||fl[0].name)),2500,'success');
+    if(nw.length)gcToast(nw[0],5000,'warn');
   });
 }
 // --- Комплект файлов: порядок, добавление, удаление ---
@@ -13639,11 +13642,14 @@ function gcToast(msg,ms,type){
     return;
   }
   type=type||gcToastType(msg);
-  var dur=Math.max(1200,Number(ms)||4000);
+  var busy=/…\s*$/.test(msg);
+  var cap=busy?Infinity:(type==='error'?7000:type==='warn'?5000:3000);  // v146.46: уведомления короткие, висит только «идёт…»
+  var dur=Math.min(cap,Math.max(1200,Number(ms)||4000));
+  if(!busy)Array.prototype.slice.call(wrap.querySelectorAll('.cnc-toast[data-busy]')).forEach(function(b){b.parentNode&&b.parentNode.removeChild(b);});
   var el=document.createElement('div');
-  el.className='cnc-toast is-'+type;el.dataset.msg=msg;
+  el.className='cnc-toast is-'+type;el.dataset.msg=msg;if(busy)el.dataset.busy='1';
   el.innerHTML='<span class="cnc-toast-ic">'+(CNC_TOAST_ICONS[type]||CNC_TOAST_ICONS.info)+'</span>'+
-               '<span class="cnc-toast-tx"></span><span class="cnc-toast-bar" style="--d:'+dur+'ms"></span>';
+               '<span class="cnc-toast-tx"></span><button type="button" class="cnc-toast-x" aria-label="Закрыть">×</button><span class="cnc-toast-bar" style="--d:'+dur+'ms"></span>';
   el.querySelector('.cnc-toast-tx').textContent=msg;
   wrap.appendChild(el);
   while(wrap.children.length>2)wrap.removeChild(wrap.firstChild);
@@ -13656,6 +13662,9 @@ function gcToast(msg,ms,type){
     setTimeout(function(){el.parentNode&&el.parentNode.removeChild(el);},240);
   }
   el.addEventListener('click',hide);
+  var y0=null;   // свайп вверх закрывает
+  el.addEventListener('touchstart',function(e){y0=e.touches[0].clientY;},{passive:true});
+  el.addEventListener('touchmove',function(e){if(y0!==null&&y0-e.touches[0].clientY>14){y0=null;hide();}},{passive:true});
 }
 function gcViewerSubUpdate(){
   var el=document.getElementById('viewerSub');if(!el)return;
@@ -13935,7 +13944,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.45',APP_DATE='17.12.2026';
+var APP_VERSION='v146.46',APP_DATE='17.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}

@@ -1,8 +1,8 @@
-/* CNC помощник — service worker (v146.42, 17.12.2026).
+/* CNC помощник — service worker (v146.46, 17.12.2026).
    Есть сеть — берётся свежая версия с GitHub Pages; нет сети или она не отвечает — сохранённая копия.
    CACHE_NAME менять при каждом выпуске не нужно. */
 var PREFIX = 'cnc-helper-';
-var CACHE_NAME = PREFIX + 'v146.42';
+var CACHE_NAME = PREFIX + 'v146.46';
 var CORE = ['./', './index.html', './manifest.json', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './favicon-32.png'];
 var CDN = 'https://cdn.jsdelivr.net/npm/occt-import-js@';   // модуль STEP, версия в адресе закреплена
 // 3D (Babylon): отдельный кэш без PREFIX — при выпусках приложения не удаляется и заново не скачивается
