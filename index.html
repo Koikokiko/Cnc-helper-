@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.42 | GPT-6 | 17.12.2026 | Проверка программы: автоматически сравниваются координаты центровки G81 и сверления G83; смещения XY выводятся в общем списке замечаний с номерами строк и величиной смещения. Учитываются рассчитанные парсером координаты и рабочие системы; проверка количества отверстий не добавлена. Откат: ветка backup-v146-41-before-drilling-coordinate-shift-check. Не проверено на iPhone.
   v146.41 | Claude Sonnet 5.5 | 16.12.2026 | Начертить: линия пальца и без удержания распознаётся в прямые и дуги, конец у первой точки замыкает контур, штрих в стороне начинает новую фигуру. Откат: ветка backup-v146-40-before-fit.
   v146.40 | Claude Sonnet 5.5 | 16.12.2026 | Начертить: привязки (центр, середина, точка, X0 Y0, та же X или Y), кнопка «Центр», несколько фигур в одном чертеже («+ Фигура»), между фигурами подъём на безопасную Z. Откат: ветка backup-v146-39-before-snap.
   v146.39 | Claude Sonnet 5.5 | 16.12.2026 | Начертить: удержание в конце линии превращает её в прямую, дугу, окружность или ломаную; дуги уходят в программу как G2/G3 с I J (на обратном проходе направление меняется); скругление угла по R; правка радиуса и диаметра. Откат: ветка backup-v146-38-before-arcs.
@@ -11694,11 +11695,51 @@ function gcView(v){
 // ===== Проверка программы =====
 // Правила эвристические: они ловят типичные причины аварий, но не заменяют симулятор стойки.
 function gcNumField(id,def){var el=document.getElementById(id);if(!el)return def;var v=String(el.value).trim().replace(',','.');if(v==='')return def;var n=Number(v);return Number.isFinite(n)?n:def;}
+// v146.42: сопоставление центровки G81 и сверления G83 по рассчитанным парсером координатам.
+function gcDrillShiftIssues(add,f2){
+  var src=String(gc.src||'').split(/\r?\n/),P=gc.pts||[],cycle=null,tool='',toolComment='',events={};
+  for(var li=0;li<src.length;li++){
+    var raw=String(src[li]||''),cm=(raw.match(/\(([^)]*)\)/g)||[]).map(function(x){return x.slice(1,-1).trim();});
+    var code=raw.replace(/\([^)]*\)/g,'').replace(/;.*$/,'').toUpperCase(),tm=code.match(/\bT\s*(\d+(?:\.\d+)?)/);
+    if(tm){tool=tm[1];toolComment=cm.join(' ').trim();}
+    else if(cm.length&&tool&&!toolComment&&li>0&&String(src[li-1]||'').toUpperCase().indexOf('T'+tool)>=0)toolComment=cm.join(' ').trim();
+    var gs=[],re=/\bG\s*([-+]?(?:\d+\.?\d*|\.\d+))/g,m;
+    while((m=re.exec(code)))gs.push(Number(m[1]));
+    gs.forEach(function(g){
+      if(g===81||g===83)cycle=g;
+      else if(g===80||g===0||g===1||g===2||g===3)cycle=null;
+    });
+    if(!cycle||!/(?:^|\s)[XY]\s*[-+]?(?:\d+\.?\d*|\.\d+)/.test(code))continue;
+    var pt=null;
+    for(var pi=0;pi<P.length;pi++){
+      var p=P[pi];
+      if(p.line===li&&p.cyc&&String(p.tool||'')===String(tool||'')){pt=p;break;}
+    }
+    if(!pt)continue;
+    var key=String(pt.wi),bucket=events[key]||(events[key]={center:[],drill:[]});
+    var info=tool?(('T'+tool)+(toolComment?' ('+toolComment+')':'')):'инструмент';
+    var list=cycle===81?bucket.center:bucket.drill;
+    if(!list.some(function(x){return x.line===li;}))list.push({line:li,x:pt.mx,y:pt.my,toolInfo:info});
+  }
+  Object.keys(events).forEach(function(key){
+    var b=events[key],n=Math.min(b.center.length,b.drill.length);
+    for(var i=0;i<n;i++){
+      var c=b.center[i],d=b.drill[i],dx=d.x-c.x,dy=d.y-c.y,dist=Math.hypot(dx,dy);
+      if(dist<=0.01)continue;
+      var parts=[];
+      if(Math.abs(dx)>0.01)parts.push('X '+(dx>0?'+':'')+f2(dx));
+      if(Math.abs(dy)>0.01)parts.push('Y '+(dy>0?'+':'')+f2(dy));
+      var idx=gc.lineFirst&&gc.lineFirst[d.line]!==undefined?gc.lineFirst[d.line]:0;
+      add('warn','drillShift',d.line,idx,'Сверление '+d.toolInfo+' (строка '+(d.line+1)+') смещено относительно центровки '+c.toolInfo+' (строка '+(c.line+1)+'): '+parts.join(', ')+' мм; общее смещение '+f2(dist)+' мм');
+    }
+  });
+}
 function gcRunChecks(){
   var zTop=gcNumField('gcTop',0),zBot=gcNumField('gcBot',null),P=gc.pts,issues=(gc.parseIssues||[]).slice(),seen={};
   issues.forEach(function(i){seen[i.kind+':'+i.line]=1;});
   var add=function(sev,kind,line,idx,msg){var k=kind+':'+line;if(seen[k])return;seen[k]=1;issues.push({sev:sev,kind:kind,line:line,idx:idx,msg:msg});};
   var f2=function(v){return (Math.round(v*100)/100).toFixed(2);};
+  gcDrillShiftIssues(add,f2);
   // В программах с вращением оси A координата Z отсчитывается от оси, «верх заготовки Z0» там неизвестен — такие проверки пропускаем.
   var rot=false;for(var ri=0;ri<P.length;ri++){if(P[ri].a&&Math.abs(P[ri].a)>1e-6){rot=true;break;}}
   for(var i=1;i<P.length;i++){
