@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.52 | Claude Sonnet 5.5 | 18.12.2026 | Проверка центровки/сверления: отверстие, пройденное несколькими сверлами (ступенчатое сверление), считается один раз — исчезло ложное «центровка — 31, сверление — 34» (O00067, отв. X-325 Y150 сверлится 4 раза). Откат: ветка backup-v146-51-before-dedupe. iPhone не проверен.
   v146.51 | Claude Sonnet 5.5 | 18.12.2026 | Подписи инструментов единым видом: название как в программе (английское), без капса и без подчёркиваний («Mill D80 R0.8 chern», «Freza D50 speed»); размеры (D50, R0.8, M6) не меняются; русский перевод типа («фреза Ø50») убран. Откат: ветка backup-v146-50-before-nicenames. iPhone не проверен.
   v146.50 | Claude Sonnet 5.5 | 18.12.2026 | Подписи инструментов: сначала название инструмента из CAM (TOOL:), потом то, что он делает (OPERATION:) — в кнопке, списке вызовов, плашке и строке состояния; название инструмента больше не пропадает, если тип не распознан; разделители в списке пропускаются. Откат: ветка backup-v146-49-before-toolorder. iPhone не проверен.
   v146.49 | Claude Sonnet 5.5 | 18.12.2026 | Названия инструментов: разделитель «(-----)» больше не принимается за название; «DIA: 50.0» с двоеточием даёт диаметр; «TOOL:» и «OPERATION:» из CAM находятся за несколько строк до T (проверено на O00160: 42 смены инструмента). Откат: ветка backup-v146-48-before-toolnames. iPhone не проверен.
@@ -11752,7 +11753,8 @@ function gcDrillShiftIssues(add,f2){
     var key=String(pt.wi),bucket=events[key]||(events[key]={center:[],drill:[]});
     var info=tool?'T'+tool:'инструмент';
     var list=isCenter?bucket.center:bucket.drill;
-    if(!list.some(function(x){return x.line===li;}))list.push({line:li,x:pt.mx,y:pt.my,toolInfo:info});
+    // v146.52: одна и та же точка, пройденная несколькими сверлами (ступенчатое сверление), считается одним отверстием
+    if(!list.some(function(x){return x.line===li||(Math.abs(x.x-pt.mx)<=0.01&&Math.abs(x.y-pt.my)<=0.01);}))list.push({line:li,x:pt.mx,y:pt.my,toolInfo:info});
   }
   var keys=Object.keys(events),hasCenter=false,hasDrill=false;
   keys.forEach(function(key){if(events[key].center.length)hasCenter=true;if(events[key].drill.length)hasDrill=true;});
@@ -13976,7 +13978,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.51',APP_DATE='18.12.2026';
+var APP_VERSION='v146.52',APP_DATE='18.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
