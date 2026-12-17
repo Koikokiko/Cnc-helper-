@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.45 | GPT-6 | 17.12.2026 | «Скрыть все» теперь игнорирует все текущие замечания (ошибки и предупреждения) для неизменённой программы; новые замечания остаются видимыми. Откат: ветка backup-v146-44-before-ignore-all-remarks. iPhone не проверен.
   v146.44 | GPT-6 | 17.12.2026 | Проверка центровки/сверления: точное смещение выводится до 0,001 мм; добавлена компактная кнопка сворачивания/раскрытия всего списка замечаний. Откат: ветка backup-v146-43-before-exact-shift-hide-issues. iPhone не проверен.
   v146.41 | Claude Sonnet 5.5 | 16.12.2026 | Начертить: линия пальца и без удержания распознаётся в прямые и дуги, конец у первой точки замыкает контур, штрих в стороне начинает новую фигуру. Откат: ветка backup-v146-40-before-fit.
   v146.40 | Claude Sonnet 5.5 | 16.12.2026 | Начертить: привязки (центр, середина, точка, X0 Y0, та же X или Y), кнопка «Центр», несколько фигур в одном чертеже («+ Фигура»), между фигурами подъём на безопасную Z. Откат: ветка backup-v146-39-before-snap.
@@ -3680,7 +3681,7 @@ body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));righ
     </div>
     <div class="cnc3d-status"><span id="gcStage"></span></div>
     <div class="gc-check" id="gcCheckBox" style="display:none">
-      <div class="gc-check-head"><h3>Замечания по программе</h3><button type="button" id="gcIssuesFold" class="gc-issues-fold" onclick="gcToggleIssuesCollapsed()" aria-expanded="true">Скрыть все</button></div>
+      <div class="gc-check-head"><h3>Замечания по программе</h3><button type="button" id="gcIssuesFold" class="gc-issues-fold" onclick="gcIgnoreAllIssues()" aria-expanded="true">Скрыть все</button></div>
       <div id="gcSummary" class="gc-sum"></div>
       <div id="gcIssues"></div>
     </div>
@@ -11771,7 +11772,6 @@ function gcDrillShiftIssues(add,f2){
   });
 }
 function gcRunChecks(){
-  gcIssuesCollapsed=false;
   var zTop=gcNumField('gcTop',0),zBot=gcNumField('gcBot',null),P=gc.pts,issues=(gc.parseIssues||[]).slice(),seen={};
   issues.forEach(function(i){seen[i.kind+':'+i.line]=1;});
   var add=function(sev,kind,line,idx,msg){var k=kind+':'+line;if(seen[k])return;seen[k]=1;issues.push({sev:sev,kind:kind,line:line,idx:idx,msg:msg});};
@@ -11790,9 +11790,8 @@ function gcRunChecks(){
   gcRenderIssues();
   gcDraw();
 }
-// Информационные заметки (например «нет M30») в список не попадают. Предупреждения можно скрыть — это запоминается для программы.
-var gcHid={},gcIssuesCollapsed=false;
-function gcToggleIssuesCollapsed(){gcIssuesCollapsed=!gcIssuesCollapsed;gcRenderIssues();}
+// Информационные заметки (например «нет M30») в список не попадают. Замечания можно скрыть — это запоминается для неизменённой программы.
+var gcHid={};
 function gcHash(str){var h=2166136261>>>0,i;for(i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}return h.toString(36)+'_'+str.length;}
 function gcIssueKey(i){return i.sev+'|'+i.line+'|'+i.msg;}
 function gcLsGet(k){try{return JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(e){return {};}}
@@ -11814,11 +11813,18 @@ function gcHiddenSave(){
   gcLsSet('cncGcHidden',st,40);
 }
 function gcVisibleIssues(){return (gc.issues||[]).filter(function(i){return i.sev!=='info';});}
-function gcShownIssues(){return gcVisibleIssues().filter(function(i){return !(i.sev==='warn'&&gcHid[gcIssueKey(i)]);});}
-function gcHiddenIssues(){return gcVisibleIssues().filter(function(i){return i.sev==='warn'&&gcHid[gcIssueKey(i)];});}
+function gcShownIssues(){return gcVisibleIssues().filter(function(i){return !gcHid[gcIssueKey(i)];});}
+function gcHiddenIssues(){return gcVisibleIssues().filter(function(i){return !!gcHid[gcIssueKey(i)];});}
 function gcIssueAct(it,hide){
   var k=gcIssueKey(it);if(hide)gcHid[k]=1;else delete gcHid[k];
   gcHiddenSave();gcRenderIssues();
+  var sub=document.getElementById('gc_sub');if(sub)sub.textContent=gcSubText();
+  gcDraw();
+}
+function gcIgnoreAllIssues(){
+  var list=gcShownIssues();if(!list.length)return;
+  list.forEach(function(it){gcHid[gcIssueKey(it)]=1;});
+  gcHiddenSave();gc.showHidden=false;gcRenderIssues();
   var sub=document.getElementById('gc_sub');if(sub)sub.textContent=gcSubText();
   gcDraw();
 }
@@ -11828,8 +11834,7 @@ function gcRenderIssues(){
   var byLine=function(x,y){return (x.sev==='error'?0:1)-(y.sev==='error'?0:1)||x.line-y.line;};
   var list=gcShownIssues().sort(byLine),hid=gcHiddenIssues().sort(byLine);
   if(wrap)wrap.style.display=(gc.pts.length&&(list.length||hid.length))?'':'none';
-  var fold=document.getElementById('gcIssuesFold');if(fold){fold.style.display=(list.length||hid.length)?'':'none';fold.textContent=gcIssuesCollapsed?'Показать все':'Скрыть все';fold.setAttribute('aria-expanded',String(!gcIssuesCollapsed));}
-  box.style.display=gcIssuesCollapsed?'none':'';
+  var fold=document.getElementById('gcIssuesFold');if(fold){fold.style.display=list.length?'':'none';fold.textContent='Скрыть все';fold.setAttribute('aria-label','Скрыть и игнорировать все замечания');fold.removeAttribute('aria-expanded');}
   if(!gc.pts.length||(!list.length&&!hid.length)){sum.textContent='';sum.className='gc-sum';return;}
   var cnt={error:0,warn:0};list.forEach(function(i){cnt[i.sev]++;});
   var parts=[];if(cnt.error)parts.push('ошибок: '+cnt.error);if(cnt.warn)parts.push('предупреждений: '+cnt.warn);
@@ -13930,7 +13935,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.44',APP_DATE='17.12.2026';
+var APP_VERSION='v146.45',APP_DATE='17.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
