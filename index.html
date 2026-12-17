@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.51 | Claude Sonnet 5.5 | 18.12.2026 | Подписи инструментов единым видом: название как в программе (английское), без капса и без подчёркиваний («Mill D80 R0.8 chern», «Freza D50 speed»); размеры (D50, R0.8, M6) не меняются; русский перевод типа («фреза Ø50») убран. Откат: ветка backup-v146-50-before-nicenames. iPhone не проверен.
   v146.50 | Claude Sonnet 5.5 | 18.12.2026 | Подписи инструментов: сначала название инструмента из CAM (TOOL:), потом то, что он делает (OPERATION:) — в кнопке, списке вызовов, плашке и строке состояния; название инструмента больше не пропадает, если тип не распознан; разделители в списке пропускаются. Откат: ветка backup-v146-49-before-toolorder. iPhone не проверен.
   v146.49 | Claude Sonnet 5.5 | 18.12.2026 | Названия инструментов: разделитель «(-----)» больше не принимается за название; «DIA: 50.0» с двоеточием даёт диаметр; «TOOL:» и «OPERATION:» из CAM находятся за несколько строк до T (проверено на O00160: 42 смены инструмента). Откат: ветка backup-v146-48-before-toolnames. iPhone не проверен.
   v146.48 | Claude Sonnet 5.5 | 18.12.2026 | Замечания: после «Скрыть все» та же кнопка превращается в «Вернуть все» — скрытые возвращаются одним нажатием, а не по одному. Откат: ветка backup-v146-47-before-restore-all. iPhone не проверен.
@@ -9321,8 +9322,8 @@ function gcToolCalls(){
   return out.sort(function(a,b){return a.seqIdx-b.seqIdx;});
 }
 function gcSelCount(){return Object.keys(gc.toolSegSet||{}).length;}
-function gcCallText(o){return o?(o.name||''):'';}   // v146.50: что делает (операция)
-function gcCallToolName(o){return o&&o.toolStr?String(o.toolStr).replace(/\s*\/\s*DIA.*$/i,'').trim():'';}   // v146.50: название инструмента из CAM
+function gcCallText(o){if(!o||!o.name)return '';return gcNiceName(o.name)===gcCallToolName(o)?'':gcNiceName(o.name);}   // v146.50: что делает (операция)
+function gcCallToolName(o){return o&&o.toolStr?gcNiceName(o.toolStr):'';}   // v146.50: название инструмента из CAM
 // Что это за инструмент: первый комментарий у смены, где распознан тип («MILL_D4_…» → «фреза Ø4»).
 function gcCallTool(o){
   var L=gc.lines||[],j,q;
@@ -11218,11 +11219,18 @@ function gcToolScan(lines){
     if(names.length){
       nameStr=names[0];
       if(names.length>1)toolStr=names[names.length-1];
-      else if(info&&info.label)toolStr=info.label;
+      else toolStr=names[0];   // v146.51: название как в программе, без русского перевода типа
     }else if(info){toolStr=info.label||'';}
     if(info||nameStr)ev.push({line:i,tool:+m[1],type:info?info.type:'',d:info?info.d:0,label:info?info.label:(toolStr||nameStr),name:nameStr,op:camOp,toolStr:toolStr||(info?info.label:'')});
   }
   return ev;
+}
+// v146.51: «MILL_D80_R0.8_CHERN» → «Mill D80 R0.8 chern»: подчёркивания в пробелы, без капса; размеры (D50, R0.8, M6X1, Z4) остаются как есть
+function gcNiceName(t){
+  var w=String(t==null?'':t).replace(/\s*\/\s*DIA.*$/i,'').replace(/_/g,' ').replace(/\s+/g,' ').trim().split(' ');
+  var out=w.map(function(x){return /^[A-Za-zА-Яа-я]\d/.test(x)?x:x.toLowerCase();});
+  if(out.length&&/^[A-Za-zА-Яа-я]/.test(out[0])&&!/^[A-Za-zА-Яа-я]\d/.test(w[0]))out[0]=out[0].charAt(0).toUpperCase()+out[0].slice(1);
+  return out.join(' ');
 }
 function gcToolInfoAt(line,tool){
   if(gc.toolEvSrc!==gc.lines){gc.toolEv=gcToolScan(gc.lines||[]);gc.toolEvSrc=gc.lines;}
@@ -11236,9 +11244,9 @@ function gcToolLabel(p){
   if(!inf)return 'T'+p.tool;
   // T1 · имя операции · MILL D50...
   var parts=['T'+p.tool];
-  if(inf.toolStr)parts.push(inf.toolStr.replace(/\s*\/\s*DIA.*$/i,''));
+  if(inf.toolStr)parts.push(gcNiceName(inf.toolStr));
   else if(inf.label)parts.push(inf.label);
-  if(inf.name&&inf.name!==inf.toolStr)parts.push(inf.name);
+  if(inf.name&&gcNiceName(inf.name)!==gcNiceName(inf.toolStr))parts.push(gcNiceName(inf.name));
   return parts.join(' · ');
 }
 function gcDrawToolShape(ctx,S,ctr,dir,p0){
@@ -12286,10 +12294,10 @@ function gcReadouts(p,tNow,cur){
     if(!p.tool){box.style.display='none';return;}
     box.style.display='block';
     if(tEl)tEl.textContent='T'+p.tool;
-    var tn=(inf&&inf.toolStr)?String(inf.toolStr).replace(/\s*\/\s*DIA.*$/i,''):(inf&&inf.label?inf.label:'');   // v146.50: сначала инструмент, потом операция
+    var tn=(inf&&inf.toolStr)?gcNiceName(inf.toolStr):(inf&&inf.label?inf.label:'');   // v146.50: сначала инструмент, потом операция
     if(opEl){opEl.textContent=tn;opEl.style.display=tn?'':'none';}
     if(dEl){
-      var desc=inf&&inf.name?inf.name:'';
+      var desc=inf&&inf.name?gcNiceName(inf.name):'';
       if(desc&&desc===tn)desc='';
       dEl.textContent=desc;dEl.style.display=desc?'':'none';
     }
@@ -13968,7 +13976,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.50',APP_DATE='18.12.2026';
+var APP_VERSION='v146.51',APP_DATE='18.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
