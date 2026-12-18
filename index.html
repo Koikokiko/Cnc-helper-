@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.53 | Claude Sonnet 5.5 | 18.12.2026 | «Рабочий ход при выключенном шпинделе»: не выдаётся для выхода вверх только по Z после M05 (расточной резец выходит без вращения, O00067 строка 5643). Откат: ветка backup-v146-52-before-boring. iPhone не проверен.
   v146.52 | Claude Sonnet 5.5 | 18.12.2026 | Проверка центровки/сверления: отверстие, пройденное несколькими сверлами (ступенчатое сверление), считается один раз — исчезло ложное «центровка — 31, сверление — 34» (O00067, отв. X-325 Y150 сверлится 4 раза). Откат: ветка backup-v146-51-before-dedupe. iPhone не проверен.
   v146.51 | Claude Sonnet 5.5 | 18.12.2026 | Подписи инструментов единым видом: название как в программе (английское), без капса и без подчёркиваний («Mill D80 R0.8 chern», «Freza D50 speed»); размеры (D50, R0.8, M6) не меняются; русский перевод типа («фреза Ø50») убран. Откат: ветка backup-v146-50-before-nicenames. iPhone не проверен.
   v146.50 | Claude Sonnet 5.5 | 18.12.2026 | Подписи инструментов: сначала название инструмента из CAM (TOOL:), потом то, что он делает (OPERATION:) — в кнопке, списке вызовов, плашке и строке состояния; название инструмента больше не пропадает, если тип не распознан; разделители в списке пропускаются. Откат: ветка backup-v146-49-before-toolorder. iPhone не проверен.
@@ -9030,7 +9031,8 @@ function gcParse(code,opts){
       var dist=Math.hypot(x-st.x,y-st.y,z-st.z),dA=axisOn?Math.abs(a-st.a):0,v=rapid?rapidV:f;
       if(dist>1e-9||dA>1e-9){
         if(!rapid){
-          if(usesSpindle&&!(st.spOn&&st.s>0)&&!st.spRep){st.spRep=true;addIssue('error','spindle',li,pts.length,'Рабочий ход при выключенном шпинделе (нет M3/M4 или не задано S)');}
+          var boreOut=Math.abs(x-st.x)<1e-9&&Math.abs(y-st.y)<1e-9&&z>st.z+1e-9;   // v146.52: расточной резец после M05 выходит вверх по Z без вращения — это нормально
+          if(usesSpindle&&!(st.spOn&&st.s>0)&&!st.spRep&&!boreOut){st.spRep=true;addIssue('error','spindle',li,pts.length,'Рабочий ход при выключенном шпинделе (нет M3/M4 или не задано S)');}
           if(st.tool!==''&&!st.lenComp&&!st.lenRep){st.lenRep=true;addIssue('warn','len',li,pts.length,'Рабочий ход без G43 после смены инструмента T'+st.tool);}
           if(!(v>0)){addIssue('error','nof',li,pts.length,'Рабочий ход без подачи F (в просмотре принято 1000 мм/мин)');v=1000;}
         }
@@ -13978,7 +13980,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.52',APP_DATE='18.12.2026';
+var APP_VERSION='v146.53',APP_DATE='18.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
