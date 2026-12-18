@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.56 | Claude Sonnet 5.5 | 18.12.2026 | Редактор, меню ⋯: «Подчистить программу» — убирает пустые строки, строки только с номером N, комментарии-разделители «(-----)» и пробелы в конце строк; одной правкой, отмена кнопкой «Отменить». Откат: ветка backup-v146-55-before-cleanup. iPhone не проверен.
   v146.55 | Claude Sonnet 5.5 | 18.12.2026 | Проверка центровки/сверления: когда число центровок и сверлений разное, смещение ищется по ближайшей паре (до 3 мм); замечание о количестве — только если центровок больше, чем сверлений; в программах из CAM (O00160) комментарии OPERATION/TOOL стоят до строки T — центровка не распознавалась, и смещение не находилось; теперь комментарии берутся из строк перед T. Откат: ветка backup-v146-54-before-camcenter. iPhone не проверен.
   v146.54 | Claude Sonnet 5.5 | 18.12.2026 | Замечания: после «Скрыть все» (и после перезапуска) на окне просмотра остаётся бейдж «Скрыто замечаний: N» — по нему открывается список с «Вернуть все»; раньше бейдж исчезал и кнопки возврата не было видно. Откат: ветка backup-v146-53-before-hidbadge. iPhone не проверен.
   v146.53 | Claude Sonnet 5.5 | 18.12.2026 | «Рабочий ход при выключенном шпинделе»: не выдаётся для выхода вверх только по Z после M05 (расточной резец выходит без вращения, O00067 строка 5643). Откат: ветка backup-v146-52-before-boring. iPhone не проверен.
@@ -3718,6 +3719,7 @@ body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));righ
     <button type="button" onclick="gcEdShowRepl()">Найти / Заменить</button>
     <button type="button" onclick="gcEdStripN()">Убрать номера строк</button>
     <button type="button" onclick="gcEdRenumberN()">Переписать номера строк</button>
+    <button type="button" onclick="gcEdCleanup()">Подчистить программу</button>
     <button type="button" onclick="gcEdDOpen()">Просмотр всех D</button>
     <button type="button" onclick="gcEdM0Open()">Расставить M0</button>
     <button type="button" onclick="gcEdTlOpen()">Сверить инструменты</button>
@@ -12741,6 +12743,27 @@ function gcEdPersist(){
 }
 document.addEventListener('visibilitychange',function(){if(document.hidden){try{clearTimeout(_edSaveT);gcEdPersist();}catch(e){}}});
 window.addEventListener('pagehide',function(){try{clearTimeout(_edSaveT);gcEdPersist();}catch(e){}});
+// v146.56: «Подчистить программу» — убирает пустые строки, строки только с номером N, комментарии-разделители «(-----)» и пробелы в конце строк; % и остальной текст не трогает
+function gcEdCleanText(txt){
+  var src=String(txt).split('\n'),out=[],del=0,trim=0,i;
+  for(i=0;i<src.length;i++){
+    var raw=src[i].replace(/\r$/,''),t=raw.replace(/[ \t]+$/,'');
+    var bare=t.replace(/^[ \t]*\/?[ \t]*/,'');
+    var noInfo=bare===''||/^N[ \t]*\d+[ \t]*$/i.test(bare)||/^\([^A-Za-zА-Яа-яЁё0-9)]*\)$/.test(bare)||/^;[^A-Za-zА-Яа-яЁё0-9]*$/.test(bare);
+    if(noInfo&&bare!=='%'){del++;continue;}
+    if(t!==raw)trim++;
+    out.push(t);
+  }
+  return {text:out.join('\n'),del:del,trim:trim};
+}
+function gcEdCleanup(){
+  var ta=document.getElementById('gcEdTa'),f=document.getElementById('gcEdFound'),m=document.getElementById('gcEdMenu');
+  if(m)m.classList.remove('on');
+  var r=gcEdCleanText(ta.value);
+  if(!r.del&&!r.trim){if(f)f.textContent='Подчистка: лишнего нет';return;}
+  var st=ta.scrollTop;gcEdPush();ta.value=r.text;ta.scrollTop=st;gcEdChanged();
+  if(f)f.textContent='Подчистка: убрано строк '+r.del+(r.trim?', пробелов в конце у '+r.trim+' строк':'')+' (отмена — кнопка «Отменить»)';
+}
 function gcEdUndo(){
   if(!gcEdHist.length)return;
   document.getElementById('gcEdTa').value=gcEdHist.pop();
@@ -14006,7 +14029,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.55',APP_DATE='18.12.2026';
+var APP_VERSION='v146.56',APP_DATE='18.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
