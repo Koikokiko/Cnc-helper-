@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.59 | Claude Sonnet 5.5 | 18.12.2026 | Подпись инструмента после «Привести к единому виду»: комментарий «(ОПЕРАЦИЯ / ИНСТРУМЕНТ D50.0)» снова разбирается на инструмент и операцию — подпись как до приведения. Откат: ветка backup-v146-58-before-capsplit. iPhone не проверен.
   v146.58 | Claude Sonnet 5.5 | 18.12.2026 | Редактор, меню ⋯: кнопка «Привести к виду 67» переименована в «Привести к единому виду»; перестановка G43 вынесена в отдельный переключатель «Ставить G43 сразу после G54» (по умолчанию выкл, запоминается): при выкл G43 остаётся на месте (порядок движений CAM не меняется). Подпрограммы M98: пункты меню «К подпрограмме» и «Назад из подпрограммы» остаются убранными (с v142.22). Откат: ветка backup-v146-57-before-g43opt. iPhone не проверен.
   v146.57 | Claude Sonnet 5.5 | 18.12.2026 | Редактор, меню ⋯: «Привести к виду 67» — подчистка, строки G-слов в одну (G40 G17 G80 G0 G90 G54), G43 сразу за ней (порядок движений: Z, потом X Y; если Z G43 ниже верха заготовки — G43 остаётся на месте), (операция / инструмент D…) одной строкой после M08, прочие комментарии шапки остаются, нумерация N шаг 1; ни одно слово кода не теряется (только повтор G90). Новая проверка: G43 Z ниже верха заготовки — предупреждение. Откат: ветка backup-v146-56-before-to67. iPhone не проверен.
   v146.56 | Claude Sonnet 5.5 | 18.12.2026 | Редактор, меню ⋯: «Подчистить программу» — убирает пустые строки, строки только с номером N, комментарии-разделители «(-----)» и пробелы в конце строк; одной правкой, отмена кнопкой «Отменить». Откат: ветка backup-v146-55-before-cleanup. iPhone не проверен.
@@ -11226,6 +11227,8 @@ function gcToolScan(lines){
     info=cand;
     if(camTool){var pc=gcToolParseComment(camTool);if(pc){info=pc;if(!pc.d&&cand&&cand.d)info=Object.assign({},pc,{d:cand.d});names=[];if(camOp)names.push(camOp);names.push(camTool);}}
     else if(camOp&&names.indexOf(camOp)<0)names.unshift(camOp);
+    // v146.59: после «Привести к единому виду» шапка стала одним комментарием «(ОПЕРАЦИЯ / ИНСТРУМЕНТ D50.0)» — разбираем обратно
+    if(!camTool&&!camOp){for(var ni=0;ni<names.length;ni++){var sp=names[ni].split(/\s\/\s/);if(sp.length===2&&sp[0].trim()&&sp[1].trim()){var tn=sp[1].trim().replace(/\s+D\d+(?:[.,]\d+)?$/i,'');names=[sp[0].trim(),tn];var pt=gcToolParseComment(sp[1].trim().replace(/\s+D(\d+(?:[.,]\d+)?)$/i,' DIA $1'));if(pt){info=pt;}break;}}}
     var nameStr='',toolStr='';
     if(names.length){
       nameStr=names[0];
@@ -14138,7 +14141,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.58',APP_DATE='18.12.2026';
+var APP_VERSION='v146.59',APP_DATE='18.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
