@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.55 | Claude Sonnet 5.5 | 18.12.2026 | Проверка центровки/сверления: когда число центровок и сверлений разное, смещение ищется по ближайшей паре (до 3 мм); замечание о количестве — только если центровок больше, чем сверлений; в программах из CAM (O00160) комментарии OPERATION/TOOL стоят до строки T — центровка не распознавалась, и смещение не находилось; теперь комментарии берутся из строк перед T. Откат: ветка backup-v146-54-before-camcenter. iPhone не проверен.
   v146.54 | Claude Sonnet 5.5 | 18.12.2026 | Замечания: после «Скрыть все» (и после перезапуска) на окне просмотра остаётся бейдж «Скрыто замечаний: N» — по нему открывается список с «Вернуть все»; раньше бейдж исчезал и кнопки возврата не было видно. Откат: ветка backup-v146-53-before-hidbadge. iPhone не проверен.
   v146.53 | Claude Sonnet 5.5 | 18.12.2026 | «Рабочий ход при выключенном шпинделе»: не выдаётся для выхода вверх только по Z после M05 (расточной резец выходит без вращения, O00067 строка 5643). Откат: ветка backup-v146-52-before-boring. iPhone не проверен.
   v146.52 | Claude Sonnet 5.5 | 18.12.2026 | Проверка центровки/сверления: отверстие, пройденное несколькими сверлами (ступенчатое сверление), считается один раз — исчезло ложное «центровка — 31, сверление — 34» (O00067, отв. X-325 Y150 сверлится 4 раза). Откат: ветка backup-v146-51-before-dedupe. iPhone не проверен.
@@ -11735,7 +11736,16 @@ function gcDrillShiftIssues(add,f2){
   for(var li=0;li<src.length;li++){
     var raw=String(src[li]||''),cm=(raw.match(/\(([^)]*)\)/g)||[]).map(function(x){return x.slice(1,-1).trim();});
     var code=raw.replace(/\([^)]*\)/g,'').replace(/;.*$/,'').toUpperCase(),tm=code.match(/T\s*(\d+(?:\.\d+)?)/);
-    if(tm){tool=tm[1];opText='';}
+    if(tm){
+      tool=tm[1];opText='';
+      // v146.54: в программах из CAM комментарии (OPERATION/TOOL) стоят ДО строки T — берём их из предыдущих строк
+      for(var bj=li-1;bj>=0&&bj>=li-12;bj--){
+        var braw=String(src[bj]||''),bcode=braw.replace(/\([^)]*\)/g,'').replace(/;.*$/,'').toUpperCase();
+        if(/[XYZ]\s*[-+]?(?:\d|\.\d)/.test(bcode)||/T\s*\d+/.test(bcode))break;
+        var bcm=(braw.match(/\(([^)]*)\)/g)||[]).map(function(x){return x.slice(1,-1).trim();});
+        if(bcm.length)opText=(bcm.join(' ')+' '+opText).trim();
+      }
+    }
     if(cm.length)opText=(opText+' '+cm.join(' ')).trim();
     var gs=[],re=/G\s*([-+]?(?:\d+\.?\d*|\.\d+))/g,m;
     while((m=re.exec(code)))gs.push(Number(m[1]));
@@ -11765,9 +11775,24 @@ function gcDrillShiftIssues(add,f2){
   keys.forEach(function(key){
     var b=events[key],C=b.center,D=b.drill,n=C.length;
     if(C.length!==D.length){
-      if(hasCenter&&hasDrill){
+      // v146.55: числа не равны (часть отверстий не центруется) — смещение ищем по ближайшей паре, не дальше 3 мм
+      C.forEach(function(c,ci){
+        var d=null,dd=Infinity;
+        D.forEach(function(x){var h=Math.hypot(x.x-c.x,x.y-c.y);if(h<dd){dd=h;d=x;}});
+        if(!d||dd>3)return;
+        var back=null,bd=Infinity;C.forEach(function(y){var h=Math.hypot(d.x-y.x,d.y-y.y);if(h<bd){bd=h;back=y;}});
+        if(back!==c)return;
+        var dx=d.x-c.x,dy=d.y-c.y;
+        if(Math.abs(dx)<=0.01&&Math.abs(dy)<=0.01)return;
+        var parts=[];
+        if(Math.abs(dx)>0.01)parts.push('X '+(dx>0?'+':'')+f3(dx));
+        if(Math.abs(dy)>0.01)parts.push('Y '+(dy>0?'+':'')+f3(dy));
+        var ix=gc.lineFirst&&gc.lineFirst[d.line]!==undefined?gc.lineFirst[d.line]:0;
+        add('warn','drillShift',d.line,ix,'Сверление '+d.toolInfo+' (строка '+(d.line+1)+') смещено относительно центровки '+c.toolInfo+' (строка '+(c.line+1)+'): '+parts.join(', ')+' мм; общее смещение '+f3(dd)+' мм');
+      });
+      if(hasCenter&&hasDrill&&C.length>D.length){
         var ref=D[0]||C[0],idx=gc.lineFirst&&gc.lineFirst[ref.line]!==undefined?gc.lineFirst[ref.line]:0;
-        add('warn','drillCount',ref.line,idx,'Количество точек центровки и сверления не совпадает: центровка — '+C.length+', сверление — '+D.length+' (рабочая система '+key+').');
+        add('warn','drillCount',ref.line,idx,'Центровок больше, чем сверлений: центровка — '+C.length+', сверление — '+D.length+' (рабочая система '+key+').');
       }
       return;
     }
@@ -13981,7 +14006,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.54',APP_DATE='18.12.2026';
+var APP_VERSION='v146.55',APP_DATE='18.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
