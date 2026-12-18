@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.54 | Claude Sonnet 5.5 | 18.12.2026 | Замечания: после «Скрыть все» (и после перезапуска) на окне просмотра остаётся бейдж «Скрыто замечаний: N» — по нему открывается список с «Вернуть все»; раньше бейдж исчезал и кнопки возврата не было видно. Откат: ветка backup-v146-53-before-hidbadge. iPhone не проверен.
   v146.53 | Claude Sonnet 5.5 | 18.12.2026 | «Рабочий ход при выключенном шпинделе»: не выдаётся для выхода вверх только по Z после M05 (расточной резец выходит без вращения, O00067 строка 5643). Откат: ветка backup-v146-52-before-boring. iPhone не проверен.
   v146.52 | Claude Sonnet 5.5 | 18.12.2026 | Проверка центровки/сверления: отверстие, пройденное несколькими сверлами (ступенчатое сверление), считается один раз — исчезло ложное «центровка — 31, сверление — 34» (O00067, отв. X-325 Y150 сверлится 4 раза). Откат: ветка backup-v146-51-before-dedupe. iPhone не проверен.
   v146.51 | Claude Sonnet 5.5 | 18.12.2026 | Подписи инструментов единым видом: название как в программе (английское), без капса и без подчёркиваний («Mill D80 R0.8 chern», «Freza D50 speed»); размеры (D50, R0.8, M6) не меняются; русский перевод типа («фреза Ø50») убран. Откат: ветка backup-v146-50-before-nicenames. iPhone не проверен.
@@ -13980,7 +13981,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.53',APP_DATE='18.12.2026';
+var APP_VERSION='v146.54',APP_DATE='18.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
@@ -14575,7 +14576,9 @@ if('serviceWorker' in navigator){
 
     function badgeDraw(){
       var box=$('gcCheckBox'),n=box&&box.style.display!=='none'?box.querySelectorAll('#gcIssues .gc-issue-row:not(.dim)').length:0;
-      badge.textContent='Замечания: '+n;badge.classList.toggle('on',n>0);
+      var h=0;try{h=box&&box.style.display!=='none'?gcHiddenIssues().length:0;}catch(e){}
+      badge.textContent=n>0?('Замечания: '+n+(h?' · скрыто '+h:'')):('Скрыто замечаний: '+h);   // v146.54: после «Скрыть все» бейдж не пропадает
+      badge.classList.toggle('on',n>0||h>0);
     }
     if($('gcCheckBox'))new MutationObserver(badgeDraw).observe($('gcCheckBox'),{childList:true,subtree:true,attributes:true,attributeFilter:['style']});
     if(window.ResizeObserver)new ResizeObserver(function(){under();if(root.classList.contains('active'))requestAnimationFrame(function(){gcDraw();});}).observe(stage);
