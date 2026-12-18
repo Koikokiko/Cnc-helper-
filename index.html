@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.58 | Claude Sonnet 5.5 | 18.12.2026 | Редактор, меню ⋯: кнопка «Привести к виду 67» переименована в «Привести к единому виду»; перестановка G43 вынесена в отдельный переключатель «Ставить G43 сразу после G54» (по умолчанию выкл, запоминается): при выкл G43 остаётся на месте (порядок движений CAM не меняется). Подпрограммы M98: пункты меню «К подпрограмме» и «Назад из подпрограммы» остаются убранными (с v142.22). Откат: ветка backup-v146-57-before-g43opt. iPhone не проверен.
   v146.57 | Claude Sonnet 5.5 | 18.12.2026 | Редактор, меню ⋯: «Привести к виду 67» — подчистка, строки G-слов в одну (G40 G17 G80 G0 G90 G54), G43 сразу за ней (порядок движений: Z, потом X Y; если Z G43 ниже верха заготовки — G43 остаётся на месте), (операция / инструмент D…) одной строкой после M08, прочие комментарии шапки остаются, нумерация N шаг 1; ни одно слово кода не теряется (только повтор G90). Новая проверка: G43 Z ниже верха заготовки — предупреждение. Откат: ветка backup-v146-56-before-to67. iPhone не проверен.
   v146.56 | Claude Sonnet 5.5 | 18.12.2026 | Редактор, меню ⋯: «Подчистить программу» — убирает пустые строки, строки только с номером N, комментарии-разделители «(-----)» и пробелы в конце строк; одной правкой, отмена кнопкой «Отменить». Откат: ветка backup-v146-55-before-cleanup. iPhone не проверен.
   v146.55 | Claude Sonnet 5.5 | 18.12.2026 | Проверка центровки/сверления: когда число центровок и сверлений разное, смещение ищется по ближайшей паре (до 3 мм); замечание о количестве — только если центровок больше, чем сверлений; в программах из CAM (O00160) комментарии OPERATION/TOOL стоят до строки T — центровка не распознавалась, и смещение не находилось; теперь комментарии берутся из строк перед T. Откат: ветка backup-v146-54-before-camcenter. iPhone не проверен.
@@ -3721,7 +3722,8 @@ body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));righ
     <button type="button" onclick="gcEdStripN()">Убрать номера строк</button>
     <button type="button" onclick="gcEdRenumberN()">Переписать номера строк</button>
     <button type="button" onclick="gcEdCleanup()">Подчистить программу</button>
-    <button type="button" onclick="gcEdTo67()">Привести к виду 67</button>
+    <button type="button" onclick="gcEdTo67()">Привести к единому виду</button>
+    <button type="button" id="gcEdG43Opt" onclick="gcEdG43Toggle(event)">Ставить G43 сразу после G54: выкл</button>
     <button type="button" onclick="gcEdDOpen()">Просмотр всех D</button>
     <button type="button" onclick="gcEdM0Open()">Расставить M0</button>
     <button type="button" onclick="gcEdTlOpen()">Сверить инструменты</button>
@@ -12778,7 +12780,7 @@ function gcEdCleanup(){
   if(f)f.textContent='Подчистка: убрано строк '+r.del+(r.trim?', пробелов в конце у '+r.trim+' строк':'')+' (отмена — кнопка «Отменить»)';
 }
 // v146.57: «Привести к виду 67» — текст остаётся, формат как в программах с короткой шапкой инструмента
-function gcEdTo67Text(txt,zTop){
+function gcEdTo67Text(txt,zTop,moveG43){
   var L=gcEdCleanText(String(txt).replace(/\r/g,'')).text.split('\n');
   var ST=/^[ \t]*(\/?)[ \t]*N[ \t]*\d+[ \t]*/i;
   L=L.map(function(l){return l.replace(ST,function(m,a){return a?'/ ':'';});});
@@ -12827,7 +12829,8 @@ function gcEdTo67Text(txt,zTop){
       var gl=base.slice();if(hasG0)gl.push('G0');if(hasG90)gl.push('G90');wcs.forEach(function(w){if(gl.indexOf(w)<0)gl.push(w);});
       ins.push(gl.join(' '));
       var zm=g43>=0?/Z[ \t]*([-+]?(?:\d+\.?\d*|\.\d+))/.exec(code(L[g43])):null;
-      if(g43>=0&&zm&&+zm[1]<(zTop||0)-1e-6){kept++;}   // Z ниже верха: порядок движений не меняем — G43 остаётся после X Y
+      if(g43>=0&&!moveG43){kept=0;}   // галочка выключена: G43 остаётся на своём месте
+      else if(g43>=0&&zm&&+zm[1]<(zTop||0)-1e-6){kept++;}   // Z ниже верха: порядок движений не меняем — G43 остаётся после X Y
       else if(g43>=0&&!/[XYAB]/.test(code(L[g43]).replace(/G0*43|H\d+|Z[-+]?[\d.]+/g,''))){
         var gl43=L[g43].replace(/^[ \t]*\/[ \t]*/,'');
         if(hasG90)gl43=gl43.replace(/\bG0*90\b[ \t]*/i,'');
@@ -12859,13 +12862,16 @@ function gcEdTo67Text(txt,zTop){
   });
   return {text:out.join('\n'),blocks:blocks,moved:moved,kept:kept,numbered:!hasRef};
 }
+function gcEdG43On(){try{return localStorage.getItem('cncTo67G43')==='1';}catch(e){return false;}}
+function gcEdG43Draw(){var b=document.getElementById('gcEdG43Opt');if(b)b.textContent='Ставить G43 сразу после G54: '+(gcEdG43On()?'вкл':'выкл');}
+function gcEdG43Toggle(e){if(e&&e.stopPropagation)e.stopPropagation();try{localStorage.setItem('cncTo67G43',gcEdG43On()?'0':'1');}catch(x){}gcEdG43Draw();}
 function gcEdTo67(){
   var ta=document.getElementById('gcEdTa'),f=document.getElementById('gcEdFound'),m=document.getElementById('gcEdMenu');
   if(m)m.classList.remove('on');
-  var r=gcEdTo67Text(ta.value,gcNumField('gcTop',0));
-  if(r.text===ta.value){if(f)f.textContent='Вид как в 67: уже приведено';return;}
+  var r=gcEdTo67Text(ta.value,gcNumField('gcTop',0),gcEdG43On());
+  if(r.text===ta.value){if(f)f.textContent='Единый вид: уже приведено';return;}
   var st=ta.scrollTop;gcEdPush();ta.value=r.text;ta.scrollTop=st;gcEdChanged();
-  if(f)f.textContent='Вид как в 67: смен инструмента '+r.blocks+', G43 после G54: '+r.moved+(r.kept?(', не переносил (Z ниже верха): '+r.kept):'')+(r.numbered?', строки пронумерованы':', номера не менял: в программе есть ссылки GOTO/M97/M99')+' (отмена — кнопка «Отменить»)';
+  if(f)f.textContent='Единый вид: смен инструмента '+r.blocks+(gcEdG43On()?', G43 после G54: '+r.moved:', G43 не переносил (галочка выкл)')+(r.kept?(', не переносил (Z ниже верха): '+r.kept):'')+(r.numbered?', строки пронумерованы':', номера не менял: в программе есть ссылки GOTO/M97/M99')+' (отмена — кнопка «Отменить»)';
 }
 function gcEdUndo(){
   if(!gcEdHist.length)return;
@@ -12874,7 +12880,7 @@ function gcEdUndo(){
 }
 function gcEdToggleMenu(){
   // v142.22 (B6): пункты «К подпрограмме» / «Назад из подпрограммы» убраны из меню (функции gcEdGoSub / gcEdGoBack остались в коде)
-  document.getElementById('gcEdMenu').classList.toggle('on');
+  document.getElementById('gcEdMenu').classList.toggle('on');gcEdG43Draw();
 }
 // v142.14: тап мимо меню ⋯ закрывает его
 document.addEventListener('click',function(e){
@@ -14132,7 +14138,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.57',APP_DATE='18.12.2026';
+var APP_VERSION='v146.58',APP_DATE='18.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
