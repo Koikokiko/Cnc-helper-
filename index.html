@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.57 | Claude Sonnet 5.5 | 18.12.2026 | Редактор, меню ⋯: «Привести к виду 67» — подчистка, строки G-слов в одну (G40 G17 G80 G0 G90 G54), G43 сразу за ней (порядок движений: Z, потом X Y; если Z G43 ниже верха заготовки — G43 остаётся на месте), (операция / инструмент D…) одной строкой после M08, прочие комментарии шапки остаются, нумерация N шаг 1; ни одно слово кода не теряется (только повтор G90). Новая проверка: G43 Z ниже верха заготовки — предупреждение. Откат: ветка backup-v146-56-before-to67. iPhone не проверен.
   v146.56 | Claude Sonnet 5.5 | 18.12.2026 | Редактор, меню ⋯: «Подчистить программу» — убирает пустые строки, строки только с номером N, комментарии-разделители «(-----)» и пробелы в конце строк; одной правкой, отмена кнопкой «Отменить». Откат: ветка backup-v146-55-before-cleanup. iPhone не проверен.
   v146.55 | Claude Sonnet 5.5 | 18.12.2026 | Проверка центровки/сверления: когда число центровок и сверлений разное, смещение ищется по ближайшей паре (до 3 мм); замечание о количестве — только если центровок больше, чем сверлений; в программах из CAM (O00160) комментарии OPERATION/TOOL стоят до строки T — центровка не распознавалась, и смещение не находилось; теперь комментарии берутся из строк перед T. Откат: ветка backup-v146-54-before-camcenter. iPhone не проверен.
   v146.54 | Claude Sonnet 5.5 | 18.12.2026 | Замечания: после «Скрыть все» (и после перезапуска) на окне просмотра остаётся бейдж «Скрыто замечаний: N» — по нему открывается список с «Вернуть все»; раньше бейдж исчезал и кнопки возврата не было видно. Откат: ветка backup-v146-53-before-hidbadge. iPhone не проверен.
@@ -3720,6 +3721,7 @@ body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));righ
     <button type="button" onclick="gcEdStripN()">Убрать номера строк</button>
     <button type="button" onclick="gcEdRenumberN()">Переписать номера строк</button>
     <button type="button" onclick="gcEdCleanup()">Подчистить программу</button>
+    <button type="button" onclick="gcEdTo67()">Привести к виду 67</button>
     <button type="button" onclick="gcEdDOpen()">Просмотр всех D</button>
     <button type="button" onclick="gcEdM0Open()">Расставить M0</button>
     <button type="button" onclick="gcEdTlOpen()">Сверить инструменты</button>
@@ -11841,6 +11843,17 @@ function gcRunChecks(){
     // v142.12: проверки «G0 по XY ниже верха заготовки» (rapidXY) и «G0 вниз ниже верха» (rapidDown, v142.11) убраны по просьбе пользователя
     if(zBot!==null&&!b.rapid&&b.mz<zBot-1e-6&&Math.hypot(b.mx-a.mx,b.my-a.my,b.mz-a.mz)>1e-9)add('error','belowBottom',b.line,i,'Рабочий ход до Z'+f2(b.mz)+' — ниже низа заготовки (Z'+f2(zBot)+')');
   }
+  // v146.57: G43 Z… ниже верха заготовки — после смены инструмента Z уходит в заготовку
+  if(!rot){
+    var srcL=String(gc.src||'').split(/\r?\n/);
+    for(var gi=0;gi<srcL.length;gi++){
+      var gcd=srcL[gi].replace(/\([^)]*\)/g,' ').replace(/;.*$/,'').toUpperCase();
+      if(!/G\s*0*43(?!\d)/.test(gcd))continue;
+      var gz=/Z\s*([-+]?(?:\d+\.?\d*|\.\d+))/.exec(gcd);if(!gz)continue;
+      var zv=Number(gz[1]);
+      if(zv<zTop-1e-6)add('warn','g43low',gi,gc.lineFirst&&gc.lineFirst[gi]!==undefined?gc.lineFirst[gi]:0,'G43 Z'+f2(zv)+' — ниже верха заготовки (Z'+f2(zTop)+'): инструмент встанет в заготовку');
+    }
+  }
   var rank={error:0,warn:1,info:2};
   issues.sort(function(x,y){return x.line-y.line||rank[x.sev]-rank[y.sev];});
   gc.issues=issues;
@@ -12763,6 +12776,96 @@ function gcEdCleanup(){
   if(!r.del&&!r.trim){if(f)f.textContent='Подчистка: лишнего нет';return;}
   var st=ta.scrollTop;gcEdPush();ta.value=r.text;ta.scrollTop=st;gcEdChanged();
   if(f)f.textContent='Подчистка: убрано строк '+r.del+(r.trim?', пробелов в конце у '+r.trim+' строк':'')+' (отмена — кнопка «Отменить»)';
+}
+// v146.57: «Привести к виду 67» — текст остаётся, формат как в программах с короткой шапкой инструмента
+function gcEdTo67Text(txt,zTop){
+  var L=gcEdCleanText(String(txt).replace(/\r/g,'')).text.split('\n');
+  var ST=/^[ \t]*(\/?)[ \t]*N[ \t]*\d+[ \t]*/i;
+  L=L.map(function(l){return l.replace(ST,function(m,a){return a?'/ ':'';});});
+  var code=function(l){return l.replace(/\([^)]*\)/g,' ').replace(/;.*$/,'').replace(/^[ \t]*\/[ \t]*/,'').toUpperCase().trim();};
+  var isCm=function(l){var t=l.trim();return t!==''&&/^\(.*\)$/.test(t)&&code(l)==='';};
+  var isT=function(i){var c=code(L[i]);if(!/(^|[^A-Z0-9_#])T[ \t]*0*\d+(?!\d)/.test(c)||/G0*65(?!\d)/.test(c))return false;return /M0*6(?!\d)/.test(c)||(i+1<L.length&&/^M0*6(?!\d)/.test(code(L[i+1])));};
+  var n=L.length,del=[],aft={},tIdx=[],i;
+  for(i=0;i<n;i++)if(isT(i))tIdx.push(i);
+  var blocks=0,moved=0,kept=0;
+  tIdx.forEach(function(t,bi){
+    var tEnd=(/M0*6(?!\d)/.test(code(L[t])))?t:t+1,next=bi+1<tIdx.length?tIdx[bi+1]:n;
+    // шапка из CAM перед T: от «(OPERATION: …)» до T
+    var j=t-1;while(j>=0&&j>t-16&&isCm(L[j]))j--;
+    var hs=-1,k;for(k=j+1;k<t;k++)if(/^\(\s*(OPERATION|TOOL)\s*:/i.test(L[k].trim())){hs=k;break;}
+    var op='',tl='',others=[];
+    if(hs>=0){
+      for(k=hs;k<t;k++){
+        var tx=L[k].trim().slice(1,-1).trim(),m;
+        if((m=/^OPERATION\s*:\s*(.*)$/i.exec(tx)))op=m[1].trim();
+        else if((m=/^TOOL\s*:\s*(.*)$/i.exec(tx)))tl=m[1].trim().replace(/\s*\/\s*DIA\s*:?\s*([\d.,]+)\s*$/i,' D$1');
+        else if(tx&&others.indexOf(tx)<0)others.push(tx);
+        del[k]=true;
+      }
+    }
+    // строки настройки после T: чистые G-слова — в одну строку; G43 — сразу за ней
+    var gtok=[],firstMove=-1,g43=-1,m8=-1,lastSetup=tEnd;
+    for(k=tEnd+1;k<next&&k<tEnd+30;k++){
+      var c=code(L[k]);if(c==='')continue;
+      var coord=/[XYZABC][ \t]*[-+]?[\d.]/.test(c.replace(/G0*43\b[^XYZ]*?(?=Z)/,''));
+      if(g43<0&&/G0*43(?!\d)/.test(c)){g43=k;continue;}
+      if(firstMove>=0)continue;
+      if(/[XYZABC][ \t]*[-+]?[\d.]/.test(c)){firstMove=k;continue;}
+      if(/^(G[ \t]*\d+(\.\d+)?[ \t]*)+$/.test(c)&&!del[k]){c.replace(/G[ \t]*(\d+(?:\.\d+)?)/g,function(mm,d){gtok.push('G'+d);return mm;});del[k]=true;continue;}
+      if(/M0*8(?!\d)/.test(c)&&m8<0)m8=k;
+      lastSetup=k;
+    }
+    var ins=[];
+    if(gtok.length){
+      var base=[],hasG0=false,hasG90=false,wcs=[];
+      gtok.forEach(function(g){
+        var v=+g.slice(1);
+        if(v===0)hasG0=true;else if(v===90)hasG90=true;
+        else if((v>=54&&v<=59)||g.indexOf('.')>0&&v===154)wcs.push(g);
+        else if(base.indexOf(g)<0)base.push(g);
+      });
+      var gl=base.slice();if(hasG0)gl.push('G0');if(hasG90)gl.push('G90');wcs.forEach(function(w){if(gl.indexOf(w)<0)gl.push(w);});
+      ins.push(gl.join(' '));
+      var zm=g43>=0?/Z[ \t]*([-+]?(?:\d+\.?\d*|\.\d+))/.exec(code(L[g43])):null;
+      if(g43>=0&&zm&&+zm[1]<(zTop||0)-1e-6){kept++;}   // Z ниже верха: порядок движений не меняем — G43 остаётся после X Y
+      else if(g43>=0&&!/[XYAB]/.test(code(L[g43]).replace(/G0*43|H\d+|Z[-+]?[\d.]+/g,''))){
+        var gl43=L[g43].replace(/^[ \t]*\/[ \t]*/,'');
+        if(hasG90)gl43=gl43.replace(/\bG0*90\b[ \t]*/i,'');
+        ins.push(gl43.replace(/[ \t]+/g,' ').trim());del[g43]=true;moved++;
+      }
+    }
+    var extra=[];
+    var nm=op&&tl?op+' / '+tl:(op||tl);
+    if(nm)extra.push('('+nm+')');others.forEach(function(o){extra.push('('+o+')');});
+    if(ins.length)aft[tEnd]=ins;
+    var anchor=m8>=0?m8:lastSetup;
+    if(extra.length){aft[anchor]=(aft[anchor]||[]).concat(extra);}
+    blocks++;
+  });
+  var out=[];
+  for(i=0;i<n;i++){
+    if(!del[i])out.push(L[i]);
+    if(aft[i])aft[i].forEach(function(x){out.push(x);});
+  }
+  // номера кадров по 1 как в программах с N; шапка до первой смены, % и O — без номера
+  var firstT=-1,hasRef=/\bGOTO\b|\bM9[79][ \t]*P/i.test(txt);
+  for(i=0;i<out.length;i++)if(/(^|[^A-Z0-9_#])T[ \t]*0*\d+/.test(code(out[i]))&&/M0*6/.test(code(out[i])+code(out[i+1]||''))){firstT=i;break;}
+  var num=1;
+  if(!hasRef)out=out.map(function(l,ix){
+    var t=l.trim();if(t===''||t.charAt(0)==='%'||/^O\d/i.test(t))return l;
+    if(isCm(l)&&(firstT<0||ix<firstT))return l;
+    var sl=/^\/[ \t]*/.exec(l);
+    return (sl?'/ ':'')+'N'+(num++)+' '+l.replace(/^[ \t]*\/?[ \t]*/,'');
+  });
+  return {text:out.join('\n'),blocks:blocks,moved:moved,kept:kept,numbered:!hasRef};
+}
+function gcEdTo67(){
+  var ta=document.getElementById('gcEdTa'),f=document.getElementById('gcEdFound'),m=document.getElementById('gcEdMenu');
+  if(m)m.classList.remove('on');
+  var r=gcEdTo67Text(ta.value,gcNumField('gcTop',0));
+  if(r.text===ta.value){if(f)f.textContent='Вид как в 67: уже приведено';return;}
+  var st=ta.scrollTop;gcEdPush();ta.value=r.text;ta.scrollTop=st;gcEdChanged();
+  if(f)f.textContent='Вид как в 67: смен инструмента '+r.blocks+', G43 после G54: '+r.moved+(r.kept?(', не переносил (Z ниже верха): '+r.kept):'')+(r.numbered?', строки пронумерованы':', номера не менял: в программе есть ссылки GOTO/M97/M99')+' (отмена — кнопка «Отменить»)';
 }
 function gcEdUndo(){
   if(!gcEdHist.length)return;
@@ -14029,7 +14132,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.56',APP_DATE='18.12.2026';
+var APP_VERSION='v146.57',APP_DATE='18.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
