@@ -58,6 +58,8 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.61 | Claude Sonnet 5.5 | 20.12.2026 | 3D Viewer: показывает движение щупа. Циклы G65 Haas P9995, Renishaw P9901, Hexagon P9103 и ход G31 превращаются в путь: подход, касание, отвод. Путь щупа розовый, касания — зелёные точки, щуп белый с красным кончиком (на касании зелёным). Путь схематичный: расстояние поиска и зазор условные. Проверка шпинделя больше не путает M4 в G65 с оборотами. Не проверено на iPhone.
+  v146.60 | Claude Sonnet 5.5 | 20.12.2026 | Обнуление: у каждого цикла объёмный значок-модель с анимацией (как в основной 3D-анимации: щуп белый, кончик красный, при касании зелёный; пути и геометрия те же). Без рамки, крупнее. Рисуется через WebGL с буфером глубины, без артефактов. «Что обнуляем» и кнопки типа точки в многоцелевом обнулении. Не проверено на iPhone.
   v146.59 | Claude Sonnet 5.5 | 18.12.2026 | Подпись инструмента после «Привести к единому виду»: комментарий «(ОПЕРАЦИЯ / ИНСТРУМЕНТ D50.0)» снова разбирается на инструмент и операцию — подпись как до приведения. Откат: ветка backup-v146-58-before-capsplit. iPhone не проверен.
   v146.58 | Claude Sonnet 5.5 | 18.12.2026 | Редактор, меню ⋯: кнопка «Привести к виду 67» переименована в «Привести к единому виду»; перестановка G43 вынесена в отдельный переключатель «Ставить G43 сразу после G54» (по умолчанию выкл, запоминается): при выкл G43 остаётся на месте (порядок движений CAM не меняется). Подпрограммы M98: пункты меню «К подпрограмме» и «Назад из подпрограммы» остаются убранными (с v142.22). Откат: ветка backup-v146-57-before-g43opt. iPhone не проверен.
   v146.57 | Claude Sonnet 5.5 | 18.12.2026 | Редактор, меню ⋯: «Привести к виду 67» — подчистка, строки G-слов в одну (G40 G17 G80 G0 G90 G54), G43 сразу за ней (порядок движений: Z, потом X Y; если Z G43 ниже верха заготовки — G43 остаётся на месте), (операция / инструмент D…) одной строкой после M08, прочие комментарии шапки остаются, нумерация N шаг 1; ни одно слово кода не теряется (только повтор G90). Новая проверка: G43 Z ниже верха заготовки — предупреждение. Откат: ветка backup-v146-56-before-to67. iPhone не проверен.
@@ -1426,7 +1428,7 @@ label { color:var(--muted); font-size:.8rem; font-weight:500; }
 .menu-btn .icon-box { width:48px; height:48px; }
 .menu-btn .icon-box.mi svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
 #home .menu-btn:nth-of-type(1) .icon-box, #home .menu-btn:nth-of-type(2) .icon-box { color:var(--accent); }
-.menu-btn .icon-box svg *, .op-btn .icon-box svg *, .ren-cycle-option .icon-box svg * { stroke:currentColor !important; }
+.menu-btn .icon-box svg:not(.obi) *, .op-btn .icon-box svg:not(.obi) *, .ren-cycle-option .icon-box svg:not(.obi) * { stroke:currentColor !important; }
 .menu-btn .icon-box svg [fill="#cdd8e6"], .op-btn .icon-box svg [fill="#cdd8e6"] { fill:currentColor !important; }
 
 .ops { gap:10px; }
@@ -2647,6 +2649,16 @@ i[data-ai]{font-style:normal}
 .app-storage-btn{display:flex;align-items:center;justify-content:center;min-height:44px;font-size:.78rem;opacity:.85}
 body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));right:70px}
 </style>
+<style id="ob-icons">
+/* v146.60: значки циклов обнуления — живые 3D-сцены на canvas, без рамки. В карточке точки играет только выбранный. */
+.obi3{display:block}
+#obOp .op-btn{min-height:150px;gap:6px}
+#obOp .op-btn .icon-box{width:112px;height:112px;background:none!important;border:0!important;box-shadow:none!important;border-radius:0}
+#obOp .op-btn .icon-box .obi3{width:112px;height:112px}
+.mini-ops.mini-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px}
+.mini-op.mini-pic{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:92px;padding:6px 3px 6px;font-size:.72rem;line-height:1.1;text-align:center}
+.mini-op.mini-pic .obi3{width:66px;height:66px}
+</style>
 </head>
 <body>
 
@@ -2679,6 +2691,12 @@ body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));righ
     </radialGradient>
     <radialGradient id="gHole" cx=".5" cy=".4" r=".7">
       <stop offset="0" stop-color="#3a4558"/><stop offset="1" stop-color="#10151e"/>
+    </radialGradient>
+      <linearGradient id="gShH" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".35" stop-color="#fff" stop-opacity=".08"/><stop offset=".7" stop-color="#000" stop-opacity=".14"/><stop offset="1" stop-color="#000" stop-opacity=".42"/>
+    </linearGradient>
+    <radialGradient id="gShB" cx=".35" cy=".3" r=".8">
+      <stop offset="0" stop-color="#fff" stop-opacity=".8"/><stop offset=".35" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".5"/>
     </radialGradient>
   </defs>
 </svg>
@@ -3838,6 +3856,202 @@ document.addEventListener('pointerdown',function(e){
 <script>
 var ICON_D='<svg viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="26" width="48" height="30" rx="3" stroke="#cdd8e6"/><circle cx="32" cy="43" r="10" stroke="#8fa4c0" /><path d="M32 5v22" stroke="#cdd8e6" /><circle cx="32" cy="32" r="3" stroke="#cdd8e6" fill="#cdd8e6"/></svg>';
 var ICON_DM='<svg viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="48" width="48" height="9" rx="2" stroke="#cdd8e6"/><rect x="20" y="30" width="24" height="18" rx="2" stroke="#cdd8e6"/><path d="M32 5v16" stroke="#cdd8e6" /><circle cx="32" cy="25" r="4" stroke="#cdd8e6" /></svg>';
+/* v146.60: значки циклов обнуления — маленькие 3D-сцены по логике готовой схемы под кодом (та же геометрия и порядок касаний).
+   Рисует один общий WebGL-контекст с буфером глубины (как схема под кодом), результат копируется в canvas каждого значка. */
+var OBI = (function () {
+  var RB = .13, SAFE = .75, DEEP = -.3, TS = 1.7;
+  var YAW = -.55, PITCH = .62;
+  var sa = Math.sin(YAW), ca = Math.cos(YAW), se = Math.sin(PITCH), ce = Math.cos(PITCH);
+  var R_ = [ca, sa, 0], U_ = [-sa * se, ca * se, ce], F_ = [sa * ce, -ca * ce, se];
+  var dot = function (a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };
+  var sub = function (a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; };
+  var nrm = function (a) { var l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  var L = nrm([F_[0] + U_[0] * .7 - R_[0] * .35, F_[1] + U_[1] * .7 - R_[1] * .35, F_[2] + U_[2] * .7 - R_[2] * .35]);
+  var TOP = [.6, .66, .76], SIDE = [.44, .5, .6], INNER = [.27, .31, .39], FLOOR = [.14, .16, .21], WHITE = [.95, .96, .99], COLLAR = [.62, .65, .72];
+  var HI = [.82, .88, 1], LO = [.03, .04, .07];
+  var RED = [.94, .28, .34], GREEN = [.2, .88, .6];
+
+  /* ---------- геометрия ---------- */
+  function Mesh() { this.tri = []; this.lin = []; }
+  Mesh.prototype.poly = function (pts, c, n, nn) {
+    for (var i = 1; i < pts.length - 1; i++) [0, i, i + 1].forEach(function (k) {
+      Array.prototype.push.apply(this.tri, pts[k]); Array.prototype.push.apply(this.tri, nn ? nn[k] : n); Array.prototype.push.apply(this.tri, c);
+    }, this);
+  };
+  Mesh.prototype.line = function (a, b, hi) {
+    var c = hi ? HI : LO;
+    Array.prototype.push.apply(this.lin, a); this.lin.push(0, 0, 0); Array.prototype.push.apply(this.lin, c);
+    Array.prototype.push.apply(this.lin, b); this.lin.push(0, 0, 0); Array.prototype.push.apply(this.lin, c);
+  };
+  var ring = function (r, z, i, n) { var a = i / n * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r, z]; };
+  function box(m, x0, x1, y0, y1, z0, z1) {
+    var p = function (i, j, k) { return [i ? x1 : x0, j ? y1 : y0, k ? z1 : z0]; };
+    m.poly([p(0, 0, 1), p(1, 0, 1), p(1, 1, 1), p(0, 1, 1)], TOP, [0, 0, 1]);
+    m.poly([p(0, 0, 0), p(1, 0, 0), p(1, 0, 1), p(0, 0, 1)], SIDE, [0, -1, 0]);
+    m.poly([p(1, 1, 0), p(0, 1, 0), p(0, 1, 1), p(1, 1, 1)], SIDE, [0, 1, 0]);
+    m.poly([p(0, 1, 0), p(0, 0, 0), p(0, 0, 1), p(0, 1, 1)], SIDE, [-1, 0, 0]);
+    m.poly([p(1, 0, 0), p(1, 1, 0), p(1, 1, 1), p(1, 0, 1)], SIDE, [1, 0, 0]);
+    [[0, 0, 1, 0], [1, 0, 1, 1], [1, 1, 0, 1], [0, 1, 0, 0]].forEach(function (e) { m.line(p(e[0], e[1], 1), p(e[2], e[3], 1), true); m.line(p(e[0], e[1], 0), p(e[2], e[3], 0)); });
+    [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(function (e) { m.line(p(e[0], e[1], 0), p(e[0], e[1], 1)); });
+  }
+  function bore(m, half, r, h) {
+    var N = 48, out = function (i, z) { var x = Math.cos(i / N * Math.PI * 2), y = Math.sin(i / N * Math.PI * 2), k = half / Math.max(Math.abs(x), Math.abs(y)); return [x * k, y * k, z]; };
+    for (var i = 0; i < N; i++) {
+      var a0 = i / N * Math.PI * 2, a1 = (i + 1) / N * Math.PI * 2, mid = (a0 + a1) / 2, mx = Math.cos(mid), my = Math.sin(mid);
+      m.poly([ring(r, 0, i, N), out(i, 0), out(i + 1, 0), ring(r, 0, i + 1, N)], TOP, [0, 0, 1]);
+      m.poly([ring(r, 0, i, N), ring(r, 0, i + 1, N), ring(r, -h, i + 1, N), ring(r, -h, i, N)], INNER, null,
+        [[-Math.cos(a0), -Math.sin(a0), 0], [-Math.cos(a1), -Math.sin(a1), 0], [-Math.cos(a1), -Math.sin(a1), 0], [-Math.cos(a0), -Math.sin(a0), 0]]);
+      m.poly([out(i, 0), out(i, -h), out(i + 1, -h), out(i + 1, 0)], SIDE, Math.abs(mx) >= Math.abs(my) ? [mx > 0 ? 1 : -1, 0, 0] : [0, my > 0 ? 1 : -1, 0]);
+      m.poly([[0, 0, -h], ring(r, -h, i, N), ring(r, -h, i + 1, N)], FLOOR, [0, 0, 1]);
+      m.line(ring(r, 0, i, N), ring(r, 0, i + 1, N), true);
+    }
+    var c = [[-half, -half], [half, -half], [half, half], [-half, half]];
+    c.forEach(function (a, i) { var b = c[(i + 1) % 4]; m.line([a[0], a[1], 0], [b[0], b[1], 0], true); m.line([a[0], a[1], -h], [b[0], b[1], -h]); m.line([a[0], a[1], 0], [a[0], a[1], -h]); });
+  }
+  function cylinder(m, r, z0, z1, col, edges, N, spec) {
+    N = N || 48;
+    for (var i = 0; i < N; i++) {
+      var a0 = i / N * Math.PI * 2, a1 = (i + 1) / N * Math.PI * 2;
+      m.poly([ring(r, z0, i, N), ring(r, z0, i + 1, N), ring(r, z1, i + 1, N), ring(r, z1, i, N)], col, null,
+        [[Math.cos(a0), Math.sin(a0), 0], [Math.cos(a1), Math.sin(a1), 0], [Math.cos(a1), Math.sin(a1), 0], [Math.cos(a0), Math.sin(a0), 0]]);
+      m.poly([[0, 0, z1], ring(r, z1, i, N), ring(r, z1, i + 1, N)], col, [0, 0, 1]);
+      if (edges) m.line(ring(r, z1, i, N), ring(r, z1, i + 1, N), true);
+    }
+  }
+  function sphere(m, r) {
+    var N = 14, M = 20, pt = function (i, j) { var a = i / N * Math.PI - Math.PI / 2, b = j / M * Math.PI * 2; return [Math.cos(a) * Math.cos(b), Math.cos(a) * Math.sin(b), Math.sin(a)]; };
+    for (var i = 0; i < N; i++) for (var j = 0; j < M; j++) {
+      var q = [pt(i, j), pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j)];
+      m.poly(q.map(function (v) { return [v[0] * r, v[1] * r, v[2] * r]; }), [1, 1, 1], null, q);
+    }
+  }
+  var PROBE = new Mesh(), BALL = new Mesh();
+  cylinder(PROBE, .045, RB * .7, .6, WHITE, false, 14);
+  cylinder(PROBE, .1, .56, .64, COLLAR, false, 14);
+  cylinder(PROBE, .17, .64, .96, WHITE, false, 16);
+  sphere(BALL, RB);
+
+  /* ---------- сцена цикла: деталь + маршрут щупа ---------- */
+  function Scene(op) {
+    var m = new Mesh();
+    if (op === 'D') bore(m, 1, .55, .7);
+    else if (op === 'D-') { box(m, -1, 1, -1, 1, -.9, -.55); cylinder(m, .5, -.55, 0, TOP, true); }
+    else if (op === 'M4X') { box(m, -1, -.5, -.8, .8, -.55, 0); box(m, .5, 1, -.8, .8, -.55, 0); box(m, -1, 1, -.8, .8, -.9, -.55); }
+    else if (op === 'M4Y') { box(m, -.8, .8, -1, -.5, -.55, 0); box(m, -.8, .8, .5, 1, -.55, 0); box(m, -.8, .8, -1, 1, -.9, -.55); }
+    else if (op === 'M5X') { box(m, -1, 1, -.8, .8, -.9, -.55); box(m, -.4, .4, -.8, .8, -.55, 0); }
+    else if (op === 'M5Y') { box(m, -.8, .8, -1, 1, -.9, -.55); box(m, -.8, .8, -.4, .4, -.55, 0); }
+    else box(m, -.8, .8, -.8, .8, -.9, 0);
+    this.mesh = m;
+    // маршрут — те же шаги, что в схеме под кодом
+    var steps = [], pos = [0, 0, SAFE], total = 0;
+    function go(to, speed) { var len = Math.hypot.apply(null, sub(to, pos)), t = Math.max(.25, len / (speed || 1.5)); steps.push({ a: pos, b: to, t: t, from: total, contact: false }); total += t; pos = to; }
+    function wait(t, contact) { steps.push({ a: pos, b: pos, t: t, from: total, contact: !!contact }); total += t; }
+    function touch(center) { var start = pos; go(center, .45); wait(.45, true); go(start, 1.1); }
+    var at2 = function (i, v, z) { var p = [0, 0, z]; p[i] = v; return p; };
+    if (op === 'Z') { go([0, 0, .6]); touch([0, 0, RB]); }
+    else if (op === 'X' || op === 'Y') {
+      var i0 = op === 'X' ? 0 : 1, away = at2(i0, -(.8 + .55), 0), hit = at2(i0, -(.8 + RB), DEEP);
+      go([away[0], away[1], SAFE]); go([away[0], away[1], DEEP]); touch(hit); go([away[0], away[1], SAFE]);
+    } else if (op === 'D') {
+      go([0, 0, .3]); go([0, 0, DEEP], .9);
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (q) { touch([q[0] * (.55 - RB), q[1] * (.55 - RB), DEEP]); });
+      go([0, 0, SAFE]);
+    } else {
+      var boss = op === 'D-', slot = op.slice(0, 2) === 'M4', axes = boss ? [0, 1] : [op.slice(-1) === 'X' ? 0 : 1], edge = boss ? .5 : slot ? .5 : .4;
+      if (slot) {
+        go([0, 0, .3]); go([0, 0, DEEP], .9);
+        [1, -1].forEach(function (s) { touch(at2(axes[0], s * (edge - RB), DEEP)); });
+        go([0, 0, SAFE]);
+      } else {
+        axes.forEach(function (i) { [-1, 1].forEach(function (s) {
+          go(at2(i, s * (edge + .45), SAFE)); go(at2(i, s * (edge + .45), DEEP), 1.1); touch(at2(i, s * (edge + RB), DEEP)); go(at2(i, s * (edge + .45), SAFE));
+        }); });
+        go([0, 0, SAFE]);
+      }
+    }
+    wait(1.2);
+    this.steps = steps; this.total = total;
+    // кадрирование по детали и всему ходу щупа
+    var xs = [], ys = [], addp = function (q) { xs.push(dot(q, R_)); ys.push(dot(q, U_)); };
+    var tri = m.tri; for (var i = 0; i < tri.length; i += 9) addp([tri[i], tri[i + 1], tri[i + 2]]);
+    steps.forEach(function (s) { [s.a, s.b].forEach(function (q) { addp(q); addp([q[0], q[1], q[2] + 1.05]); addp([q[0], q[1], q[2] - RB]); }); });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    this.fit = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, k: .9 / Math.max(x1 - x0, y1 - y0) };
+  }
+  Scene.prototype.at = function (t) {
+    var steps = this.steps, s = steps[steps.length - 1];
+    for (var i = 0; i < steps.length; i++) if (t < steps[i].from + steps[i].t) { s = steps[i]; break; }
+    var k = Math.min(1, Math.max(0, (t - s.from) / s.t)); k = k * k * (3 - 2 * k);
+    return { p: s.a.map(function (v, i) { return v + (s.b[i] - v) * k; }), contact: s.contact };
+  };
+  var cache = {};
+  function scene(op) { return cache[op] || (cache[op] = new Scene(op)); }
+
+  /* ---------- WebGL: один контекст на все значки ---------- */
+  var glc = document.createElement('canvas'); glc.width = glc.height = 256;
+  var gl = glc.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true }), prog, loc = {};
+  if (gl) {
+    var sh = function (type, src) { var x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); return x; };
+    prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec3 p,n,c;uniform vec3 r,u,f,off,tint;uniform float k,cx,cy,useTint,zb;varying vec3 vn,vc;void main(){vec3 q=p+off;gl_Position=vec4((dot(q,r)-cx)*k*2.,(dot(q,u)-cy)*k*2.,-dot(q,f)*.2-zb,1.);vn=n;vc=useTint>.5?tint:c;}'));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec3 vn,vc;uniform vec3 L,V;uniform float spec;void main(){vec3 col=vc;if(dot(vn,vn)>.001){vec3 n=normalize(vn);col=vc*(.58+.6*max(0.,dot(n,L)));col+=spec*pow(max(0.,dot(n,normalize(L+V))),30.);}gl_FragColor=vec4(col,1.);}'));
+    gl.linkProgram(prog); gl.useProgram(prog);
+    ['p', 'n', 'c'].forEach(function (a) { loc[a] = gl.getAttribLocation(prog, a); gl.enableVertexAttribArray(loc[a]); });
+    ['r', 'u', 'f', 'off', 'tint', 'k', 'cx', 'cy', 'useTint', 'zb', 'L', 'V', 'spec'].forEach(function (a) { loc[a] = gl.getUniformLocation(prog, a); });
+    gl.uniform3fv(loc.r, R_); gl.uniform3fv(loc.u, U_); gl.uniform3fv(loc.f, F_); gl.uniform3fv(loc.L, L); gl.uniform3fv(loc.V, F_);
+    gl.enable(gl.DEPTH_TEST); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1);
+  }
+  function upload(mesh, key) {
+    if (!mesh[key + 'Buf']) {
+      var d = new Float32Array(mesh[key]), b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); mesh[key + 'Buf'] = b; mesh[key + 'N'] = d.length / 9;
+    }
+  }
+  function drawMesh(mesh, key, mode) {
+    upload(mesh, key); gl.bindBuffer(gl.ARRAY_BUFFER, mesh[key + 'Buf']);
+    gl.vertexAttribPointer(loc.p, 3, gl.FLOAT, false, 36, 0); gl.vertexAttribPointer(loc.n, 3, gl.FLOAT, false, 36, 12); gl.vertexAttribPointer(loc.c, 3, gl.FLOAT, false, 36, 24);
+    gl.drawArrays(mode, 0, mesh[key + 'N']);
+  }
+  function draw(c, sc, t) {
+    var st = sc.at(t), f = sc.fit, W = c._w * c._dpr, H = c._h * c._dpr;
+    gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniform1f(loc.k, f.k); gl.uniform1f(loc.cx, f.cx); gl.uniform1f(loc.cy, f.cy); gl.uniform1f(loc.useTint, 0);
+    gl.uniform3f(loc.off, 0, 0, 0); gl.uniform1f(loc.spec, .1); gl.uniform1f(loc.zb, 0);
+    drawMesh(sc.mesh, 'tri', gl.TRIANGLES);
+    gl.uniform1f(loc.spec, 0); gl.uniform1f(loc.zb, .006); drawMesh(sc.mesh, 'lin', gl.LINES); gl.uniform1f(loc.zb, 0);
+    gl.uniform3f(loc.off, st.p[0], st.p[1], st.p[2]); gl.uniform1f(loc.spec, .32);
+    drawMesh(PROBE, 'tri', gl.TRIANGLES);
+    gl.uniform1f(loc.useTint, 1); gl.uniform3fv(loc.tint, st.contact ? GREEN : RED); gl.uniform1f(loc.spec, .95);
+    drawMesh(BALL, 'tri', gl.TRIANGLES);
+    c._ctx.clearRect(0, 0, c._w, c._h);
+    c._ctx.drawImage(glc, 0, glc.height - H, W, H, 0, 0, c._w, c._h);
+  }
+  var cvs = document.getElementsByClassName('obi3'), last = 0, calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function tick(now) {
+    requestAnimationFrame(tick);
+    if (!gl || now - last < 38) return; last = now;
+    for (var n = 0; n < cvs.length; n++) {
+      var c = cvs[n]; if (!c.offsetParent) continue;
+      var r = c.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight || !r.width) continue;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(r.width), h = Math.round(r.height);
+      if (w * dpr > glc.width || h * dpr > glc.height) dpr = Math.min(glc.width / w, glc.height / h);
+      if (c._w !== w || c._h !== h || c._dpr !== dpr || !c._ctx) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c._ctx = c.getContext('2d'); c._ctx.setTransform(dpr, 0, 0, dpr, 0, 0); c._w = w; c._h = h; c._dpr = dpr; c._still = false; c._t0 = now - n * 700; }
+      var sc = scene(c.getAttribute('data-op')), mini = c.closest('.mini-op'), run = !calm && (!mini || mini.classList.contains('active'));
+      if (!run) { if (!c._still) { draw(c, sc, 0); c._still = true; } continue; }
+      c._still = false; draw(c, sc, ((now - c._t0) / 1000 * TS) % sc.total);
+    }
+  }
+  requestAnimationFrame(tick);
+  return { cv: function (op) { return '<canvas class="obi3" data-op="' + op + '" aria-hidden="true"></canvas>'; } };
+})();
+/* «Что обнуляем»: плоские значки заменяются живыми сценами */
+(function () {
+  var btns = document.querySelectorAll('#obOp .op-btn[onclick^="obPickOp("]');
+  for (var i = 0; i < btns.length; i++) {
+    var m = /obPickOp\('([^']+)'\)/.exec(btns[i].getAttribute('onclick') || '');
+    var box = btns[i].querySelector('.icon-box');
+    if (m && box) box.innerHTML = OBI.cv(m[1]);
+  }
+})();
 function esc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 var currentOp = 'Z';
 var machine = 'hexagon';
@@ -7556,18 +7770,14 @@ function renderPoints() {
   var lock = obEl('pointsLock');
   if (lock) lock.innerHTML = 'Станок: <b>' + machineName() + '</b> · щуп T' + OB.t + ' · ' + OB.wcs + '. Все точки — для этого станка; сменить его можно только начав новую программу.';
   host.innerHTML = points.map(function (p, i) {
-    var ops = ['Z', 'X', 'Y', 'D', 'D-', 'M4X', 'M4Y', 'M5X', 'M5Y'];
-    var mini = '<button class="mini-op ' + (p.op === 'Z' ? 'active' : '') + '" type="button" onclick="setPointOp(\'' + p.id + '\',\'Z\')">Z</button>'
-      + '<button class="mini-op ' + (p.op === 'X' ? 'active' : '') + '" type="button" onclick="setPointOp(\'' + p.id + '\',\'X\')">X</button>'
-      + '<button class="mini-op ' + (p.op === 'Y' ? 'active' : '') + '" type="button" onclick="setPointOp(\'' + p.id + '\',\'Y\')">Y</button>'
-      + '<button class="mini-op mini-ico ' + (p.op === 'D' ? 'active' : '') + '" type="button" aria-label="Внутренний диаметр" onclick="setPointOp(\'' + p.id + '\',\'D\')">' + ICON_D + '</button>'
-      + '<button class="mini-op mini-ico ' + (p.op === 'D-' ? 'active' : '') + '" type="button" aria-label="Наружный диаметр" onclick="setPointOp(\'' + p.id + '\',\'D-\')">' + ICON_DM + '</button>'
-      + '<div class="mini-cycle-group"><span>Паз</span><button class="mini-op ' + (p.op === 'M4X' ? 'active' : '') + '" type="button" onclick="setPointOp(\'' + p.id + '\',\'M4X\')">X</button><button class="mini-op ' + (p.op === 'M4Y' ? 'active' : '') + '" type="button" onclick="setPointOp(\'' + p.id + '\',\'M4Y\')">Y</button></div>'
-      + '<div class="mini-cycle-group"><span>Выступ</span><button class="mini-op ' + (p.op === 'M5X' ? 'active' : '') + '" type="button" onclick="setPointOp(\'' + p.id + '\',\'M5X\')">X</button><button class="mini-op ' + (p.op === 'M5Y' ? 'active' : '') + '" type="button" onclick="setPointOp(\'' + p.id + '\',\'M5Y\')">Y</button></div>';
+    var ops = [['Z','Z','Верх детали'],['X','X','Бок детали X'],['Y','Y','Бок детали Y'],['D','Отв.','Отверстие'],['D-','Бобыш.','Бобышка'],['M4X','Паз X','Паз по X'],['M4Y','Паз Y','Паз по Y'],['M5X','Выст. X','Выступ по X'],['M5Y','Выст. Y','Выступ по Y']];
+    var mini = ops.map(function (o) {
+      return '<button class="mini-op mini-pic ' + (p.op === o[0] ? 'active' : '') + '" type="button" aria-label="' + o[2] + '" aria-pressed="' + (p.op === o[0]) + '" onclick="setPointOp(\'' + p.id + '\',\'' + o[0] + '\')">' + OBI.cv(o[0]) + '<span>' + o[1] + '</span></button>';
+    }).join('');
     return '<div class="point-card" data-pt="' + p.id + '">'
       + '<div class="ptitle">Точка ' + (i + 1) + '</div>'
       + (points.length > 1 ? '<button class="del" type="button" aria-label="Удалить точку" onclick="removePoint(\'' + p.id + '\')">✕</button>' : '')
-      + '<div class="mini-ops">' + mini + '</div>'
+      + '<div class="mini-ops mini-grid">' + mini + '</div>'
       + '<div class="grid2">'
         + '<div class="field"><label>X, мм</label><div class="row ob-field">' + obSignBtn('x', p.xNeg) + '<input type="text" inputmode="decimal" data-ob-f="x" value="' + esc(p.x) + '" placeholder="например 0"></div></div>'
         + '<div class="field"><label>Y, мм</label><div class="row ob-field">' + obSignBtn('y', p.yNeg) + '<input type="text" inputmode="decimal" data-ob-f="y" value="' + esc(p.y) + '" placeholder="например 0"></div></div>'
@@ -9015,12 +9225,12 @@ function gcParse(code,opts){
   opts=opts||gcAxis;var axisOn=!!opts.on,rotV=opts.rot>0?opts.rot:3200,AL=opts.letter||'A';
   var rapidV=(typeof TIME_RAPID_MM_MIN!=='undefined'&&TIME_RAPID_MM_MIN>0)?TIME_RAPID_MM_MIN:5000;
   var src=String(code||'').split(/\r?\n/);
-  var st={x:0,y:0,z:0,a:0,known:false,motion:0,rel:false,feed:0,s:0,tool:'',call:0,cycle:null,g99:false,spOn:false,spRep:false,lenComp:false,lenRep:false,inCycle:false,wcs:'G54'};
+  var st={x:0,y:0,z:0,a:0,known:false,motion:0,rel:false,feed:0,s:0,tool:'',call:0,cycle:null,g99:false,spOn:false,spRep:false,lenComp:false,lenRep:false,inCycle:false,wcs:'G54',probe:false,tcNext:false};
   var wcsList=[];
   function wIdx(){var k=st.wcs,i=wcsList.indexOf(k);if(i<0){wcsList.push(k);i=wcsList.length-1;}return i;}
   var pts=[],t=0,warn={},w={},issues=[],seenI={},toolChanges=[],callLines=[0],sawEnd=false;
   // Проверку «шпиндель включён» делаем, только если в программе вообще есть M3/M4 (программа щупа идёт без шпинделя).
-  var usesSpindle=String(code||'').toUpperCase().replace(/\([^)]*\)/g,'').split(/\r?\n/).some(function(l){return /M\s*0?[34](?![0-9])/.test(l.replace(/;.*$/,''));});
+  var usesSpindle=String(code||'').toUpperCase().replace(/\([^)]*\)/g,'').split(/\r?\n/).some(function(l){return !/G\s*65/.test(l)&&/M\s*0?[34](?![0-9])/.test(l.replace(/;.*$/,''));});   // M4 внутри G65 Renishaw — не шпиндель
   function addIssue(sev,kind,line,idx,msg){var k=kind+':'+line;if(seenI[k])return;seenI[k]=1;issues.push({sev:sev,kind:kind,line:line,idx:Math.max(0,idx),msg:msg});}
   function warnOnce(k,msg){if(!warn[k])warn[k]=msg;}
   // Точка пути. x,y,z — машинные (программные) координаты, a — угол поворотной оси.
@@ -9031,15 +9241,15 @@ function gcParse(code,opts){
       var ae=-(opts.inv?-1:1)*a*Math.PI/180,q3=gcRotPt(opts.ax,Math.cos(ae),Math.sin(ae),x,y,z,opts.y,opts.z);
       px=q3[0];py=q3[1];pz=q3[2];
     }
-    pts.push({x:px,y:py,z:pz,mx:x,my:y,mz:z,a:a,rapid:!!rapid,line:li,t:tt,tool:st.tool,call:st.call,f:rapid?0:(f||st.feed),s:st.s,cyc:!!st.inCycle,wi:wIdx()});
+    pts.push({x:px,y:py,z:pz,mx:x,my:y,mz:z,a:a,rapid:!!rapid,line:li,t:tt,tool:st.tool,call:st.call,f:rapid?0:(f||st.feed),s:st.s,cyc:!!st.inCycle,wi:wIdx(),pr:!!st.probe,tc:!!st.tcNext});st.tcNext=false;
   }
   function push(x,y,z,rapid,li,f,a){
     if(a===undefined)a=st.a;
     var t0=t;
     if(st.known){
-      var dist=Math.hypot(x-st.x,y-st.y,z-st.z),dA=axisOn?Math.abs(a-st.a):0,v=rapid?rapidV:f;
+      var dist=Math.hypot(x-st.x,y-st.y,z-st.z),dA=axisOn?Math.abs(a-st.a):0,v=rapid?rapidV:f;if(st.probe&&!(v>0))v=100;
       if(dist>1e-9||dA>1e-9){
-        if(!rapid){
+        if(!rapid&&!st.probe){
           var boreOut=Math.abs(x-st.x)<1e-9&&Math.abs(y-st.y)<1e-9&&z>st.z+1e-9;   // v146.52: расточной резец после M05 выходит вверх по Z без вращения — это нормально
           if(usesSpindle&&!(st.spOn&&st.s>0)&&!st.spRep&&!boreOut){st.spRep=true;addIssue('error','spindle',li,pts.length,'Рабочий ход при выключенном шпинделе (нет M3/M4 или не задано S)');}
           if(st.tool!==''&&!st.lenComp&&!st.lenRep){st.lenRep=true;addIssue('warn','len',li,pts.length,'Рабочий ход без G43 после смены инструмента T'+st.tool);}
@@ -9089,12 +9299,64 @@ function gcParse(code,opts){
     if(!st.g99&&z0>R+1e-9)push(tx,ty,z0,true,li);
     st.inCycle=false;
   }
+  // v146.61: циклы щупа (G65 Haas P9995 / Renishaw P9901 / Hexagon P9103) и G31 — схематичный путь: подход, касание, отвод.
+  function probeRun(li,pn,mm){
+    var x0=st.x,y0=st.y,z0=st.z,PF=100,CL=5,DEF=10,sp=null,ax,sg;
+    function ABS(v){return Math.abs(v);}
+    if(pn===9995){
+      var A=w.A;
+      if(A===20){if(w.H!==undefined)sp={k:'pl',ax:'Z',d:w.H};else if(w.D!==undefined)sp={k:'pl',ax:'X',d:w.D};else if(w.E!==undefined)sp={k:'pl',ax:'Y',d:w.E};}
+      else if(A===10&&w.D>0)sp={k:'bore',D:w.D};
+      else if(A===11&&w.D>0)sp={k:'boss',D:w.D,h:ABS(w.E||0)};
+      else if((A===14||A===16)&&w.D>0)sp={k:'rib',ax:A===14?'X':'Y',D:w.D,h:ABS(w.H||0)};
+      else if((A===15||A===17)&&w.D>0)sp={k:'slot',ax:A===15?'X':'Y',D:w.D};
+    }else if(pn===9901){
+      if(mm===1&&w.A!==undefined){ax=ABS(w.A)===1?'X':(ABS(w.A)===2?'Y':'Z');sg=w.A<0?-1:1;sp={k:'pl',ax:ax,d:sg*DEF};}
+      else if(mm===2&&w.D>0)sp={k:'bore',D:w.D};
+      else if(mm===3&&w.D>0)sp={k:'boss',D:w.D,h:ABS(w.W||0)};
+      else if((mm===4||mm===5)&&w.D>0&&w.A!==undefined){ax=ABS(w.A)===2?'Y':'X';sp=mm===4?{k:'slot',ax:ax,D:w.D}:{k:'rib',ax:ax,D:w.D,h:ABS(w.W||0)};}
+    }else if(pn===9103){
+      if(w.D!==undefined&&w.D!==0){
+        ax=w.X!==undefined?'X':(w.Y!==undefined?'Y':null);
+        if(ax)sp=w.D>0?{k:'slot',ax:ax,D:w.D}:{k:'rib',ax:ax,D:-w.D,h:ABS(w.Z||0)};
+        else sp=w.D>0?{k:'bore',D:w.D}:{k:'boss',D:-w.D,h:ABS(w.Z||0)};
+      }else if(w.X!==undefined)sp={k:'pl',ax:'X',d:w.X};
+      else if(w.Y!==undefined)sp={k:'pl',ax:'Y',d:w.Y};
+      else if(w.Z!==undefined)sp={k:'pl',ax:'Z',d:w.Z};
+    }
+    if(!sp){addIssue('warn','probe',li,pts.length,'Цикл щупа не разобран (нет размера или неизвестный код) — не показан');return;}
+    st.probe=true;
+    var mv=function(x,y,z,rapid){push(x,y,z,rapid,li,rapid?0:PF);};
+    var tch=function(x,y,z){st.tcNext=true;push(x,y,z,false,li,PF);};
+    var P3=function(a,b,z){return a==='X'?[x0+b,y0,z]:[x0,y0+b,z];};   // точка на оси a со смещением b
+    var q;
+    if(sp.k==='pl'){
+      var d=sp.d||0,tx=x0+(sp.ax==='X'?d:0),ty=y0+(sp.ax==='Y'?d:0),tz=z0+(sp.ax==='Z'?d:0);
+      tch(tx,ty,tz);mv(x0,y0,z0,true);
+    }else if(sp.k==='bore'){
+      var r=sp.D/2;
+      [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(v){tch(x0+v[0]*r,y0+v[1]*r,z0);mv(x0,y0,z0,true);});
+    }else if(sp.k==='slot'){
+      var hf=sp.D/2;
+      [1,-1].forEach(function(s){q=P3(sp.ax,s*hf,z0);tch(q[0],q[1],q[2]);q=P3(sp.ax,0,z0);mv(q[0],q[1],q[2],true);});
+    }else{
+      // boss (4 точки) и rib (2 точки): сверху сбоку за край, вниз на глубину, касание, обратно
+      var rr=sp.D/2,h=sp.h,dirs=sp.k==='boss'?[[1,0],[-1,0],[0,1],[0,-1]]:(sp.ax==='X'?[[1,0],[-1,0]]:[[0,1],[0,-1]]);
+      dirs.forEach(function(v){
+        var ox=x0+v[0]*(rr+CL),oy=y0+v[1]*(rr+CL);
+        mv(ox,oy,z0,true);mv(ox,oy,z0-h,true);tch(x0+v[0]*rr,y0+v[1]*rr,z0-h);mv(ox,oy,z0-h,true);mv(ox,oy,z0,true);
+      });
+      mv(x0,y0,z0,true);
+    }
+    st.probe=false;
+  }
   for(var li=0;li<src.length;li++){
     var raw=src[li].toUpperCase().replace(/\([^)]*\)/g,'').replace(/;.*$/,'').trim();
     if(!raw||raw.charAt(0)==='%'||/^O\d+$/.test(raw))continue;
     var gs=[],ms=[],re=/([A-Z])\s*([-+]?(?:\d+\.?\d*|\.\d+))/g,m;w={};
     while((m=re.exec(raw))){var L=m[1],V=parseFloat(m[2]);if(L==='G')gs.push(V);else if(L==='M')ms.push(V);else w[L]=V;}
-    if(gs.indexOf(65)>=0||gs.indexOf(66)>=0||gs.indexOf(67)>=0){warnOnce('macro','Вызовы G65 (щуп) в траектории не показаны');continue;}
+    if(gs.indexOf(65)>=0&&(w.P===9995||w.P===9901||w.P===9103)){warnOnce('probe','Циклы щупа показаны схематично: подход, касание и отвод по размерам из кода (расстояния поиска и зазоры условные)');probeRun(li,w.P,ms.length?ms[0]:undefined);continue;}
+    if(gs.indexOf(65)>=0||gs.indexOf(66)>=0||gs.indexOf(67)>=0){warnOnce('macro','Вызовы макросов G65 (кроме циклов щупа Haas P9995, Renishaw P9901, Hexagon P9103) в траектории не показаны');continue;}
     if(w.T!==undefined){st.tool=String(w.T);st.lenComp=false;st.lenRep=false;}
     if(w.S!==undefined)st.s=w.S;
     if(w.F!==undefined)st.feed=w.F;
@@ -9112,9 +9374,10 @@ function gcParse(code,opts){
         if(st.rel)addIssue('error','rel',li,pts.length-1,'В конце программы не отменён G91 (нужен G90)');
       }
     });
-    var skipMove=false,dwell=null,wcsLine=false;
+    var skipMove=false,dwell=null,wcsLine=false,g31=false;
     gs.forEach(function(g){
       if(g===0||g===1||g===2||g===3){st.motion=g;st.cycle=null;}
+      else if(g===31){g31=true;}
       else if(g===80)st.cycle=null;
       else if(g===81||g===82||g===83||g===73){st.cycle={g:g};}
       else if(g===84||g===85||(g>=74&&g<=89&&g!==80)){warnOnce('cyc'+g,'Цикл G'+g+' не показан');st.cycle=null;skipMove=true;}
@@ -9142,9 +9405,10 @@ function gcParse(code,opts){
     if(skipMove)continue;
     if(dwell!==null){if(dwell>0)hold(dwell,li);continue;}
     if(st.cycle){if(axisOn&&w[AL]!==undefined){push(st.x,st.y,st.z,true,li,0,st.rel?st.a+w[AL]:w[AL]);}if(w.X!==undefined||w.Y!==undefined)runCycle(li);continue;}
+    var savedMo=st.motion;if(g31){st.motion=1;st.probe=true;st.tcNext=true;warnOnce('probe','Циклы щупа показаны схематично: подход, касание и отвод по размерам из кода (расстояния поиска и зазоры условные)');}
     var isArc=(st.motion===2||st.motion===3)&&(w.I!==undefined||w.J!==undefined||w.R!==undefined);
     var hasA=axisOn&&w[AL]!==undefined;
-    if(w.X===undefined&&w.Y===undefined&&w.Z===undefined&&!isArc&&!hasA)continue;
+    if(w.X===undefined&&w.Y===undefined&&w.Z===undefined&&!isArc&&!hasA){st.motion=savedMo;st.probe=false;st.tcNext=false;continue;}
     var reps=(st.rel&&w.L>1)?Math.min(2000,Math.floor(w.L)):1;
     for(var rp=0;rp<reps;rp++){
       var sx=st.x,sy=st.y,sz=st.z;
@@ -9174,6 +9438,7 @@ function gcParse(code,opts){
         }
       }else push(nx,ny,nz,false,li,st.feed,na);
     }
+    st.motion=savedMo;st.probe=false;st.tcNext=false;
   }
   if(pts.length&&!sawEnd)addIssue('info','noend',pts[pts.length-1].line,pts.length-1,'В конце нет M30 или M2 (если это фрагмент — всё в порядке)');
   // Границы, участки одной фазы (быстрый ход / инструмент), первая и последняя точка каждой строки.
@@ -9188,8 +9453,8 @@ function gcParse(code,opts){
     if(lineFirst[p.line]===undefined){lineFirst[p.line]=i;lineOrder.push(p.line);}
     lineLast[p.line]=i;
     if(i>0){
-      var key=(p.rapid?'rapid':('t'+p.tool+'c'+(p.call||0)))+'|'+p.wi,g=groups[groups.length-1];
-      if(!g||g.key!==key){g={key:key,rapid:p.rapid,tool:p.tool,call:p.call||0,wi:p.wi,a:i-1,b:i};groups.push(g);}else g.b=i;
+      var key=(p.rapid?'rapid':(p.pr?'probe':('t'+p.tool+'c'+(p.call||0))))+'|'+p.wi,g=groups[groups.length-1];
+      if(!g||g.key!==key){g={key:key,rapid:p.rapid,probe:!!p.pr&&!p.rapid,tool:p.tool,call:p.call||0,wi:p.wi,a:i-1,b:i};groups.push(g);}else g.b=i;
     }
   });
   // Рабочая зона: габариты рабочих ходов вместе с нулём программы и небольшим запасом (без отводов на безопасную высоту).
@@ -9216,7 +9481,7 @@ function gcGroupMeta(){
   gc._runOf=ro;
 }
 function gcCallKey(p){return p.tool+'#'+(p.call||0);}
-function gcColor(g){if(g.rapid)return 'rgb(148,163,184)';var i=gc.tools.indexOf(g.tool);return GC_COLORS[(i<0?0:i)%GC_COLORS.length];}   // цвет зависит только от номера T: повторы одного T — тот же цвет
+function gcColor(g){if(g.rapid)return 'rgb(148,163,184)';if(g.probe)return '#fb7185';var i=gc.tools.indexOf(g.tool);return GC_COLORS[(i<0?0:i)%GC_COLORS.length];}   // цвет зависит только от номера T: повторы одного T — тот же цвет
 // Выбраны отдельные вызовы инструмента (долгое нажатие) — подсвечиваем только их диапазоны.
 function gcInSeg(a,b){
   var R=gc.toolSegRanges;if(gc.toolFilter==null||!R||!R.length)return true;
@@ -12276,6 +12541,8 @@ function gcDraw(){
       if(seen){ctx.save();ctx.strokeStyle=sg.rapid?'rgb(203,213,225)':gcColor(sg);ctx.lineWidth=sg.rapid?0.9:2;ctx.globalAlpha=sg.rapid?0.7:1;if(sg.rapid)ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(q0[0],q0[1]);ctx.lineTo(qc[0],qc[1]);ctx.stroke();ctx.restore();}
     }
   }
+  if(!hideIdle&&!gc.modelOnly){var tI=gc._touchIdx;if(!tI||tI.pts!==P){tI={pts:P,a:[]};for(var ti=0;ti<P.length;ti++)if(P[ti].tc)tI.a.push(ti);gc._touchIdx=tI;}
+    ctx.save();ctx.fillStyle='#34d399';ctx.strokeStyle='#0b121b';ctx.lineWidth=1.2;for(var tj=0;tj<tI.a.length&&tI.a[tj]<=upto;tj++){var tq=SP(P[tI.a[tj]].x,P[tI.a[tj]].y,P[tI.a[tj]].z);ctx.beginPath();ctx.arc(tq[0],tq[1],3.5,0,Math.PI*2);ctx.fill();ctx.stroke();}ctx.restore();}
   if(!hideIdle)gcShownIssues().slice(0,80).forEach(function(it){var q=P[it.idx];if(!q)return;var mk=SP(q.x,q.y,q.z);ctx.beginPath();ctx.arc(mk[0],mk[1],8,0,Math.PI*2);ctx.strokeStyle=it.sev==='error'?'#f87171':(it.sev==='warn'?'#fbbf24':'#60a5fa');ctx.lineWidth=2;ctx.stroke();});
   if(!gc.modelOnly&&!hideIdle){
   // ось шпинделя всегда машинная Z: в режиме «Вращение» деталь поворачивается под инструментом, в системе детали направление поворачивается обратно на угол A
@@ -12285,7 +12552,7 @@ function gcDraw(){
   gcDrawToolShape(ctx,S,tCtr,tDir,p0);
   var tLen=Math.max(spanX,spanY,spanZ,10)*.18,tp=S(tCtr[0],tCtr[1],tCtr[2]),te=S(tCtr[0]+tDir[0]*tLen,tCtr[1]+tDir[1]*tLen,tCtr[2]+tDir[2]*tLen);
   ctx.strokeStyle='#e4edf6';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(tp[0],tp[1]);ctx.lineTo(te[0],te[1]);ctx.stroke();
-  ctx.beginPath();ctx.arc(tp[0],tp[1],4.5,0,Math.PI*2);ctx.fillStyle='#ffffff';ctx.fill();ctx.strokeStyle='#0b121b';ctx.lineWidth=1.2;ctx.stroke();
+  ctx.beginPath();ctx.arc(tp[0],tp[1],p0.pr?5.5:4.5,0,Math.PI*2);ctx.fillStyle=p0.pr?(p0.tc?'#34d399':'#ef4444'):'#ffffff';ctx.fill();ctx.strokeStyle='#0b121b';ctx.lineWidth=1.2;ctx.stroke();   // щуп: белый корпус, кончик красный, на касании зелёный
   }
   ctx.restore();
   if(gc.model&&gc.model.mode==='solid'&&gc.model.tri&&gc.model.tri.length&&gcB.state!=='ready'){
@@ -14141,7 +14408,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.59',APP_DATE='18.12.2026';
+var APP_VERSION='v146.61',APP_DATE='20.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
