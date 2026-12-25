@@ -58,6 +58,11 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.66 | Claude Sonnet 5.5 | 22.12.2026 | Метчик: проверка оборотов — должно быть S100 (предупреждение, константа GC_TAP_RPM), в тексте подсказана подача S×шаг, например M8x1.25 → F125. Проверка подачи F = S × шаг осталась. Не проверено на iPhone.
+  v146.65 | Claude Sonnet 5.5 | 22.12.2026 | Метчик и сверло: проверки метчика привязаны к конкретному отверстию. Сверло для метчика берётся по резьбе из комментария (M8x1.25 → сверло около Ø6.75, допуск 0.6 мм), центровки, фаски и зенковки пропускаются, из нескольких подходящих берётся последнее перед метчиком. Если резьбы в комментарии нет — последнее сверло в этой точке. Нет подходящего по диаметру сверла — предупреждение с указанием нужного диаметра. Подача метчика и запас до дна считаются тоже от своего сверла. Не проверено на iPhone.
+  v146.64 | Claude Sonnet 5.5 | 21.12.2026 | Проверки программы: если замечаний нет, на окне просмотра на 5 секунд появляется зелёный бейдж «✓ Проверки пройдены»; по нажатию открывается список проверок, применимых к этой программе, с галочками. При замечаниях всё как раньше (янтарный бейдж «Замечания: N»). Бейдж снова показывается при изменении программы. Проверено в браузере (390 px), на iPhone не проверено.
+  v146.63 | Claude Sonnet 5.5 | 21.12.2026 | Проверки программы. Исправлено: заранее заданный T (без M6) больше не сбрасывает G43 и не даёт ложное «без G43»; шпиндель проверяется и в программе с циклами без единого M3/M4. Добавлено: H в G43 не равен T (предупреждение); рабочий ход до выбора G54–G59 (предупреждение); метчик G84/G74: глубже сверла (ошибка), запас до дна сверла менее 1 мм, нет сверления в точке, подача не равна S×шаг (шаг из названия M8x1.25 в комментарии); плоскость R цикла ниже верха заготовки (предупреждение); метчик G84/G74 теперь рисуется в траектории (схематично, реверс не показан). Не добавлено: проверка максимальных оборотов (нет предела станка) и M0 (нет правила). Не проверено на iPhone.
+  v146.62 | Claude Sonnet 5.5 | 21.12.2026 | Проверка программы: новая ошибка «Метчик глубже сверла» — G84/G74 с Z ниже самого глубокого сверла (G81/G82/G83/G73, без центровки) в той же точке и той же рабочей системе. Если сверло ушло ниже указанного низа заготовки (сквозное), не срабатывает. Читает исходник, так как циклы метчика в траектории не рисуются. Не проверено на iPhone.
   v146.61 | Claude Sonnet 5.5 | 20.12.2026 | 3D Viewer: показывает движение щупа. Циклы G65 Haas P9995, Renishaw P9901, Hexagon P9103 и ход G31 превращаются в путь: подход, касание, отвод. Путь щупа розовый, касания — зелёные точки, щуп белый с красным кончиком (на касании зелёным). Путь схематичный: расстояние поиска и зазор условные. Проверка шпинделя больше не путает M4 в G65 с оборотами. Не проверено на iPhone.
   v146.60 | Claude Sonnet 5.5 | 20.12.2026 | Обнуление: у каждого цикла объёмный значок-модель с анимацией (как в основной 3D-анимации: щуп белый, кончик красный, при касании зелёный; пути и геометрия те же). Без рамки, крупнее. Рисуется через WebGL с буфером глубины, без артефактов. «Что обнуляем» и кнопки типа точки в многоцелевом обнулении. Не проверено на iPhone.
   v146.59 | Claude Sonnet 5.5 | 18.12.2026 | Подпись инструмента после «Привести к единому виду»: комментарий «(ОПЕРАЦИЯ / ИНСТРУМЕНТ D50.0)» снова разбирается на инструмент и операцию — подпись как до приведения. Откат: ветка backup-v146-58-before-capsplit. iPhone не проверен.
@@ -1161,6 +1166,9 @@ button:disabled { opacity: .42; cursor: not-allowed; transform: none; }
   .gc-check-head h3{margin:0}
   .gc-issues-fold{flex:0 0 auto;min-height:30px;padding:3px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--muted);font-size:.7rem;font-weight:600;line-height:1}
   .gc-sum.gc-ok{color:#86efac}
+  .gc-pass-row{display:flex;gap:8px;align-items:baseline;padding:7px 0;border-bottom:1px solid #30333a;color:#dfe8f3;font-size:.78rem}
+  .gc-pass-row i{flex:0 0 auto;font-style:normal;font-size:.72rem;font-weight:700;color:#86efac}
+  .gc-pass-row:last-child{border-bottom:0}
   .gc-issue{display:flex;gap:9px;align-items:flex-start;width:100%;box-sizing:border-box;text-align:left;margin:6px 0 0;padding:9px 10px;border-radius:10px;border:1px solid #474747;background:#252525;color:#dfe8f3;font-size:.78rem;line-height:1.35;font-weight:500}
   .gc-issue i{flex:0 0 9px;height:9px;border-radius:50%;margin-top:4px}
   .gc-issue.sev-error i{background:#f87171}.gc-issue.sev-warn i{background:#fbbf24}.gc-issue.sev-info i{background:#4b90d0}
@@ -2478,6 +2486,7 @@ body[data-screen="gcodeView"]:not(.gc-fs-on):not(.ed-open) .bug-fab{display:none
 #gcodeView:not(.gc-fs) .cnc3d-stage{position:relative;flex:1 1 0;height:auto!important;min-height:180px;overflow:hidden;margin:0;border-radius:0;}
 #gcodeView:not(.gc-fs) #gcCanvas{width:100%;height:100%!important;min-height:0!important;border-radius:0;}
 #gcodeView:not(.gc-fs) .cnc3d-stage .gc-coords-line{position:absolute;left:10px;bottom:8px;top:auto;right:60px;z-index:3;margin:0!important;padding:0!important;pointer-events:none;white-space:normal;line-height:1.5;font-size:11.5px;text-shadow:0 1px 2px #000;}
+#gcodeView:not(.gc-fs) .lab-badge.on.ok{border-color:#4ade80;background:#0e1a12;color:#86efac;}
 #gcodeView:not(.gc-fs) .lab-badge.on{display:block;position:absolute;right:8px;top:8px;z-index:4;margin:0;min-height:32px;padding:0 12px;border:1px solid #d8b36a;border-radius:999px;background:#17130b;color:#d8b36a;font-size:12px;}
 #gcodeView:not(.gc-fs) .cnc3d-card > .gc-tools{position:static;flex:none;display:flex;gap:8px;margin:0;padding:8px 12px 0!important;}
 #gcodeView:not(.gc-fs) .cnc3d-card > .gc-tools button{flex:none;min-height:42px;min-width:58px;padding:0 14px;border-radius:10px;border:1px solid #30333a;background:transparent;color:#b1b5bd;font-size:14px;font-weight:600;box-shadow:none;}
@@ -3713,7 +3722,7 @@ body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));righ
     </div>
     <div class="cnc3d-status"><span id="gcStage"></span></div>
     <div class="gc-check" id="gcCheckBox" style="display:none">
-      <div class="gc-check-head"><h3>Замечания по программе</h3><button type="button" id="gcIssuesFold" class="gc-issues-fold" onclick="gcIssuesFoldAct()" aria-label="Скрыть и игнорировать все замечания">Скрыть все</button></div>
+      <div class="gc-check-head"><h3 id="gcCheckTitle">Замечания по программе</h3><button type="button" id="gcIssuesFold" class="gc-issues-fold" onclick="gcIssuesFoldAct()" aria-label="Скрыть и игнорировать все замечания">Скрыть все</button></div>
       <div id="gcSummary" class="gc-sum"></div>
       <div id="gcIssues"></div>
     </div>
@@ -9225,12 +9234,14 @@ function gcParse(code,opts){
   opts=opts||gcAxis;var axisOn=!!opts.on,rotV=opts.rot>0?opts.rot:3200,AL=opts.letter||'A';
   var rapidV=(typeof TIME_RAPID_MM_MIN!=='undefined'&&TIME_RAPID_MM_MIN>0)?TIME_RAPID_MM_MIN:5000;
   var src=String(code||'').split(/\r?\n/);
-  var st={x:0,y:0,z:0,a:0,known:false,motion:0,rel:false,feed:0,s:0,tool:'',call:0,cycle:null,g99:false,spOn:false,spRep:false,lenComp:false,lenRep:false,inCycle:false,wcs:'G54',probe:false,tcNext:false};
+  var st={x:0,y:0,z:0,a:0,known:false,motion:0,rel:false,feed:0,s:0,tool:'',call:0,cycle:null,g99:false,spOn:false,spRep:false,lenComp:false,lenRep:false,inCycle:false,wcs:'G54',wcsSet:false,wcsRep:false,toolAct:'',probe:false,tcNext:false};
   var wcsList=[];
   function wIdx(){var k=st.wcs,i=wcsList.indexOf(k);if(i<0){wcsList.push(k);i=wcsList.length-1;}return i;}
   var pts=[],t=0,warn={},w={},issues=[],seenI={},toolChanges=[],callLines=[0],sawEnd=false;
   // Проверку «шпиндель включён» делаем, только если в программе вообще есть M3/M4 (программа щупа идёт без шпинделя).
   var usesSpindle=String(code||'').toUpperCase().replace(/\([^)]*\)/g,'').split(/\r?\n/).some(function(l){return !/G\s*65/.test(l)&&/M\s*0?[34](?![0-9])/.test(l.replace(/;.*$/,''));});   // M4 внутри G65 Renishaw — не шпиндель
+  // v146.62: программа с циклами сверления/метчика, но без единого M3/M4 — шпиндель тоже нужен (щуп G31/G65 без шпинделя исключён)
+  if(!usesSpindle){var cu=String(code||'').toUpperCase().replace(/\([^)]*\)/g,'');if(/G\s*(73|74|8[1-9])(?![0-9])/.test(cu)&&!/G\s*(31|65)(?![0-9])/.test(cu))usesSpindle=true;}
   function addIssue(sev,kind,line,idx,msg){var k=kind+':'+line;if(seenI[k])return;seenI[k]=1;issues.push({sev:sev,kind:kind,line:line,idx:Math.max(0,idx),msg:msg});}
   function warnOnce(k,msg){if(!warn[k])warn[k]=msg;}
   // Точка пути. x,y,z — машинные (программные) координаты, a — угол поворотной оси.
@@ -9252,7 +9263,8 @@ function gcParse(code,opts){
         if(!rapid&&!st.probe){
           var boreOut=Math.abs(x-st.x)<1e-9&&Math.abs(y-st.y)<1e-9&&z>st.z+1e-9;   // v146.52: расточной резец после M05 выходит вверх по Z без вращения — это нормально
           if(usesSpindle&&!(st.spOn&&st.s>0)&&!st.spRep&&!boreOut){st.spRep=true;addIssue('error','spindle',li,pts.length,'Рабочий ход при выключенном шпинделе (нет M3/M4 или не задано S)');}
-          if(st.tool!==''&&!st.lenComp&&!st.lenRep){st.lenRep=true;addIssue('warn','len',li,pts.length,'Рабочий ход без G43 после смены инструмента T'+st.tool);}
+          if(!st.wcsSet&&!st.wcsRep&&!st.probe){st.wcsRep=true;addIssue('warn','nowcs',li,pts.length,'Рабочий ход до выбора рабочей системы (нет G54–G59 выше по программе)');}
+          if(st.tool!==''&&!st.lenComp&&!st.lenRep){st.lenRep=true;addIssue('warn','len',li,pts.length,'Рабочий ход без G43 после смены инструмента T'+(st.toolAct||st.tool));}
           if(!(v>0)){addIssue('error','nof',li,pts.length,'Рабочий ход без подачи F (в просмотре принято 1000 мм/мин)');v=1000;}
         }
         // Быстрый ход: линейная и угловая части идут одновременно, берём более долгую. Подача: градусы считаются как мм (так делает стойка).
@@ -9357,7 +9369,7 @@ function gcParse(code,opts){
     while((m=re.exec(raw))){var L=m[1],V=parseFloat(m[2]);if(L==='G')gs.push(V);else if(L==='M')ms.push(V);else w[L]=V;}
     if(gs.indexOf(65)>=0&&(w.P===9995||w.P===9901||w.P===9103)){warnOnce('probe','Циклы щупа показаны схематично: подход, касание и отвод по размерам из кода (расстояния поиска и зазоры условные)');probeRun(li,w.P,ms.length?ms[0]:undefined);continue;}
     if(gs.indexOf(65)>=0||gs.indexOf(66)>=0||gs.indexOf(67)>=0){warnOnce('macro','Вызовы макросов G65 (кроме циклов щупа Haas P9995, Renishaw P9901, Hexagon P9103) в траектории не показаны');continue;}
-    if(w.T!==undefined){st.tool=String(w.T);st.lenComp=false;st.lenRep=false;}
+    if(w.T!==undefined){st.tool=String(w.T);}   // v146.62: сброс G43 — только на M6 (T заранее не меняет действующий инструмент)
     if(w.S!==undefined)st.s=w.S;
     if(w.F!==undefined)st.feed=w.F;
     if(w[AL]!==undefined&&!axisOn)warnOnce('axisA','В программе есть ось '+AL+': поворот не показан — включите «Поворотная ось» под траекторией');
@@ -9367,7 +9379,7 @@ function gcParse(code,opts){
       if(mc===3||mc===4){st.spOn=true;st.spRep=false;}
       else if(mc===5)st.spOn=false;
       else if(mc===6){
-        toolChanges.push({line:li,z:st.known?st.z:null,idx:Math.max(0,pts.length-1)});st.call++;callLines[st.call]=li;
+        toolChanges.push({line:li,z:st.known?st.z:null,idx:Math.max(0,pts.length-1)});st.call++;callLines[st.call]=li;st.toolAct=st.tool;st.lenComp=false;st.lenRep=false;
         if(st.rel)addIssue('error','rel',li,pts.length-1,'Перед сменой инструмента не отменён G91 (нужен G90)');
       }else if(mc===30||mc===2||mc===99){
         sawEnd=true;
@@ -9379,20 +9391,20 @@ function gcParse(code,opts){
       if(g===0||g===1||g===2||g===3){st.motion=g;st.cycle=null;}
       else if(g===31){g31=true;}
       else if(g===80)st.cycle=null;
-      else if(g===81||g===82||g===83||g===73){st.cycle={g:g};}
+      else if(g===81||g===82||g===83||g===73||g===74||(g>=84&&g<85)){st.cycle={g:g};if(g===74||g>=84)warnOnce('tapdraw','Метчик G84/G74 показан схематично: ход вниз и назад, реверс шпинделя не показан');}
       else if(g===84||g===85||(g>=74&&g<=89&&g!==80)){warnOnce('cyc'+g,'Цикл G'+g+' не показан');st.cycle=null;skipMove=true;}
       else if(g===90)st.rel=false;
       else if(g===91)st.rel=true;
       else if(g===98)st.g99=false;
       else if(g===99)st.g99=true;
       else if(g===53||g===28||g===30||g===92||g===10||g===52)skipMove=true;
-      else if(g>=54&&g<=59&&g===Math.floor(g)){st.wcs='G'+g;wcsLine=true;}
-      else if(g===54.1){st.wcs='G54.1 P'+(w.P||1);wcsLine=true;}
-      else if(g===154){st.wcs='G154 P'+(w.P||1);wcsLine=true;}
-      else if(g>=110&&g<=129&&g===Math.floor(g)){st.wcs='G'+g;wcsLine=true;}
+      else if(g>=54&&g<=59&&g===Math.floor(g)){st.wcs='G'+g;wcsLine=true;st.wcsSet=true;}
+      else if(g===54.1){st.wcs='G54.1 P'+(w.P||1);wcsLine=true;st.wcsSet=true;}
+      else if(g===154){st.wcs='G154 P'+(w.P||1);wcsLine=true;st.wcsSet=true;}
+      else if(g>=110&&g<=129&&g===Math.floor(g)){st.wcs='G'+g;wcsLine=true;st.wcsSet=true;}
       else if(g===4)dwell=w.P!==undefined?w.P/1000:(w.X!==undefined?w.X:0);
       else if(g===18||g===19)warnOnce('plane','Плоскости G18/G19: дуги показаны прямыми');
-      else if(g===43){st.lenComp=true;st.lenRep=false;}
+      else if(g===43){st.lenComp=true;st.lenRep=false;var ta=st.toolAct||st.tool;if(w.H!==undefined&&ta!==''&&Number(w.H)!==Number(ta))addIssue('warn','hNeT',li,pts.length,'G43 H'+w.H+' при инструменте T'+ta+': номер H должен совпадать с T');}
       else if(g===49)st.lenComp=false;
       else if(g===41||g===42)warnOnce('comp','G41/G42: показана программная траектория без учёта D-корректора');
     });
@@ -12100,6 +12112,116 @@ function gcDrillShiftIssues(add,f2){
     }
   });
 }
+// v146.62: проверки циклов по исходнику — метчик (G84/G74) и плоскость R. Читаем текст, потому что нужны модальные Z/R/S/F и комментарии.
+var GC_TAP_RPM=100;   // v146.66: обороты метчика по правилу владельца: S100, подача = S × шаг
+function gcTapDepthIssues(add,f2,zBot,zTop,rot){
+  var src=String(gc.src||'').split(/\r?\n/),cyc=null,cz=null,cr=null,crLine=-1,rel=false,wcs='G54',tool='',toolLine=-1,holes=[],sv=0,fv=0,fpr=false,cms=[];
+  var NUM='([-+]?(?:\\d+\\.?\\d*|\\.\\d+))';
+  // комментарии операции: за 12 строк до строки T (CAM пишет их перед T) и до текущей строки
+  var winStart=0;
+  var winText=function(tl,upTo){var a=[];cms.forEach(function(c){if(c.line>=winStart&&c.line<=upTo)a.push(c.text);});return a.join(' ');};
+  for(var li=0;li<src.length;li++){
+    var rawL=String(src[li]||''),code=rawL.replace(/\([^)]*\)/g,'').replace(/;.*$/,'').toUpperCase();
+    var cmm=rawL.match(/\(([^)]*)\)/g);if(cmm)cms.push({line:li,text:cmm.join(' ').slice(0,300)});
+    if(!code.trim()||code.charAt(0)==='%')continue;
+    var tm=code.match(/T\s*(\d+)/);
+    if(tm&&!/G\s*65/.test(code)){
+      tool=tm[1];toolLine=li;
+      // комментарии этого инструмента: после последней строки с движением перед T (в CAM они стоят до T)
+      var wj=li-1;
+      for(;wj>=0&&wj>=li-12;wj--){var bc=String(src[wj]||'').replace(/\([^)]*\)/g,'').replace(/;.*$/,'').toUpperCase();if(/[XYZ]\s*[-+]?(?:\d|\.\d)/.test(bc)||/T\s*\d+/.test(bc))break;}
+      winStart=wj+1;
+    }
+    var sm=/(?:^|[^A-Z])S\s*(\d+(?:\.\d+)?)/.exec(code);if(sm)sv=Number(sm[1]);
+    var fm=/(?:^|[^A-Z])F\s*(\d+(?:\.\d+)?)/.exec(code);if(fm)fv=Number(fm[1]);
+    var gs=[],re=/G\s*([-+]?(?:\d+\.?\d*|\.\d+))/g,m;
+    while((m=re.exec(code)))gs.push(Number(m[1]));
+    gs.forEach(function(g){
+      if(g===80||g===0||g===1||g===2||g===3){cyc=null;cz=null;cr=null;}
+      else if(g===81||g===82||g===83||g===73){cyc={k:'drill',g:g};cz=null;cr=null;}
+      else if(g===74||(g>=84&&g<85)){cyc={k:'tap',g:g};cz=null;cr=null;}
+      else if(g===90)rel=false;
+      else if(g===91)rel=true;
+      else if(g===94)fpr=false;
+      else if(g===95)fpr=true;
+      else if(g>=54&&g<=59&&g===Math.floor(g)){wcs='G'+g;}
+      else if(g===54.1){var pm=code.match(/P\s*(\d+)/);wcs='G54.1 P'+(pm?pm[1]:'1');}
+      else if(g===154){var pm2=code.match(/P\s*(\d+)/);wcs='G154 P'+(pm2?pm2[1]:'1');}
+    });
+    if(!cyc||rel)continue;
+    var zm=new RegExp('(?:^|[^A-Z])Z\\s*'+NUM).exec(code),rm=new RegExp('(?:^|[^A-Z])R\\s*'+NUM).exec(code);
+    var xm=new RegExp('(?:^|[^A-Z])X\\s*'+NUM).exec(code),ym=new RegExp('(?:^|[^A-Z])Y\\s*'+NUM).exec(code);
+    if(zm)cz=Number(zm[1]);
+    if(rm){cr=Number(rm[1]);crLine=li;}
+    if(!xm&&!ym)continue;
+    if(cz===null)continue;
+    var wt=winText(toolLine<0?li:toolLine,li),hole={k:cyc.k,g:cyc.g,line:li,tool:tool,toolLine:toolLine,wcs:wcs,z:cz,r:cr,rLine:crLine,s:sv,f:fv,fpr:fpr,x:xm?Number(xm[1]):null,y:ym?Number(ym[1]):null,dia:null,skip:false,th:null};
+    if(cyc.k==='drill'){
+      var dm=/(?:^|[^A-ZА-ЯЁ0-9])(?:D|Ø|⌀|DIA|ДИА)\s*(\d+(?:[.,]\d+)?)/i.exec(wt);if(dm)hole.dia=Number(dm[1].replace(',','.'));
+      // центровка, фаска, зенковка — не сверло под резьбу
+      hole.skip=/CENTR|CENTROV|ЦЕНТР|SPOT|FASK|CHAMF|ФАСК|ЗЕНК|ZENK|COUNTERS|DEBUR/i.test(wt);
+    }else{
+      var tmm=/(?:^|[^A-ZА-ЯЁ0-9])M\s*(\d+(?:[.,]\d+)?)\s*[xх×*]\s*(\d+(?:[.,]\d+)?)/i.exec(wt);
+      if(tmm)hole.th={M:Number(tmm[1].replace(',','.')),p:Number(tmm[2].replace(',','.'))};
+    }
+    holes.push(hole);
+  }
+  // X/Y в цикле модальны: пропущенную ось берём из предыдущей точки той же системы
+  var lastXY={};
+  holes.forEach(function(h){var l=lastXY[h.wcs]||(lastXY[h.wcs]={x:0,y:0});if(h.x===null)h.x=l.x;if(h.y===null)h.y=l.y;l.x=h.x;l.y=h.y;});
+  var idxOf=function(line){for(var q=line;q<line+40;q++){if(gc.lineFirst&&gc.lineFirst[q]!==undefined)return gc.lineFirst[q];}return 0;};
+  var rSeen={},feedSeen={},speedSeen={};
+  holes.forEach(function(h){
+    // плоскость R ниже верха заготовки: быстрый подход уходит в материал (не для программ с вращением — там Z от оси)
+    if(!rot&&h.r!==null&&h.r<zTop-1e-6&&!rSeen[h.rLine]){
+      rSeen[h.rLine]=1;
+      add('warn','cycR',h.rLine,idxOf(h.rLine),'Цикл G'+h.g+(h.tool?' T'+h.tool:'')+': плоскость R'+f2(h.r)+' ниже верха заготовки (Z'+f2(zTop)+') — быстрый подход уйдёт в материал');
+    }
+  });
+  holes.forEach(function(t){
+    if(t.k!=='tap')return;
+    // сверло именно этого отверстия: та же точка и система, раньше метчика, не центровка/фаска
+    var cand=holes.filter(function(d){
+      return d.k==='drill'&&!d.skip&&d.wcs===t.wcs&&d.line<t.line&&Math.abs(d.x-t.x)<=0.02&&Math.abs(d.y-t.y)<=0.02;
+    });
+    var last=function(a){var r=null;a.forEach(function(d){if(!r||d.line>r.line)r=d;});return r;};
+    var deep=null,thName=t.th?(' M'+t.th.M+'x'+t.th.p):'',core=t.th?t.th.M-t.th.p:null;
+    if(core!==null){
+      // по диаметру: сверло ≈ диаметр резьбы минус шаг (допуск 0.6 мм); сверла без диаметра в комментарии — запасной вариант
+      var byD=cand.filter(function(d){return d.dia!==null&&Math.abs(d.dia-core)<=0.6;});
+      var noD=cand.filter(function(d){return d.dia===null;});
+      deep=last(byD)||last(noD);
+    }else deep=last(cand);
+    var tn='Метчик'+(t.tool?' T'+t.tool:'')+thName;
+    if(!deep){
+      var other=cand.filter(function(d){return d.dia!==null;}).map(function(d){return 'Ø'+d.dia;});
+      add('warn','tapNoDrill',t.line,idxOf(t.line),tn+' (X'+f2(t.x)+' Y'+f2(t.y)+'): '+(core!==null&&other.length?'нет сверла под эту резьбу (нужно около Ø'+f2(core)+', в точке есть '+other.join(', ')+')':'выше в программе нет сверления этого отверстия'));
+    }else{
+      // сквозное отверстие: сверло ушло ниже указанного низа заготовки — запас до дна не нужен
+      var thru=zBot!==null&&zBot!==undefined&&deep.z<=zBot+1e-6;
+      var dn='сверла'+(deep.tool?' T'+deep.tool:'')+(deep.dia!==null?' Ø'+deep.dia:'');
+      if(t.z<deep.z-0.01){
+        if(!thru)add('error','tapDeep',t.line,idxOf(t.line),tn+' (G'+t.g+' Z'+f2(t.z)+') заходит глубже '+dn+' (Z'+f2(deep.z)+', строка '+(deep.line+1)+') на '+f2(deep.z-t.z)+' мм — метчик упрётся в дно');
+      }else if(!thru&&t.z-deep.z<1){
+        add('warn','tapMargin',t.line,idxOf(t.line),tn+' (Z'+f2(t.z)+'): до дна '+dn+' (Z'+f2(deep.z)+') только '+f2(t.z-deep.z)+' мм — нужен запас хотя бы 2–3 шага резьбы');
+      }
+    }
+    // обороты метчика: S100
+    if(t.s!==GC_TAP_RPM&&!speedSeen[t.tool+'|'+t.s]){
+      speedSeen[t.tool+'|'+t.s]=1;
+      add('warn','tapSpeed',t.line,idxOf(t.line),tn+': обороты S'+(t.s>0?t.s:'не заданы')+', для метчика принято S'+GC_TAP_RPM+(t.th?' (подача F'+f2(GC_TAP_RPM*t.th.p)+')':''));
+    }
+    // подача метчика: F = S × шаг (G94) или F = шаг (G95)
+    var pitch=t.th?t.th.p:null;
+    if(pitch&&t.s>0&&t.f>0){
+      var exp=t.fpr?pitch:t.s*pitch,fk=t.tool+'|'+t.s+'|'+t.f+'|'+pitch;
+      if(Math.abs(t.f-exp)/exp>0.02&&!feedSeen[fk]){
+        feedSeen[fk]=1;
+        add('warn','tapFeed',t.line,idxOf(t.line),tn+': подача F'+f2(t.f)+' не равна '+(t.fpr?'шагу':'S×шаг')+' ('+(t.fpr?'':'S'+t.s+' × ')+pitch+' = '+f2(exp)+'); шаг взят из названия резьбы');
+      }
+    }
+  });
+}
 function gcRunChecks(){
   var zTop=gcNumField('gcTop',0),zBot=gcNumField('gcBot',null),P=gc.pts,issues=(gc.parseIssues||[]).slice(),seen={};
   issues.forEach(function(i){seen[i.kind+':'+i.line]=1;});
@@ -12108,6 +12230,7 @@ function gcRunChecks(){
   gcDrillShiftIssues(add,f2);
   // В программах с вращением оси A координата Z отсчитывается от оси, «верх заготовки Z0» там неизвестен — такие проверки пропускаем.
   var rot=false;for(var ri=0;ri<P.length;ri++){if(P[ri].a&&Math.abs(P[ri].a)>1e-6){rot=true;break;}}
+  gcTapDepthIssues(add,f2,zBot,zTop,rot);
   for(var i=1;i<P.length;i++){
     var a=P[i-1],b=P[i];
     // v142.12: проверки «G0 по XY ниже верха заготовки» (rapidXY) и «G0 вниз ниже верха» (rapidDown, v142.11) убраны по просьбе пользователя
@@ -12176,14 +12299,71 @@ function gcRestoreAllIssues(){
   gcDraw();
 }
 function gcIssuesFoldAct(){if(gcShownIssues().length)gcIgnoreAllIssues();else gcRestoreAllIssues();}   // v146.48: одна кнопка — «Скрыть все» / «Вернуть все»
+// v146.64: список проверок, применимых к этой программе (для зелёного «Проверки пройдены»)
+function gcChecksList(){
+  var src=String(gc.src||'').toUpperCase().replace(/\([^)]*\)/g,'').replace(/;.*$/gm,'');
+  var has=function(re){return re.test(src);};
+  var zBot=gcNumField('gcBot',null),rot=(gc.pts||[]).some(function(p){return p.a&&Math.abs(p.a)>1e-6;});
+  var cyc=has(/G\s*(73|81|82|83)(?![0-9])/),tap=has(/G\s*(74|84)(?![0-9])/),arc=has(/G\s*0*[23](?![0-9])/);
+  var defs=[
+    [1,'Шпиндель включён на рабочих ходах'],
+    [1,'Подача F задана на рабочих ходах'],
+    [1,'G43 после каждой смены инструмента'],
+    [1,'Номер H в G43 совпадает с T'],
+    [1,'Рабочая система выбрана до обработки'],
+    [1,'G91 отменён перед сменой инструмента и в конце'],
+    [!rot&&has(/G\s*0*43(?![0-9])/),'G43 Z не ниже верха заготовки'],
+    [arc,'Дуги: радиусы сходятся'],
+    [zBot!==null,'Рабочие ходы не ниже низа заготовки'],
+    [cyc||tap,'У циклов задана глубина Z'],
+    [(cyc||tap)&&!rot,'Плоскость R не ниже верха заготовки'],
+    [cyc,'Сверление не смещено относительно центровки'],
+    [cyc,'Центровок не больше сверлений'],
+    [tap,'Метчик не глубже сверла'],
+    [tap,'У метчика есть запас до дна сверла'],
+    [tap,'Перед метчиком есть сверление'],
+    [tap,'Подача метчика равна S × шаг'],
+    [tap,'Обороты метчика S'+GC_TAP_RPM]
+  ];
+  var kinds=[['spindle'],['nof'],['len'],['hNeT'],['nowcs'],['rel'],['g43low'],['arc','arcR'],['belowBottom'],['cz'],['cycR'],['drillShift'],['drillCount'],['tapDeep'],['tapMargin'],['tapNoDrill'],['tapFeed'],['tapSpeed']];
+  var bad={};(gc.issues||[]).forEach(function(i){if(i.sev!=='info')bad[i.kind]=1;});
+  var out=[];
+  defs.forEach(function(d,k){if(d[0]&&!kinds[k].some(function(x){return bad[x];}))out.push(d[1]);});
+  return out;
+}
+function gcPassReset(){gc._passSig=null;if(gc.passFlash){gc.passFlash=false;document.dispatchEvent(new Event('gc-pass-flash'));}clearTimeout(gc._passTm);}
+// зелёный бейдж «Проверки пройдены» виден 5 секунд, по нажатию открывается список
+function gcPassFlash(){
+  var sig=gcHash(String(gc.src||'')+'|'+gcNumField('gcTop',0)+'|'+gcNumField('gcBot',''));
+  if(gc._passSig===sig)return;
+  gc._passSig=sig;gc.passFlash=true;clearTimeout(gc._passTm);
+  gc._passTm=setTimeout(function(){gc.passFlash=false;document.dispatchEvent(new Event('gc-pass-flash'));},5000);
+  document.dispatchEvent(new Event('gc-pass-flash'));
+}
 function gcRenderIssues(){
   var box=document.getElementById('gcIssues'),sum=document.getElementById('gcSummary'),wrap=document.getElementById('gcCheckBox');if(!box||!sum)return;
   box.textContent='';
   var byLine=function(x,y){return (x.sev==='error'?0:1)-(y.sev==='error'?0:1)||x.line-y.line;};
   var list=gcShownIssues().sort(byLine),hid=gcHiddenIssues().sort(byLine);
-  if(wrap)wrap.style.display=(gc.pts.length&&(list.length||hid.length))?'':'none';
+  gc.passOk=false;
+  var passList=(gc.pts.length&&!list.length&&!hid.length)?gcChecksList():null;   // v146.64: замечаний нет — показываем список пройденных проверок
+  if(wrap)wrap.style.display=(gc.pts.length&&(list.length||hid.length||passList))?'':'none';
+  var ttl=document.getElementById('gcCheckTitle');if(ttl)ttl.textContent=passList?'Проверки программы':'Замечания по программе';
   var fold=document.getElementById('gcIssuesFold');if(fold){var back=!list.length&&hid.length;fold.style.display=(list.length||hid.length)?'':'none';fold.textContent=back?'Вернуть все':'Скрыть все';fold.setAttribute('aria-label',back?'Вернуть все скрытые замечания':'Скрыть и игнорировать все замечания');fold.removeAttribute('aria-expanded');}
-  if(!gc.pts.length||(!list.length&&!hid.length)){sum.textContent='';sum.className='gc-sum';return;}
+  if(!gc.pts.length||(!list.length&&!hid.length)){
+    if(passList&&passList.length){
+      gc.passOk=true;sum.className='gc-sum gc-ok';sum.textContent='✓ Проверки пройдены: '+passList.length;
+      passList.forEach(function(c){
+        var r=document.createElement('div');r.className='gc-pass-row';
+        var ck=document.createElement('i');ck.textContent='✓';ck.setAttribute('aria-hidden','true');
+        var tx=document.createElement('span');tx.textContent=c;
+        r.appendChild(ck);r.appendChild(tx);box.appendChild(r);
+      });
+      gcPassFlash();
+    }else{sum.textContent='';sum.className='gc-sum';gcPassReset();}
+    return;
+  }
+  gcPassReset();
   var cnt={error:0,warn:0};list.forEach(function(i){cnt[i.sev]++;});
   var parts=[];if(cnt.error)parts.push('ошибок: '+cnt.error);if(cnt.warn)parts.push('предупреждений: '+cnt.warn);
   sum.className='gc-sum';sum.textContent=parts.join(' · ');
@@ -14408,7 +14588,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.61',APP_DATE='20.12.2026';
+var APP_VERSION='v146.66',APP_DATE='22.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
@@ -15004,9 +15184,11 @@ if('serviceWorker' in navigator){
     function badgeDraw(){
       var box=$('gcCheckBox'),n=box&&box.style.display!=='none'?box.querySelectorAll('#gcIssues .gc-issue-row:not(.dim)').length:0;
       var h=0;try{h=box&&box.style.display!=='none'?gcHiddenIssues().length:0;}catch(e){}
-      badge.textContent=n>0?('Замечания: '+n+(h?' · скрыто '+h:'')):('Скрыто замечаний: '+h);   // v146.54: после «Скрыть все» бейдж не пропадает
-      badge.classList.toggle('on',n>0||h>0);
+      var okB=!n&&!h&&!!gc.passOk&&!!gc.passFlash;   // v146.64: замечаний нет — зелёный бейдж на 5 секунд
+      badge.textContent=okB?'✓ Проверки пройдены':(n>0?('Замечания: '+n+(h?' · скрыто '+h:'')):('Скрыто замечаний: '+h));   // v146.54: после «Скрыть все» бейдж не пропадает
+      badge.classList.toggle('on',n>0||h>0||okB);badge.classList.toggle('ok',okB);
     }
+    document.addEventListener('gc-pass-flash',badgeDraw);
     if($('gcCheckBox'))new MutationObserver(badgeDraw).observe($('gcCheckBox'),{childList:true,subtree:true,attributes:true,attributeFilter:['style']});
     if(window.ResizeObserver)new ResizeObserver(function(){under();if(root.classList.contains('active'))requestAnimationFrame(function(){gcDraw();});}).observe(stage);
 
