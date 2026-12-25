@@ -58,6 +58,7 @@ NOTES — ПРОЧТИ ЭТО ПЕРВЫМ (для любой нейросети
  - Устаревший Claude Doc про старый визуализатор — не решено, что делать.
 
 ЖУРНАЛ (новые записи — сверху)
+  v146.68 | Claude Sonnet 5.6 | 25.12.2026 | Фрезерование › Плоскость («По прямой», «Начертить»): фреза по центру / снаружи / внутри (у незамкнутой линии слева / справа), смещение считается в координатах. Не проверено на iPhone.
   v146.67 | Claude Sonnet 5.6 | 25.12.2026 | Своя цифровая клавиатура во всех числовых полях (вид iOS, клавиша «−»); кнопки знака убраны, минус виден перед числом
   v146.66 | Claude Sonnet 5.5 | 22.12.2026 | Метчик: проверка оборотов — должно быть S100 (предупреждение, константа GC_TAP_RPM), в тексте подсказана подача S×шаг, например M8x1.25 → F125. Проверка подачи F = S × шаг осталась. Не проверено на iPhone.
   v146.65 | Claude Sonnet 5.5 | 22.12.2026 | Метчик и сверло: проверки метчика привязаны к конкретному отверстию. Сверло для метчика берётся по резьбе из комментария (M8x1.25 → сверло около Ø6.75, допуск 0.6 мм), центровки, фаски и зенковки пропускаются, из нескольких подходящих берётся последнее перед метчиком. Если резьбы в комментарии нет — последнее сверло в этой точке. Нет подходящего по диаметру сверла — предупреждение с указанием нужного диаметра. Подача метчика и запас до дна считаются тоже от своего сверла. Не проверено на iPhone.
@@ -3280,6 +3281,10 @@ body[data-screen="home"] .bug-fab{top:calc(20px + env(safe-area-inset-top));righ
     <div class="grid2"><div class="field"><label>Номер T</label><input class="ios-large-input" type="text" id="f_t" value="" placeholder="например 1" inputmode="numeric"></div><div class="field"><label>Диаметр фрезы, мм</label><input class="ios-large-input" type="text" id="f_tool" value="" placeholder="например 50" inputmode="decimal"></div></div>
   </div>
   <div class="card" data-fp-only="path-any" hidden>
+    <div class="field"><label>Где идёт фреза относительно линии</label>
+      <div class="fp-modes" role="group" aria-label="Где идёт фреза"><button type="button" class="mode-choice active" data-fp-side="c">По центру</button><button type="button" class="mode-choice" data-fp-side="a">Снаружи</button><button type="button" class="mode-choice" data-fp-side="b">Внутри</button></div>
+      <p class="subtle-note" id="fp_side_note"></p>
+    </div>
     <div id="fp_points"></div>
     <div id="fp_preview"></div>
     <button type="button" class="btn btn-secondary" id="fp_draw">Начертить траекторию</button>
@@ -8037,6 +8042,143 @@ function fpArc(a, z, b) {
   var cx = (a[0] + z[0]) / 2 - dy / c * off, cy = (a[1] + z[1]) / 2 + dx / c * off;
   return { cx: cx, cy: cy, r: Math.hypot(a[0] - cx, a[1] - cy), a0: Math.atan2(a[1] - cy, a[0] - cx), sw: 4 * Math.atan(b) };
 }
+// Смещение на радиус фрезы: 'c' — по центру, 'a' — снаружи (у незамкнутой слева), 'b' — внутри (справа).
+var fpSide = 'c';
+function fpClosed(P) {
+  var a = P[0], z = P[P.length - 1];
+  return P.length > 2 && Math.hypot(a[0] - z[0], a[1] - z[1]) < 0.001;
+}
+function fpDist(q, e) {
+  function to(p) { return Math.hypot(q[0] - p[0], q[1] - p[1]); }
+  if (!e.arc) {
+    var dx = e.z[0] - e.a[0], dy = e.z[1] - e.a[1], L = dx * dx + dy * dy;
+    var t = L ? Math.max(0, Math.min(1, ((q[0] - e.a[0]) * dx + (q[1] - e.a[1]) * dy) / L)) : 0;
+    return to([e.a[0] + dx * t, e.a[1] + dy * t]);
+  }
+  var w = fpTurn(Math.atan2(e.a[1] - e.c[1], e.a[0] - e.c[0]), Math.atan2(q[1] - e.c[1], q[0] - e.c[0]), e.dir);
+  return w <= Math.abs(e.sw) ? Math.abs(to(e.c) - e.r) : Math.min(to(e.a), to(e.z));
+}
+// угол от a0 до a1 в сторону dir, 0…2π
+function fpTurn(a0, a1, dir) {
+  var w = ((a1 - a0) * dir) % (2 * Math.PI);
+  if (w < 0) w += 2 * Math.PI;
+  return w > 2 * Math.PI - 1e-6 ? 0 : w;
+}
+function fpElem(p, q) {
+  var a = [p[0], p[1]], z = [q[0], q[1]], b = q[2] || 0;
+  if (!b) {
+    var L = Math.hypot(z[0] - a[0], z[1] - a[1]), u = [(z[0] - a[0]) / L, (z[1] - a[1]) / L];
+    return { a: a, z: z, u: u };
+  }
+  var A = fpArc(a, z, b);
+  return { arc: true, a: a, z: z, c: [A.cx, A.cy], r: A.r, sw: A.sw, dir: b > 0 ? 1 : -1 };
+}
+function fpTan(e, p) {
+  if (!e.arc) return e.u;
+  return [-(p[1] - e.c[1]) / e.r * e.dir, (p[0] - e.c[0]) / e.r * e.dir];
+}
+function fpCross(e1, e2) {
+  if (!e1.arc && !e2.arc) {
+    var den = e1.u[0] * e2.u[1] - e1.u[1] * e2.u[0];
+    if (Math.abs(den) < 1e-9) return [];
+    var t = ((e2.a[0] - e1.a[0]) * e2.u[1] - (e2.a[1] - e1.a[1]) * e2.u[0]) / den;
+    return [[e1.a[0] + e1.u[0] * t, e1.a[1] + e1.u[1] * t]];
+  }
+  if (e1.arc && e2.arc) {
+    var dx = e2.c[0] - e1.c[0], dy = e2.c[1] - e1.c[1], d = Math.hypot(dx, dy);
+    if (d < 1e-9) return [];
+    var k = (e1.r * e1.r - e2.r * e2.r + d * d) / (2 * d), h2 = e1.r * e1.r - k * k;
+    if (h2 < -1e-6) return [];
+    var h = Math.sqrt(Math.max(0, h2)), mx = e1.c[0] + dx / d * k, my = e1.c[1] + dy / d * k;
+    return [[mx - dy / d * h, my + dx / d * h], [mx + dy / d * h, my - dx / d * h]];
+  }
+  var l = e1.arc ? e2 : e1, c = e1.arc ? e1 : e2;
+  var pr = (c.c[0] - l.a[0]) * l.u[0] + (c.c[1] - l.a[1]) * l.u[1];
+  var fx = l.a[0] + l.u[0] * pr, fy = l.a[1] + l.u[1] * pr, m2 = c.r * c.r - Math.pow(Math.hypot(fx - c.c[0], fy - c.c[1]), 2);
+  if (m2 < -1e-6) return [];
+  var m = Math.sqrt(Math.max(0, m2));
+  return [[fx + l.u[0] * m, fy + l.u[1] * m], [fx - l.u[0] * m, fy - l.u[1] * m]];
+}
+// Одна фигура чертежа → путь центра фрезы. null — фреза такого радиуса здесь не проходит.
+function fpOffsetFig(P, r, side) {
+  if (side === 'c') return P;
+  var closed = fpClosed(P), s = side === 'a' ? 1 : -1, i;
+  if (closed) {
+    var F = fpFlat(P), area = 0;
+    for (i = 1; i < F.length; i++) area += F[i - 1][0] * F[i][1] - F[i][0] * F[i - 1][1];
+    if ((area > 0) === (side === 'a')) s = -1; else s = 1;
+  }
+  var src = [], off = [];
+  for (i = 1; i < P.length; i++) {
+    if (Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) < 1e-6) continue;
+    src.push(fpElem(P[i - 1], P[i]));
+  }
+  if (!src.length) return null;
+  for (i = 0; i < src.length; i++) {
+    var e = src[i];
+    if (!e.arc) {
+      var nx = -e.u[1] * s * r, ny = e.u[0] * s * r;
+      off.push({ a: [e.a[0] + nx, e.a[1] + ny], z: [e.z[0] + nx, e.z[1] + ny], u: e.u });
+    } else {
+      var R = e.r - s * e.dir * r;
+      if (R < 0.001) return null;
+      var at = function (p) { return [e.c[0] + (p[0] - e.c[0]) / e.r * R, e.c[1] + (p[1] - e.c[1]) / e.r * R]; };
+      off.push({ arc: true, a: at(e.a), z: at(e.z), c: e.c, r: R, sw: e.sw, dir: e.dir });
+    }
+  }
+  var joins = [], n = off.length;
+  for (i = 0; i < (closed ? n : n - 1); i++) {
+    var j = (i + 1) % n, p = off[i], q = off[j], V = src[i].z;
+    if (Math.hypot(p.z[0] - q.a[0], p.z[1] - q.a[1]) < 0.0005) continue;
+    var t1 = fpTan(src[i], V), t2 = fpTan(src[j], V), cr = t1[0] * t2[1] - t1[1] * t2[0];
+    if (s * cr < -1e-9 || (Math.abs(cr) <= 1e-9 && t1[0] * t2[0] + t1[1] * t2[1] < 0)) {
+      // наружный угол: фреза обкатывает вершину дугой своего радиуса, угол остаётся острым
+      var w = fpTurn(Math.atan2(p.z[1] - V[1], p.z[0] - V[0]), Math.atan2(q.a[1] - V[1], q.a[0] - V[0]), -s);
+      joins[i] = { arc: true, a: p.z, z: q.a, c: V, r: r, sw: -s * w, dir: -s };
+    } else {
+      var mx = (p.z[0] + q.a[0]) / 2, my = (p.z[1] + q.a[1]) / 2;
+      var X = fpCross(p, q).sort(function (u, v) { return Math.hypot(u[0] - mx, u[1] - my) - Math.hypot(v[0] - mx, v[1] - my); })[0];
+      if (!X) return null;
+      p.z = X; q.a = X;
+    }
+  }
+  var all = [];
+  for (i = 0; i < n; i++) {
+    var o = off[i];
+    if (o.arc) {
+      var sw = fpTurn(Math.atan2(o.a[1] - o.c[1], o.a[0] - o.c[0]), Math.atan2(o.z[1] - o.c[1], o.z[0] - o.c[0]), o.dir);
+      if (sw > Math.abs(o.sw) + 1e-4) return null;
+      o.sw = sw * o.dir;
+    } else if ((o.z[0] - o.a[0]) * o.u[0] + (o.z[1] - o.a[1]) * o.u[1] < -1e-6) return null;
+    all.push(o);
+    if (joins[i]) all.push(joins[i]);
+  }
+  all = all.filter(function (o) { return Math.hypot(o.z[0] - o.a[0], o.z[1] - o.a[1]) >= 0.0005; });
+  if (!all.length) return null;
+  var out = [[all[0].a[0], all[0].a[1], 0, P[0][3] || 0]];
+  for (var k = 0; k < all.length; k++) {
+    var g = all[k];
+    out.push([g.z[0], g.z[1], g.arc ? Math.tan(g.sw / 4) : 0, 0]);
+    // проверка зареза: ни одна точка пути центра не ближе радиуса к контуру
+    for (var m = 0; m <= 48; m++) {
+      var pt;
+      if (g.arc) { var an = Math.atan2(g.a[1] - g.c[1], g.a[0] - g.c[0]) + g.sw * m / 48; pt = [g.c[0] + g.r * Math.cos(an), g.c[1] + g.r * Math.sin(an)]; }
+      else pt = [g.a[0] + (g.z[0] - g.a[0]) * m / 48, g.a[1] + (g.z[1] - g.a[1]) * m / 48];
+      for (i = 0; i < src.length; i++) if (fpDist(pt, src[i]) < r - 0.002) return null;
+    }
+  }
+  return out;
+}
+function fpSideLabels(P) {
+  var figs = fpFigs(P).filter(function (f) { return f.pts.length > 1; });
+  var closed = figs.filter(function (f) { return fpClosed(f.pts); }).length;
+  var t = !figs.length || closed === figs.length ? ['Снаружи', 'Внутри'] : !closed ? ['Слева', 'Справа'] : ['Снаружи / слева', 'Внутри / справа'];
+  var scr = document.getElementById('faceScreen');
+  scr.querySelector('[data-fp-side="a"]').textContent = t[0];
+  scr.querySelector('[data-fp-side="b"]').textContent = t[1];
+  document.getElementById('fp_side_note').textContent = fpSide === 'c' ? 'Линия — это путь центра фрезы.'
+    : 'Линия — это контур детали. Приложение само смещает фрезу на радиус, G41/G42 не нужны.' + (closed < figs.length ? ' Слева и справа — по ходу черчения.' : '');
+}
 // Четвёртое значение точки: 1 — с неё начинается новая фигура, реза от предыдущей точки нет.
 function fpFigs(P) {
   var out = [];
@@ -8074,16 +8216,19 @@ function fpRender() {
 function fpPreview() {
   var box = document.getElementById('fp_preview');
   var P = fpPts[fpMode].map(function (p) { return [fpNum(p.x, p.xNeg), fpNum(p.y, p.yNeg), p.b || 0, p.m || 0]; });
+  fpSideLabels(P.every(function (q) { return q[0] !== null && q[1] !== null; }) ? P : []);
   if (!P.length || P.some(function (q) { return q[0] === null || q[1] === null; })) { box.innerHTML = ''; return; }
-  var F = fpFlat(P);
+  var F = fpFlat(P), D = millNumber('f_tool'), C = [];
+  if (fpSide !== 'c' && D > 0) fpFigs(P).forEach(function (f) { var o = f.pts.length > 1 && fpOffsetFig(f.pts, D / 2, fpSide); if (o) { C.push(fpFlat(o)); F = F.concat(C[C.length - 1]); } });
   var xs = F.map(function (q) { return q[0]; }), ys = F.map(function (q) { return q[1]; });
   var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
   var W = 300, H = 200, pad = 28, k = Math.min((W - 2 * pad) / ((x1 - x0) || 1), (H - 2 * pad) / ((y1 - y0) || 1));
   function sc(q) { return [(W / 2 + (q[0] - (x0 + x1) / 2) * k).toFixed(1), (H / 2 - (q[1] - (y0 + y1) / 2) * k).toFixed(1)]; }
   var S = P.map(sc);
   box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Траектория, вид сверху">' + fpFigs(P).map(function (f) { return '<polyline points="' + fpFlat(f.pts).map(function (q) { return sc(q).join(','); }).join(' ') + '" fill="none" stroke="#4b90d0" stroke-width="2" stroke-linejoin="round"/>'; }).join('')
+    + C.map(function (c) { return '<polyline points="' + c.map(function (q) { return sc(q).join(','); }).join(' ') + '" fill="none" stroke="#70c7a2" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round"/>'; }).join('')
     + S.map(function (q, i) { return '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="11" fill="#e8e9eb"/><text x="' + q[0] + '" y="' + q[1] + '" dy="4" text-anchor="middle" font-size="12" font-weight="700" fill="#101114">' + (i + 1) + '</text>'; }).join('')
-    + '</svg><p class="subtle-note" style="text-align:center">Вид сверху: X вправо, Y вверх</p>';
+    + '</svg><p class="subtle-note" style="text-align:center">Вид сверху: X вправо, Y вверх' + (C.length ? '. Пунктир — центр фрезы' : '') + '</p>';
 }
 (function fpBind() {
   var scr = document.getElementById('faceScreen');
@@ -8091,6 +8236,12 @@ function fpPreview() {
     var b = e.target.closest('button'); if (!b) return;
     if (b.dataset.fpMode) return fpSetMode(b.dataset.fpMode);
     if (b.dataset.fpPlunge) return fpSetPlunge(b.dataset.fpPlunge);
+    if (b.dataset.fpSide) {
+      fpSide = b.dataset.fpSide;
+      scr.querySelectorAll('[data-fp-side]').forEach(function (x) { x.classList.toggle('active', x === b); });
+      document.getElementById('f_msg').textContent = '';
+      return fpPreview();
+    }
     if (b.id === 'fp_draw') return fpDrawOpen();
     if (b.dataset.fpSign) { b.classList.toggle('active'); b.textContent = b.classList.contains('active') ? '−' : '+'; return; }
     if (b.dataset.fpK) {
@@ -8101,6 +8252,7 @@ function fpPreview() {
   });
   scr.addEventListener('input', function (e) {
     var t = e.target;
+    if (t.id === 'f_tool' && fpMode !== 'zig') fpPreview();
     if (t.dataset && t.dataset.fpK) { fpPts[fpMode][+t.dataset.fpPt][t.dataset.fpK] = t.value; fpPreview(); }
   });
   function sum() {
@@ -8155,9 +8307,16 @@ function generatePath() {
 
   var zs = [z1], n = Math.ceil((z1 - z2) / step - 1e-9);
   for (var k = 1; k <= n; k++) zs.push(Math.max(z2, z1 - k * step));
+  var bad = 0;
+  figs.forEach(function (f, i) {
+    var o = fpOffsetFig(f.pts, tool / 2, fpSide);
+    if (o) f.pts = o; else if (!bad) bad = i + 1;
+  });
+  if (bad) return fail('Фреза Ø' + fmt(tool) + ' не проходит ' + (figs.length > 1 ? 'в фигуре ' + bad : 'по этому контуру') + ': уменьшите диаметр или измените сторону');
   var wcs = document.getElementById('f_wcs').value;
   var lines = [];
   lines.push('(' + (fpMode === 'line' ? 'PO PRJAMOJ' : 'PO TRAEKTORII') + ')');
+  if (fpSide !== 'c') lines.push('(KONTUR SO SMESHCHENIEM NA RADIUS FREZY)');
   lines.push('T' + t + ' M06;');
   lines.push('G0 G90 ' + wcs + (a === null ? '' : ' A' + dot(a)) + ';');
   lines.push('G43 Z' + dot(safe) + ' H' + t + ';');
@@ -8270,7 +8429,7 @@ function fpDrawOpen() {
   var ov = document.getElementById('fpDraw');
   if (!ov) {
     ov = document.createElement('div'); ov.id = 'fpDraw';
-    ov.innerHTML = '<div class="fpd-top"><button type="button" data-a="cancel">Отмена</button><span>Путь центра фрезы</span><button type="button" data-a="done" class="go">Готово</button></div>'
+    ov.innerHTML = '<div class="fpd-top"><button type="button" data-a="cancel">Отмена</button><span class="fpd-title"></span><button type="button" data-a="done" class="go">Готово</button></div>'
       + '<svg></svg><p class="fpd-hint"></p>'
       + '<div class="fpd-bot"><button type="button" data-a="fig">+ Фигура</button><button type="button" data-a="center">Центр</button><button type="button" data-a="undo">↶ Назад</button><button type="button" data-a="clear">Очистить</button><button type="button" data-a="fit">Вписать</button></div>'
       + '<div class="fpd-sheet" hidden><div class="fpd-card"></div></div>';
@@ -8280,6 +8439,7 @@ function fpDrawOpen() {
   var pts = fpPts.path.map(function (p) { return [fpNum(p.x, p.xNeg), fpNum(p.y, p.yNeg), p.b || 0, p.m || 0]; });
   fpD = { ov: ov, svg: ov.querySelector('svg'), pts: pts, hist: [], s: 1, cx: 0, cy: 0, ptr: {}, stroke: null };
   ov.classList.add('on');
+  ov.querySelector('.fpd-title').textContent = fpSide === 'c' ? 'Путь центра фрезы' : 'Контур детали';
   ov.querySelector('.fpd-sheet').hidden = true;
   fpDrawFit();
 }
@@ -8508,7 +8668,10 @@ function fpDrawPaint() {
   figs.forEach(function (f) {
     if (f.pts.length < 2) return;
     var line = fpFlat(f.pts).map(function (v) { var p = fpToScr(v); return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
-    if (D > 0) h.push('<polyline points="' + line + '" fill="none" stroke="#4b90d0" stroke-opacity=".18" stroke-width="' + (D * fpD.s) + '" stroke-linejoin="round" stroke-linecap="round"/>');
+    var off = D > 0 && fpSide !== 'c' ? fpOffsetFig(f.pts, D / 2, fpSide) : null;
+    var cl = off ? fpFlat(off).map(function (v) { var p = fpToScr(v); return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') : '';
+    if (off) h.push('<polyline points="' + cl + '" fill="none" stroke="#4b90d0" stroke-opacity=".18" stroke-width="' + (D * fpD.s) + '" stroke-linejoin="round" stroke-linecap="round"/><polyline points="' + cl + '" fill="none" stroke="#70c7a2" stroke-width="2" stroke-dasharray="5 4"/>');
+    else if (D > 0 && fpSide === 'c') h.push('<polyline points="' + line + '" fill="none" stroke="#4b90d0" stroke-opacity=".18" stroke-width="' + (D * fpD.s) + '" stroke-linejoin="round" stroke-linecap="round"/>');
     h.push('<polyline points="' + line + '" fill="none" stroke="#4b90d0" stroke-width="2" stroke-linejoin="round"/>');
   });
   fpSnapTargets().forEach(function (c) {
@@ -14589,7 +14752,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{gcBjsLoad();
   </div>
 </div>
 <script>
-var APP_VERSION='v146.67',APP_DATE='25.12.2026';
+var APP_VERSION='v146.68',APP_DATE='25.12.2026';
 var BUG_KEY='cncBugs_v1',BUG_N='cncBugN',bugOpenCtx=null,bugCurType='баг';
 var BUG_SCREENS={obMachine:'Обнуление: станок',obOp:'Обнуление: операция',partsScreen:'Документы › Детали',partScreen:'Документы › Карточка детали',home:'Главный экран',probeSelect:'Обнуление',renCycleAxis:'Обнуление: цикл Renishaw',probeParams:'Обнуление: параметры',probeResult:'Обнуление: результат',progHeader:'Шапка программы',progPoints:'Точки обнуления',millHeader:'Фрезерование: отверстия',millPoints:'Отверстия',millResult:'Программа фрезеровки',progResult:'Готовый код',millMenu:'Фрезерование',faceScreen:'Торцевание',faceResult:'Торцевание: результат',drillScreen:'Сверление',drillProgResult:'Сверление: результат',editor:'Редактор программы',schedule:'График работы',gcodeView:'Просмотр (3D Viewer)',histView:'История',memoryScreen:'Память',drawings:'Документы',drawingDocs:'Чертежи',programDocs:'Программы',modelDocs:'Модели',reference:'Справочник'};
 function bugLoad(){try{var a=JSON.parse(localStorage.getItem(BUG_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
