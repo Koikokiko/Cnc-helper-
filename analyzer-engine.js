@@ -98,7 +98,7 @@ export function detectMeshHoles(mesh) {
   for(let axis=0;axis<3;axis++){
     if(spans[axis] <= 0) continue;
     const a=(axis+1)%3,b=(axis+2)%3;
-    for(const fraction of [.2,.35,.5,.65,.8]){
+    for(const fraction of [.03,.07,.2,.35,.5,.65,.8,.93,.97]){
       const level=mesh.min[axis]+spans[axis]*fraction;
       const eps=Math.max(spans[axis],spans[a],spans[b])*1e-6;
       const loops=loopsFromSegments(sectionSegments(mesh.triangles,axis,level,eps),eps*4);
@@ -109,7 +109,7 @@ export function detectMeshHoles(mesh) {
         if(!contained) continue;
         const center=[0,0,0];center[axis]=level;center[a]=c.fit.center[0];center[b]=c.fit.center[1];
         const key=axis+":"+center.map(v=>Math.round(v*1000)).join(":")+":"+Math.round(c.fit.radius*1000);
-        if(!holes.some(h=>h.key===key)) holes.push({key,axis:axes[axis],center,radius:c.fit.radius,diameter:c.fit.radius*2,section:Math.round(fraction*100),circularityError:c.fit.error});
+        if(!holes.some(h=>h.key===key)) holes.push({key,axis:axes[axis],center,radius:c.fit.radius,diameter:c.fit.radius*2,section:Math.round(fraction*100),fraction,circularityError:c.fit.error});
       }
     }
   }
