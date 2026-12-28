@@ -118,26 +118,26 @@ function comparePDF(holes){
  const circles=state.pdfVectors?.circles||[];
  if(!circles.length)return"PDF ↔ NC: векторные окружности-кандидаты не найдены.";
  if(!holes.length)return"PDF ↔ NC: точки циклов сверления в программе не найдены.";
- if(!$("pdfSameOrigin").checked)return"PDF ↔ NC НЕ ПРОВЕРЕНО: подтвердите общую систему координат после калибровки.";
+ if(! $("pdfSameOrigin").checked)return"PDF ↔ NC НЕ ПРОВЕРЕНО: подтвердите общую систему координат после калибровки.";
  if(state.program?.unsafe)return"PDF ↔ NC ЗАБЛОКИРОВАНО: программа содержит неподдерживаемые координатные команды или макросы.";
  const cal=pdfCalibration();if(cal.error)return"PDF ↔ NC НЕ ПРОВЕРЕНО: "+cal.error;
  const angle=Number($("pdfAngle").value||0)*Math.PI/180,ox=Number($("pdfX").value||0),oy=Number($("pdfY").value||0);
  if(![angle,ox,oy].every(Number.isFinite))return"PDF ↔ NC: проверьте поворот и смещения.";
- const source=circles.filter(c=>c.page===cal.page);
+ const source=circles.map((c,i)=>({...c,index:i})).filter(c=>c.page===cal.page);
  const mapped=source.map(c=>{const x=c.x*cal.scale,y=c.y*cal.scale;return{x:x*Math.cos(angle)-y*Math.sin(angle)+ox,y:x*Math.sin(angle)+y*Math.cos(angle)+oy};});
- const result=matchUniquePoints(mapped,holes,cal.tol,(a,b)=>Math.hypot(a.x-b.x,a.y-b.y));
- return"PDF ↔ NC · страница "+cal.page+"\\nКандидатов на странице: "+mapped.length+"\\nТочек сверления NC: "+holes.length+"\\nОднозначных совпадений центров XY: "+result.pairs.length+"\\nНеоднозначных окружностей PDF: "+result.ambiguousLeft.length+"\\nНеоднозначных точек NC: "+result.ambiguousRight.length+"\\nТочек NC без пары: "+result.unmatchedRight.length+"\\nОкружностей PDF без пары: "+result.unmatchedLeft.length+"\\nРасчётный масштаб: "+cal.scale.toFixed(6)+" мм/pt\\nПоворот: "+$("pdfAngle").value+"°; смещение X/Y: "+ox+" / "+oy+" мм; допуск: "+cal.tol+" мм.\\n\\n"+(result.ambiguousLeft.length||result.ambiguousRight.length?"ВНИМАНИЕ: несколько возможных пар в пределах допуска. Они не засчитываются как совпадение; проверьте вручную.\\n":"")+"Только геометрическое совпадение центров. Не подтверждает диаметр, глубину, технологию или безопасность программы.";
+ const unused=new Set(mapped.map((_,i)=>i));let matches=0;
+ for(const h of holes){let best=-1,dist=Infinity;mapped.forEach((c,i)=>{if(!unused.has(i))return;const d=Math.hypot(c.x-h.x,c.y-h.y);if(d<dist){dist=d;best=i;}});if(best>=0&&dist<=cal.tol){matches++;unused.delete(best);}}
+ return"PDF ↔ NC · страница "+cal.page+"\nКандидатов на странице: "+mapped.length+"\nТочек сверления NC: "+holes.length+"\nСовпадений центров XY: "+matches+"\nТочек NC без пары: "+(holes.length-matches)+"\nОкружностей PDF без пары: "+unused.size+"\nРасчётный масштаб: "+cal.scale.toFixed(6)+" мм/pt\nПоворот: "+$("pdfAngle").value+"°; смещение X/Y: "+ox+" / "+oy+" мм; допуск: "+cal.tol+" мм.\n\nТолько геометрическое совпадение центров. Не подтверждает диаметр, глубину, технологию или безопасность программы.";
 }
 function compareCenterDrill(holes){
  const centers=holes.filter(h=>h.cycle==="G81"),drills=holes.filter(h=>h.cycle==="G83");
  if(!centers.length||!drills.length)return"Проверка G81 ↔ G83: недостаточно данных (нужны оба цикла).";
- const tol=Number($("mapTol").value)||0.01;
- const result=matchUniquePoints(centers,drills,tol,(a,b)=>Math.hypot(a.x-b.x,a.y-b.y));
- return"Проверка центровки G81 и сверления G83 (допуск "+tol+" мм):\\nОднозначно совпавших пар: "+result.pairs.length+"\\nНеоднозначных точек G81: "+result.ambiguousLeft.length+"\\nНеоднозначных точек G83: "+result.ambiguousRight.length+"\\nТочек G81 без пары: "+result.unmatchedLeft.length+"\\nТочек G83 без пары: "+result.unmatchedRight.length+
- (result.unmatchedLeft.length?"\\n\\nG81 без пары: "+result.unmatchedLeft.map(i=>{const h=centers[i];return"N"+h.line+" X"+fmt(h.x)+" Y"+fmt(h.y)}).join("; "):"")+
- (result.unmatchedRight.length?"\\nG83 без пары: "+result.unmatchedRight.map(i=>{const h=drills[i];return"N"+h.line+" X"+fmt(h.x)+" Y"+fmt(h.y)}).join("; "):"")+
- (result.ambiguousLeft.length||result.ambiguousRight.length?"\\n\\nВНИМАНИЕ: несколько точек находятся в пределах допуска. Они не засчитываются как подтверждённая центровка/сверление. Требуется ручная проверка.":"")+
- "\\n\\nСравниваются только координаты XY. Разный порядок точек допускается. Геометрическая близость не подтверждает технологическую правильность.";
+ const tol=Number($("mapTol").value)||0.01,unused=new Set(drills.map((_,i)=>i)),pairs=[],missing=[];
+ for(const c of centers){let best=-1,dist=Infinity;drills.forEach((d,i)=>{if(!unused.has(i))return;const v=Math.hypot(c.x-d.x,c.y-d.y);if(v<dist){dist=v;best=i;}});if(best>=0&&dist<=tol){unused.delete(best);pairs.push({c,d:drills[best],dist});}else missing.push(c);}
+ return"Проверка центровки G81 и сверления G83 (допуск "+tol+" мм):\\nСовпавших пар: "+pairs.length+"\\nТочек G81 без сверления G83: "+missing.length+"\\nТочек G83 без центровки G81: "+unused.size+
+ (missing.length?"\\n\\nG81 без пары: "+missing.map(h=>"N"+h.line+" X"+fmt(h.x)+" Y"+fmt(h.y)).join("; "):"")+
+ (unused.size?"\\nG83 без пары: "+[...unused].map(i=>{const h=drills[i];return"N"+h.line+" X"+fmt(h.x)+" Y"+fmt(h.y)}).join("; "):"")+
+ "\\n\\nСравниваются только координаты XY. Разный порядок точек допускается. Повторные отверстия/проходы требуют ручной проверки.";
 }
 function pdfTransformPoint(m,x,y){return{x:m[0]*x+m[2]*y+m[4],y:m[1]*x+m[3]*y+m[5]};}
 function pdfMultiply(a,b){return[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];}
@@ -272,15 +272,7 @@ function matchUniquePoints(left,right,tol,distance){
  const candidatesLeft=left.map(a=>right.map((b,j)=>({j,d:distance(a,b)})).filter(x=>x.d<=tol));
  const candidatesRight=right.map((b,j)=>left.map((a,i)=>({i,d:distance(a,b)})).filter(x=>x.d<=tol));
  const pairs=[],ambiguousLeft=new Set(),ambiguousRight=new Set(),usedRight=new Set();
- for(let i=0;i<left.length;i++){
-  const c=candidatesLeft[i];
-  if(c.length>1){ambiguousLeft.add(i);c.forEach(x=>ambiguousRight.add(x.j));continue;}
-  if(c.length===1){
-   const j=c[0].j;
-   if(candidatesRight[j].length>1){ambiguousLeft.add(i);candidatesRight[j].forEach(x=>ambiguousLeft.add(x.i));ambiguousRight.add(j);continue;}
-   if(!usedRight.has(j)){pairs.push({i,j,distance:c[0].d});usedRight.add(j);}
-  }
- }
+ for(let i=0;i<left.length;i++){const c=candidatesLeft[i];if(c.length>1){ambiguousLeft.add(i);c.forEach(x=>ambiguousRight.add(x.j));continue;}if(c.length===1){const j=c[0].j;if(candidatesRight[j].length>1){ambiguousLeft.add(i);candidatesRight[j].forEach(x=>ambiguousLeft.add(x.i));ambiguousRight.add(j);continue;}if(!usedRight.has(j)){pairs.push({i,j,distance:c[0].d});usedRight.add(j);}}}
  for(let j=0;j<right.length;j++)if(candidatesRight[j].length>1){ambiguousRight.add(j);candidatesRight[j].forEach(x=>ambiguousLeft.add(x.i));}
  return{pairs,ambiguousLeft:[...ambiguousLeft],ambiguousRight:[...ambiguousRight],unmatchedLeft:left.map((_,i)=>i).filter(i=>!pairs.some(p=>p.i===i)&&!ambiguousLeft.has(i)),unmatchedRight:right.map((_,j)=>j).filter(j=>!usedRight.has(j)&&!ambiguousRight.has(j))};
 }
@@ -299,4 +291,7 @@ function compare(circles,holes){
  const mapped=circles.map(c=>{const x=c.x*unit,y=c.y*unit;return{x:x*Math.cos(angle)-y*Math.sin(angle)+ox,y:x*Math.sin(angle)+y*Math.cos(angle)+oy};});
  const result=matchUniquePoints(mapped,holes,tol,(a,b)=>Math.hypot(a.x-b.x,a.y-b.y));
  return"DXF окружностей: "+circles.length+"\\nТочек сверления: "+holes.length+"\\nОднозначных совпадений XY: "+result.pairs.length+"\\nНеоднозначных окружностей DXF: "+result.ambiguousLeft.length+"\\nНеоднозначных точек NC: "+result.ambiguousRight.length+"\\nТочек NC без пары: "+result.unmatchedRight.length+"\\nОкружностей без пары: "+result.unmatchedLeft.length+"\\nПоворот DXF: "+$("mapAngle").value+"°; смещение: X "+ox+" / Y "+oy+" мм; допуск: "+tol+" мм.\\n\\n"+(result.ambiguousLeft.length||result.ambiguousRight.length?"ВНИМАНИЕ: в пределах допуска найдено несколько возможных пар. Эти элементы не засчитываются как совпадение; проверьте базу, допуск и геометрию вручную.\\n":"")+(state.program.warnings.length?"ПРЕДУПРЕЖДЕНИЯ NC:\\n"+state.program.warnings.join("\\n")+"\\n":"")+"Результат — только совпадение центров XY. Диаметры, глубины, G54 фактические значения и геометрия STL не проверяются. Не является подтверждением корректности программы.";
-}>
+}
+
+$("analyze").addEventListener("click",analyze);$("modelUnits").addEventListener("change",()=>{if(state.model&&state.model.name.toLowerCase().endsWith(".stl"))loadModel(state.model);});$("ncUnits").addEventListener("change",()=>{if(state.nc)loadNC(state.nc);});$("dxfUnits").addEventListener("change",()=>{if(state.drawing)loadDrawing(state.drawing);});["mapAngle","mapX","mapY","mapTol","sameOrigin","modelSameOrigin","pdfPage","pdfPointA","pdfPointB","pdfKnownDistance","pdfAngle","pdfX","pdfY","pdfSameOrigin"].forEach(id=>$(id).addEventListener("change",()=>{if(!$("report").hidden)analyze();}));$("pdfPage").addEventListener("change",renderPdfCalibration);$("clear").addEventListener("click",()=>{["modelFile","ncFile","drawingFile"].forEach(id=>$(id).value="");["modelName","ncName","drawingName"].forEach(id=>$(id).textContent="Файл не выбран");state.model=state.nc=state.drawing=state.stl=state.program=state.dxf=null;$("modelUnits").disabled=false;state.stepMeshes=null;state.pdfText="";state.pdfDimensions=[];state.pdfVectors={paths:0,circles:[],segments:0};renderPdfCalibration();if(state.viewer){state.viewer.dispose();state.viewer=null;}$("report").hidden=true;$("status").textContent="Загрузите файлы."; $("analyze").disabled=true;$("modelInfo").textContent="Выберите единицы STL.";$("ncInfo").textContent="Программа ещё не загружена.";$("drawingInfo").textContent="DWG и сканы пока не распознаются.";renderModel();});
+</script></body></html>
