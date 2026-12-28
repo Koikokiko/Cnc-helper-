@@ -115,6 +115,34 @@ export function detectMeshHoles(mesh) {
   }
   return holes;
 }
+
+export function analyzeSectionTopology(mesh) {
+  const axes=["X","Y","Z"], fractions=[.03,.07,.2,.35,.5,.65,.8,.93,.97], report=[];
+  for(let axis=0;axis<3;axis++){
+    if(mesh.size[axis]<=0)continue;
+    for(const fraction of fractions){
+      const level=mesh.min[axis]+mesh.size[axis]*fraction;
+      const eps=Math.max(...mesh.size)*1e-6;
+      const segments=sectionSegments(mesh.triangles,axis,level,eps);
+      if(!segments.length)continue;
+      const nodes=[],edges=[];
+      const nodeFor=p=>{
+        let i=nodes.findIndex(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<=eps*4);
+        if(i<0){i=nodes.length;nodes.push(p);}
+        return i;
+      };
+      for(const segment of segments)edges.push([nodeFor(segment[0]),nodeFor(segment[1])]);
+      const degree=nodes.map(()=>0);
+      for(const edge of edges){degree[edge[0]]++;degree[edge[1]]++;}
+      const loops=loopsFromSegments(segments,eps*4);
+      const circular=loops.filter(points=>points.length>=10&&circleFit(points).error<.025).length;
+      const endpoints=degree.filter(d=>d===1).length;
+      const branches=degree.filter(d=>d>2).length;
+      report.push({axis:axes[axis],fraction,segments:segments.length,closedContours:loops.length,circularContours:circular,openEndpoints:endpoints,branchNodes:branches});
+    }
+  }
+  return report;
+}
 export function analyzeSTL(buffer) {
   const mesh=parseSTLMesh(buffer);
   const holes=detectMeshHoles(mesh);
