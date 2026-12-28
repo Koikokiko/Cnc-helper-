@@ -118,6 +118,6 @@ export function detectMeshHoles(mesh) {
 export function analyzeSTL(buffer) {
   const mesh=parseSTLMesh(buffer);
   const holes=detectMeshHoles(mesh);
-  return { triangleCount:mesh.triangles.length,min:mesh.min,max:mesh.max,size:mesh.size,holes,
+  return { triangleCount:mesh.triangles.length,triangles:mesh.triangles.length,min:mesh.min,max:mesh.max,size:mesh.size,holes,
     note:"Поиск выполняется по замкнутым круговым контурам сечений сетки вдоль X/Y/Z. Наклонные, конические, резьбовые, пересекающиеся и неполные отверстия могут быть пропущены; результаты требуют проверки." };
 }
