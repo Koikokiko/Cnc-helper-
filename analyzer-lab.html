@@ -290,7 +290,19 @@ function compareModel(circles){
  const stepText=stepped.length?"\nВОЗМОЖНЫЕ СТУПЕНЧАТЫЕ КОАКСИАЛЬНЫЕ КОНТУРЫ:\n"+stepped.map((g,i)=>(i+1)+". XY "+fmt(g.x)+"/"+fmt(g.y)+", диаметры "+g.diameters.map(d=>fmt(d)).join(" / ")+" мм. Это разные размерные группы на общей оси; не подтверждает наличие одной ступенчатой расточки.").join("\n"):"";
  if(!model.length)return"Кандидаты сечений по ориентации: X — "+axisCounts.X+", Y — "+axisCounts.Y+", Z — "+axisCounts.Z+".\nНЕ ПРОВЕРЕНО: алгоритм не сформировал кандидатов вдоль Z. Это не означает, что отверстий нет. X/Y не сопоставляются с XY-циклами NC.";
  const drawing=circles.map(c=>{const x=c.x*dxfScale,y=c.y*dxfScale;return{x:x*Math.cos(angle)-y*Math.sin(angle)+ox,y:x*Math.sin(angle)+y*Math.cos(angle)+oy,d:c.r*2*dxfScale};});
- const result=matchUniquePoints(drawing,model,tol,(a,b)=>Math.hypot(a.x-b.x,a.y-b.y));
+ const centerCandidates=drawing.map(d=>model.map((m,j)=>({j,dist:Math.hypot(d.x-m.x,d.y-m.y)})).filter(x=>x.dist<=tol));
+ const modelCandidates=model.map(m=>drawing.map((d,i)=>({i,dist:Math.hypot(d.x-m.x,d.y-m.y)})).filter(x=>x.dist<=tol));
+ const narrowedD=centerCandidates.map((list,i)=>list.length>1?list.filter(x=>Math.abs(drawing[i].d-model[x.j].d)<=diamTol):list);
+ const narrowedM=modelCandidates.map((list,j)=>list.length>1?list.filter(x=>Math.abs(model[j].d-drawing[x.i].d)<=diamTol):list);
+ const pairs=[],ambiguousLeft=new Set(),ambiguousRight=new Set(),usedRight=new Set();
+ for(let i=0;i<drawing.length;i++){
+  const list=narrowedD[i];
+  if(list.length>1){ambiguousLeft.add(i);list.forEach(x=>ambiguousRight.add(x.j));continue;}
+  if(list.length===1){const j=list[0].j;if(narrowedM[j].length===1&&narrowedM[j][0].i===i&&!usedRight.has(j)){pairs.push({i,j,distance:list[0].dist});usedRight.add(j);}else{ambiguousLeft.add(i);ambiguousRight.add(j);}}
+  else if(centerCandidates[i].length>0){ambiguousLeft.add(i);centerCandidates[i].forEach(x=>ambiguousRight.add(x.j));}
+ }
+ const pairedLeft=new Set(pairs.map(p=>p.i)),pairedRight=new Set(pairs.map(p=>p.j));
+ const result={pairs,ambiguousLeft:[...ambiguousLeft],ambiguousRight:[...ambiguousRight],unmatchedLeft:drawing.map((_,i)=>i).filter(i=>!pairedLeft.has(i)&&!ambiguousLeft.has(i)),unmatchedRight:model.map((_,i)=>i).filter(i=>!pairedRight.has(i)&&!ambiguousRight.has(i))};
  const matches=result.pairs.map(p=>{const d=drawing[p.i],m=model[p.j];return{d,m,centerDistance:p.distance,diameterDelta:Math.abs(m.d-d.d)};});
  const good=matches.filter(p=>p.diameterDelta<=diamTol).length;
  const nc=state.program?.holes.filter(h=>h.cycle==="G83")||[];
