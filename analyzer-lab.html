@@ -132,12 +132,13 @@ function comparePDF(holes){
 function compareCenterDrill(holes){
  const centers=holes.filter(h=>h.cycle==="G81"),drills=holes.filter(h=>h.cycle==="G83");
  if(!centers.length||!drills.length)return"Проверка G81 ↔ G83: недостаточно данных (нужны оба цикла).";
- const tol=Number($("mapTol").value)||0.01,unused=new Set(drills.map((_,i)=>i)),pairs=[],missing=[];
- for(const c of centers){let best=-1,dist=Infinity;drills.forEach((d,i)=>{if(!unused.has(i))return;const v=Math.hypot(c.x-d.x,c.y-d.y);if(v<dist){dist=v;best=i;}});if(best>=0&&dist<=tol){unused.delete(best);pairs.push({c,d:drills[best],dist});}else missing.push(c);}
- return"Проверка центровки G81 и сверления G83 (допуск "+tol+" мм):\\nСовпавших пар: "+pairs.length+"\\nТочек G81 без сверления G83: "+missing.length+"\\nТочек G83 без центровки G81: "+unused.size+
- (missing.length?"\\n\\nG81 без пары: "+missing.map(h=>"N"+h.line+" X"+fmt(h.x)+" Y"+fmt(h.y)).join("; "):"")+
- (unused.size?"\\nG83 без пары: "+[...unused].map(i=>{const h=drills[i];return"N"+h.line+" X"+fmt(h.x)+" Y"+fmt(h.y)}).join("; "):"")+
- "\\n\\nСравниваются только координаты XY. Разный порядок точек допускается. Повторные отверстия/проходы требуют ручной проверки.";
+ const tol=Number($("mapTol").value)||0.01;
+ const result=matchUniquePoints(centers,drills,tol,(a,b)=>Math.hypot(a.x-b.x,a.y-b.y));
+ return"Проверка центровки G81 и сверления G83 (допуск "+tol+" мм):\\nОднозначно совпавших пар: "+result.pairs.length+"\\nНеоднозначных точек G81: "+result.ambiguousLeft.length+"\\nНеоднозначных точек G83: "+result.ambiguousRight.length+"\\nТочек G81 без пары: "+result.unmatchedLeft.length+"\\nТочек G83 без пары: "+result.unmatchedRight.length+
+ (result.unmatchedLeft.length?"\\n\\nG81 без пары: "+result.unmatchedLeft.map(i=>{const h=centers[i];return"N"+h.line+" X"+fmt(h.x)+" Y"+fmt(h.y)}).join("; "):"")+
+ (result.unmatchedRight.length?"\\nG83 без пары: "+result.unmatchedRight.map(i=>{const h=drills[i];return"N"+h.line+" X"+fmt(h.x)+" Y"+fmt(h.y)}).join("; "):"")+
+ (result.ambiguousLeft.length||result.ambiguousRight.length?"\\n\\nВНИМАНИЕ: несколько точек находятся в пределах допуска. Они не засчитываются как подтверждённая центровка/сверление. Требуется ручная проверка.":"")+
+ "\\n\\nСравниваются только координаты XY. Разный порядок точек допускается. Геометрическая близость не подтверждает технологическую правильность.";
 }
 function pdfTransformPoint(m,x,y){return{x:m[0]*x+m[2]*y+m[4],y:m[1]*x+m[3]*y+m[5]};}
 function pdfMultiply(a,b){return[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];}
