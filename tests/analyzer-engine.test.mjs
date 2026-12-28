@@ -26,12 +26,13 @@ function obliqueBoreMesh(direction=[1,1,1],radius=4){
   return{triangles,min:[-half,-half,-half],max:[half,half,half],size:[40,40,40]};
 }
 
-test("detects a bore aligned to the (1,1,1) oblique direction",()=>{
-  const mesh=obliqueBoreMesh(),holes=detectMeshHoles(mesh);
-  const target=norm([1,1,1]);
-  const candidates=holes.filter(h=>h.axis==="OBLIQUE"&&Math.hypot(...h.direction.map((v,i)=>v-target[i]))<1e-8);
-  assert.ok(candidates.length>0,"expected at least one oblique circular-section candidate");
-  const best=candidates.reduce((a,b)=>Math.abs(a.diameter-8)<Math.abs(b.diameter-8)?a:b);
-  assert.ok(Math.abs(best.diameter-8)<0.15,"detected diameter should be close to 8 mm");
-  assert.ok(Math.hypot(...best.center)<0.25,"detected center should be close to the origin");
-});
+for(const direction of [[1,1,1],[1,1,0]]){
+  test("detects a bore aligned to oblique direction "+direction.join(","),()=>{
+    const mesh=obliqueBoreMesh(direction),holes=detectMeshHoles(mesh),target=norm(direction);
+    const candidates=holes.filter(h=>h.axis==="OBLIQUE"&&Math.hypot(...h.direction.map((v,i)=>v-target[i]))<1e-8);
+    assert.ok(candidates.length>0,"expected at least one oblique circular-section candidate");
+    const best=candidates.reduce((a,b)=>Math.abs(a.diameter-8)<Math.abs(b.diameter-8)?a:b);
+    assert.ok(Math.abs(best.diameter-8)<0.15,"detected diameter should be close to 8 mm");
+    assert.ok(Math.hypot(...best.center)<0.25,"detected center should be close to the origin");
+  });
+}
