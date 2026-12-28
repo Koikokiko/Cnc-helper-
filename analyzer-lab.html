@@ -264,8 +264,8 @@ function compareModel(circles){
   const x=h.center[0]*modelScale,y=h.center[1]*modelScale,d=h.diameter*modelScale,axial=h.center[2]*modelScale;
   if(![x,y,d,axial,h.circularityError].every(Number.isFinite))continue;
   let found=model.find(q=>Math.hypot(q.x-x,q.y-y)<=tol&&Math.abs(q.d-d)<=diamTol);
-  if(!found){found={x,y,d,axialMin:axial,axialMax:axial,slices:1,fitErrorSum:h.circularityError,maxFitError:h.circularityError};model.push(found);}
-  else{found.axialMin=Math.min(found.axialMin,axial);found.axialMax=Math.max(found.axialMax,axial);found.slices++;found.fitErrorSum+=h.circularityError;found.maxFitError=Math.max(found.maxFitError,h.circularityError);}
+  if(!found){found={x,y,d,axialMin:axial,axialMax:axial,slices:1,fractions:[h.fraction],fitErrorSum:h.circularityError,maxFitError:h.circularityError};model.push(found);}
+  else{found.axialMin=Math.min(found.axialMin,axial);found.axialMax=Math.max(found.axialMax,axial);found.slices++;found.fractions.push(h.fraction);found.fitErrorSum+=h.circularityError;found.maxFitError=Math.max(found.maxFitError,h.circularityError);}
  }
  if(!model.length)return"Кандидаты сечений по ориентации: X — "+axisCounts.X+", Y — "+axisCounts.Y+", Z — "+axisCounts.Z+".\nНЕ ПРОВЕРЕНО: алгоритм не сформировал кандидатов вдоль Z. Это не означает, что отверстий нет. X/Y не сопоставляются с XY-циклами NC.";
  const drawing=circles.map(c=>{const x=c.x*dxfScale,y=c.y*dxfScale;return{x:x*Math.cos(angle)-y*Math.sin(angle)+ox,y:x*Math.sin(angle)+y*Math.cos(angle)+oy,d:c.r*2*dxfScale};});
@@ -278,9 +278,9 @@ function compareModel(circles){
  const detail=matches.map((p,i)=>{
   const h=depthByMatch.get(i),depth=h&&Number.isFinite(h.depth)?fmt(h.depth)+" мм, "+h.cycle+" N"+h.line:depthResult.ambiguousLeft.includes(i)?"неоднозначная точка NC":"глубина не рассчитана";
   const avg=p.m.fitErrorSum/p.m.slices;
-  return"XY "+fmt(p.d.x)+"/"+fmt(p.d.y)+": центр Δ "+fmt(p.centerDistance)+" мм; Ø модель/DXF "+fmt(p.m.d)+"/"+fmt(p.d.d)+" мм (Δ "+fmt(p.diameterDelta)+" мм); сечений "+p.m.slices+", диапазон "+fmt(p.m.axialMax-p.m.axialMin)+" мм; RMS подгонки "+fmt(avg*100)+"%; NC "+depth+".";
+  return"XY "+fmt(p.d.x)+"/"+fmt(p.d.y)+" ("+continuity(p.m)+"): центр Δ "+fmt(p.centerDistance)+" мм; Ø модель/DXF "+fmt(p.m.d)+"/"+fmt(p.d.d)+" мм (Δ "+fmt(p.diameterDelta)+" мм); сечений "+p.m.slices+", диапазон "+fmt(p.m.axialMax-p.m.axialMin)+" мм; RMS подгонки "+fmt(avg*100)+"%; NC "+depth+".";
  });
- const candidateLines=model.slice(0,30).map((m,i)=>"Z-кандидат "+(i+1)+": XY "+fmt(m.x)+"/"+fmt(m.y)+", Ø "+fmt(m.d)+" мм, сечений "+m.slices+", RMS "+fmt(m.fitErrorSum/m.slices*100)+"%, максимум "+fmt(m.maxFitError*100)+"%.");
+ const continuity=m=>{const nearStart=m.fractions.some(f=>f<=.07),nearEnd=m.fractions.some(f=>f>=.93);return nearStart&&nearEnd?"контур обнаружен у обоих торцов — признак возможного сквозного отверстия":nearStart||nearEnd?"контур обнаружен у одного торца — возможное глухое отверстие или неполное распознавание":"контур найден только внутри — тип не определён";};\n const candidateLines=model.slice(0,30).map((m,i)=>"Z-кандидат "+(i+1)+": XY "+fmt(m.x)+"/"+fmt(m.y)+", Ø "+fmt(m.d)+" мм, сечений "+m.slices+", RMS "+fmt(m.fitErrorSum/m.slices*100)+"%, максимум "+fmt(m.maxFitError*100)+"%; "+continuity(m)+".");
  return"Сечения-кандидаты по оси: X — "+axisCounts.X+", Y — "+axisCounts.Y+", Z — "+axisCounts.Z+" (это количество сечений, не уникальных отверстий)."+
  "\nСформировано Z-групп: "+model.length+"; окружностей DXF: "+drawing.length+
  "\nСовпали центр и диаметр: "+good+"; центр совпал, диаметр отличается: "+(matches.length-good)+
