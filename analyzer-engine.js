@@ -18,7 +18,7 @@ export function parseSTLMesh(buffer) {
     }
   } else {
     const source = new TextDecoder().decode(buffer);
-    const re = /vertex\\s+([-+\\deE.]+)\\s+([-+\\deE.]+)\\s+([-+\\deE.]+)/gi;
+    const re = /vertex\s+([-+\deE.]+)\s+([-+\deE.]+)\s+([-+\deE.]+)/gi;
     let match, points = [];
     while ((match = re.exec(source))) {
       points.push(match.slice(1).map(Number));
