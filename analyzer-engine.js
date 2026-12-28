@@ -93,7 +93,7 @@ function inside(point, polygon) {
   }
   return c;
 }
-export function detectMeshHoles(mesh) {
+export function detectMeshHoles(mesh, topologyOut = null) {
   const holes=[], axes=["X","Y","Z"], spans=mesh.size;
   for(let axis=0;axis<3;axis++){
     if(spans[axis] <= 0) continue;
@@ -101,7 +101,16 @@ export function detectMeshHoles(mesh) {
     for(const fraction of [.03,.07,.2,.35,.5,.65,.8,.93,.97]){
       const level=mesh.min[axis]+spans[axis]*fraction;
       const eps=Math.max(spans[axis],spans[a],spans[b])*1e-6;
-      const loops=loopsFromSegments(sectionSegments(mesh.triangles,axis,level,eps),eps*4);
+      const segments=sectionSegments(mesh.triangles,axis,level,eps);
+      if(topologyOut&&segments.length){
+        const nodes=[],edges=[];
+        const nodeFor=p=>{let i=nodes.findIndex(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<=eps*4);if(i<0){i=nodes.length;nodes.push(p);}return i;};
+        for(const segment of segments)edges.push([nodeFor(segment[0]),nodeFor(segment[1])]);
+        const degree=nodes.map(()=>0);for(const edge of edges){degree[edge[0]]++;degree[edge[1]]++;}
+        const endpoints=degree.filter(d=>d===1).length,branches=degree.filter(d=>d>2).length;
+        topologyOut.push({axis:axes[axis],fraction,segments:segments.length,openEndpoints:endpoints,branchNodes:branches});
+      }
+      const loops=loopsFromSegments(segments,eps*4);
       if(loops.length<2) continue;
       const candidates=loops.map(points=>({points,fit:circleFit(points)})).filter(x=>x.fit.points>=10&&x.fit.error<.025&&x.fit.radius>eps*10);
       for(const c of candidates){
@@ -116,37 +125,10 @@ export function detectMeshHoles(mesh) {
   return holes;
 }
 
-export function analyzeSectionTopology(mesh) {
-  const axes=["X","Y","Z"], fractions=[.03,.07,.2,.35,.5,.65,.8,.93,.97], report=[];
-  for(let axis=0;axis<3;axis++){
-    if(mesh.size[axis]<=0)continue;
-    for(const fraction of fractions){
-      const level=mesh.min[axis]+mesh.size[axis]*fraction;
-      const eps=Math.max(...mesh.size)*1e-6;
-      const segments=sectionSegments(mesh.triangles,axis,level,eps);
-      if(!segments.length)continue;
-      const nodes=[],edges=[];
-      const nodeFor=p=>{
-        let i=nodes.findIndex(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<=eps*4);
-        if(i<0){i=nodes.length;nodes.push(p);}
-        return i;
-      };
-      for(const segment of segments)edges.push([nodeFor(segment[0]),nodeFor(segment[1])]);
-      const degree=nodes.map(()=>0);
-      for(const edge of edges){degree[edge[0]]++;degree[edge[1]]++;}
-      const loops=loopsFromSegments(segments,eps*4);
-      const circular=loops.filter(points=>points.length>=10&&circleFit(points).error<.025).length;
-      const endpoints=degree.filter(d=>d===1).length;
-      const branches=degree.filter(d=>d>2).length;
-      report.push({axis:axes[axis],fraction,segments:segments.length,closedContours:loops.length,circularContours:circular,openEndpoints:endpoints,branchNodes:branches});
-    }
-  }
-  return report;
-}
 export function analyzeSTL(buffer) {
   const mesh=parseSTLMesh(buffer);
-  const holes=detectMeshHoles(mesh);
-  const sectionTopology=analyzeSectionTopology(mesh);
+  const sectionTopology=[];
+  const holes=detectMeshHoles(mesh,sectionTopology);
   return { sectionTopology, triangleCount:mesh.triangles.length,triangles:mesh.triangles.length,min:mesh.min,max:mesh.max,size:mesh.size,holes,
     note:"Поиск выполняется по замкнутым круговым контурам сечений сетки вдоль X/Y/Z. Наклонные, конические, резьбовые, пересекающиеся и неполные отверстия могут быть пропущены; результаты требуют проверки." };
 }
