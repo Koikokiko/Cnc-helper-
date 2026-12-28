@@ -253,7 +253,8 @@ function compareModel(circles){
  const du=$("dxfUnits").value==="auto"?state.dxf.units:$("dxfUnits").value;
  if(du==="unitless")return"ЗАБЛОКИРОВАНО: задайте единицы DXF.";
  const dxfScale=({inch:25.4,foot:304.8,mm:1,cm:10,m:1000})[du],modelScale=modelScaleToMM(),tol=Number($("mapTol").value),diamTol=Number($("modelDiamTol").value);
- if(!Number.isFinite(tol)||tol<=0)return"Укажите положительный допуск центра.";\n if(!Number.isFinite(diamTol)||diamTol<=0)return"Укажите положительный допуск диаметра модели.";
+ if(!Number.isFinite(tol)||tol<=0)return"Укажите положительный допуск центра.";
+ if(!Number.isFinite(diamTol)||diamTol<=0)return"Укажите положительный допуск диаметра модели.";
  const angle=Number($("mapAngle").value||0)*Math.PI/180,ox=Number($("mapX").value||0),oy=Number($("mapY").value||0);
  const raw=(state.stl.holes||[]).filter(h=>["X","Y","Z"].includes(h.axis)),axisCounts={X:0,Y:0,Z:0};
  for(const h of raw)axisCounts[h.axis]++;
