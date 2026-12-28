@@ -36,3 +36,19 @@ for(const direction of [[1,1,0],[1,-1,0],[1,0,1],[1,0,-1],[0,1,1],[0,1,-1],[1,1,
     assert.ok(Math.hypot(...[best.center[0]*target[1]-best.center[1]*target[0],best.center[0]*target[2]-best.center[2]*target[0],best.center[1]*target[2]-best.center[2]*target[1]])<0.25,"detected center should lie on the bore axis");
   });
 }
+
+
+test("detects an axial Z bore and preserves its diameter",()=>{
+  const holes=detectMeshHoles(obliqueBoreMesh([0,0,1]));
+  const candidates=holes.filter(h=>h.axis==="Z");
+  assert.ok(candidates.length>0,"expected an axial Z candidate");
+  const best=candidates.reduce((a,b)=>Math.abs(a.diameter-8)<Math.abs(b.diameter-8)?a:b);
+  assert.ok(Math.abs(best.diameter-8)<0.15,"axial diameter should be close to 8 mm");
+  assert.ok(Math.hypot(best.center[0],best.center[1])<0.25,"axial center should remain near X0 Y0");
+});
+
+test("does not report a solid cube as a nested circular hole",()=>{
+  const mesh=obliqueBoreMesh([0,0,1]);
+  mesh.triangles=mesh.triangles.slice(0,12);
+  assert.equal(detectMeshHoles(mesh).length,0,"a solid cube has no inner circular contour");
+});
