@@ -109,13 +109,13 @@ function comparePDFModel(){
  const result=matchUniquePoints(drawing,model,tol,(a,b)=>Math.hypot(a.x-b.x,a.y-b.y));
  let good=0,diameterMismatch=0;
  for(const p of result.pairs){if(Math.abs(drawing[p.i].d-model[p.j].d)<=tol)good++;else diameterMismatch++;}
- return"PDF ↔ модель · страница "+cal.page+"\\nКандидатов PDF: "+drawing.length+
- "\\nКандидатов модели (ось Z): "+model.length+
- "\\nОднозначно совпали центр и диаметр: "+good+
- "\\nЦентр совпал, диаметр отличается: "+diameterMismatch+
- "\\nНеоднозначные кандидаты PDF: "+result.ambiguousLeft.length+"; модели: "+result.ambiguousRight.length+
- "\\nPDF без пары: "+result.unmatchedLeft.length+"; модель без пары: "+result.unmatchedRight.length+
- "\\nДопуск центра/диаметра: "+tol+" мм.\\n\\nНеоднозначные пары исключены из совпадений. Это предварительное сравнение кандидатов; не является проверкой глубины или разрешением на запуск станка.";
+ return"PDF ↔ модель · страница "+cal.page+"\nКандидатов PDF: "+drawing.length+
+ "\nКандидатов модели (ось Z): "+model.length+
+ "\nОднозначно совпали центр и диаметр: "+good+
+ "\nЦентр совпал, диаметр отличается: "+diameterMismatch+
+ "\nНеоднозначные кандидаты PDF: "+result.ambiguousLeft.length+"; модели: "+result.ambiguousRight.length+
+ "\nPDF без пары: "+result.unmatchedLeft.length+"; модель без пары: "+result.unmatchedRight.length+
+ "\nДопуск центра/диаметра: "+tol+" мм.\n\nНеоднозначные пары исключены из совпадений. Это предварительное сравнение кандидатов; не является проверкой глубины или разрешением на запуск станка.";
 }
 function comparePDF(holes){
  const circles=state.pdfVectors?.circles||[];
@@ -129,12 +129,12 @@ function comparePDF(holes){
  const source=circles.filter(c=>c.page===cal.page);
  const mapped=source.map(c=>{const x=c.x*cal.scale,y=c.y*cal.scale;return{x:x*Math.cos(angle)-y*Math.sin(angle)+ox,y:x*Math.sin(angle)+y*Math.cos(angle)+oy};});
  const result=matchUniquePoints(mapped,holes,cal.tol,(a,b)=>Math.hypot(a.x-b.x,a.y-b.y));
- return"PDF ↔ NC · страница "+cal.page+"\\nКандидатов на странице: "+mapped.length+
- "\\nТочек сверления NC: "+holes.length+
- "\\nОднозначных совпадений центров XY: "+result.pairs.length+
- "\\nНеоднозначные кандидаты PDF: "+result.ambiguousLeft.length+"; NC: "+result.ambiguousRight.length+
- "\\nPDF без пары: "+result.unmatchedLeft.length+"; NC без пары: "+result.unmatchedRight.length+
- "\\nРасчётный масштаб: "+cal.scale.toFixed(6)+" мм/pt\\nПоворот: "+$("pdfAngle").value+"°; смещение X/Y: "+ox+" / "+oy+" мм; допуск: "+cal.tol+" мм.\\n\\nТолько геометрическое совпадение центров. Неоднозначные варианты не засчитываются. Не подтверждает диаметр, глубину, технологию или безопасность программы.";
+ return"PDF ↔ NC · страница "+cal.page+"\nКандидатов на странице: "+mapped.length+
+ "\nТочек сверления NC: "+holes.length+
+ "\nОднозначных совпадений центров XY: "+result.pairs.length+
+ "\nНеоднозначные кандидаты PDF: "+result.ambiguousLeft.length+"; NC: "+result.ambiguousRight.length+
+ "\nPDF без пары: "+result.unmatchedLeft.length+"; NC без пары: "+result.unmatchedRight.length+
+ "\nРасчётный масштаб: "+cal.scale.toFixed(6)+" мм/pt\nПоворот: "+$("pdfAngle").value+"°; смещение X/Y: "+ox+" / "+oy+" мм; допуск: "+cal.tol+" мм.\n\nТолько геометрическое совпадение центров. Неоднозначные варианты не засчитываются. Не подтверждает диаметр, глубину, технологию или безопасность программы.";
 }
 function compareCenterDrill(holes){
  const centers=holes.filter(h=>h.cycle==="G81"),drills=holes.filter(h=>h.cycle==="G83");
@@ -143,14 +143,14 @@ function compareCenterDrill(holes){
  const result=matchUniquePoints(centers,drills,tol,(a,b)=>Math.hypot(a.x-b.x,a.y-b.y));
  const pairs=result.pairs,ambC=result.ambiguousLeft,ambD=result.ambiguousRight,missingC=result.unmatchedLeft,missingD=result.unmatchedRight;
  const point=h=>"N"+h.line+" X"+fmt(h.x)+" Y"+fmt(h.y);
- return"Проверка центровки G81 и сверления G83 (допуск "+tol+" мм):\\nОднозначных пар: "+pairs.length+
- "\\nНеоднозначных G81: "+ambC.length+"; G83: "+ambD.length+
- "\\nG81 без пары: "+missingC.length+"; G83 без пары: "+missingD.length+
- (ambC.length?"\\n\\nНеоднозначные G81: "+ambC.map(i=>point(centers[i])).join("; "):"")+
- (ambD.length?"\\nНеоднозначные G83: "+ambD.map(i=>point(drills[i])).join("; "):"")+
- (missingC.length?"\\nG81 без пары: "+missingC.map(i=>point(centers[i])).join("; "):"")+
- (missingD.length?"\\nG83 без пары: "+missingD.map(i=>point(drills[i])).join("; "):"")+
- "\\n\\nСравниваются только координаты XY. Разный порядок точек допускается. Если в допуск попадает несколько вариантов, совпадение не засчитывается. Повторные отверстия/проходы требуют ручной проверки.";
+ return"Проверка центровки G81 и сверления G83 (допуск "+tol+" мм):\nОднозначных пар: "+pairs.length+
+ "\nНеоднозначных G81: "+ambC.length+"; G83: "+ambD.length+
+ "\nG81 без пары: "+missingC.length+"; G83 без пары: "+missingD.length+
+ (ambC.length?"\n\nНеоднозначные G81: "+ambC.map(i=>point(centers[i])).join("; "):"")+
+ (ambD.length?"\nНеоднозначные G83: "+ambD.map(i=>point(drills[i])).join("; "):"")+
+ (missingC.length?"\nG81 без пары: "+missingC.map(i=>point(centers[i])).join("; "):"")+
+ (missingD.length?"\nG83 без пары: "+missingD.map(i=>point(drills[i])).join("; "):"")+
+ "\n\nСравниваются только координаты XY. Разный порядок точек допускается. Если в допуск попадает несколько вариантов, совпадение не засчитывается. Повторные отверстия/проходы требуют ручной проверки.";
 }
 function pdfTransformPoint(m,x,y){return{x:m[0]*x+m[2]*y+m[4],y:m[1]*x+m[3]*y+m[5]};}
 function pdfMultiply(a,b){return[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];}
@@ -268,15 +268,15 @@ function compareModel(circles){
   return"XY "+fmt(p.d.x)+"/"+fmt(p.d.y)+": модель — наблюдаемый диапазон сечений "+fmt(p.m.axialMax-p.m.axialMin)+" мм ("+p.m.slices+" сечений); NC "+depthStatus+"; чертёж — глубина не извлечена.";
  });
  return"Кандидаты отверстий модели (ось Z): "+model.length+
- "\\nОкружности DXF: "+drawing.length+
- "\\nОднозначно совпали центр и диаметр: "+good+
- "\\nЦентр совпал, диаметр отличается: "+diameterMismatch+
- "\\nНеоднозначные окружности DXF: "+result.ambiguousLeft.length+"; модели: "+result.ambiguousRight.length+
- "\\nDXF без пары: "+result.unmatchedLeft.length+
- "\\nКандидаты модели без пары: "+result.unmatchedRight.length+
- "\\nДопуск центра/диаметра: "+tol+" мм.\\n\\nГЛУБИНА — ИНФОРМАЦИОННО, НЕ ВЕРДИКТ:\\n"+
- (depthLines.slice(0,30).join("\\n")||"Нет однозначно сопоставленных элементов.")+
- "\\n\\nДиапазон сечений модели не является фактической глубиной отверстия: сечения редкие и не определяют дно/вход. Глубина DXF пока не извлекается. Глубина NC = |Z−R| только для абсолютного режима G90. Неоднозначные соответствия NC не используются. Поэтому численное равенство глубин трёх источников пока не объявляется.";
+ "\nОкружности DXF: "+drawing.length+
+ "\nОднозначно совпали центр и диаметр: "+good+
+ "\nЦентр совпал, диаметр отличается: "+diameterMismatch+
+ "\nНеоднозначные окружности DXF: "+result.ambiguousLeft.length+"; модели: "+result.ambiguousRight.length+
+ "\nDXF без пары: "+result.unmatchedLeft.length+
+ "\nКандидаты модели без пары: "+result.unmatchedRight.length+
+ "\nДопуск центра/диаметра: "+tol+" мм.\n\nГЛУБИНА — ИНФОРМАЦИОННО, НЕ ВЕРДИКТ:\n"+
+ (depthLines.slice(0,30).join("\n")||"Нет однозначно сопоставленных элементов.")+
+ "\n\nДиапазон сечений модели не является фактической глубиной отверстия: сечения редкие и не определяют дно/вход. Глубина DXF пока не извлекается. Глубина NC = |Z−R| только для абсолютного режима G90. Неоднозначные соответствия NC не используются. Поэтому численное равенство глубин трёх источников пока не объявляется.";
 }
 function matchUniquePoints(left,right,tol,distance){
  const candidatesLeft=left.map(a=>right.map((b,j)=>({j,d:distance(a,b)})).filter(x=>x.d<=tol));
