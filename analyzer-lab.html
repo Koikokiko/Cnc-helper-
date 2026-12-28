@@ -83,7 +83,7 @@ function fitPdfCircle(points){
 }
 function extractPdfVectors(operatorList,OPS){
  const paths=[],stack=[];let ctm=[1,0,0,1,0,0],active=null,segments=0;
- const finish=()=>{if(active&&active.points.length>=3){const p=active.points,first=p[0],last=p[p.length-1],closed=active.closed||Math.hypot(first.x-last.x,first.y-last.y)<Math.max(0.5,active.scale*0.002);if(closed){const pts=p.slice(0,-1);const circle=fitPdfCircle(pts);if(circle)paths.push(circle);}}active=null;};
+ const finish=()=>{if(active&&active.points.length>=3){const p=active.points,first=p[0],last=p[p.length-1],closed=active.closed||Math.hypot(first.x-last.x,first.y-last.y)<Math.max(0.5,active.scale*0.002);if(closed){const pts=p.slice();while(pts.length>3&&Math.hypot(pts[0].x-pts[pts.length-1].x,pts[0].y-pts[pts.length-1].y)<0.001)pts.pop();const circle=fitPdfCircle(pts);if(circle)paths.push(circle);}}active=null;};
  const add=(x,y)=>{const p=pdfTransformPoint(ctm,x,y);if(!active)active={points:[],closed:false,scale:1};active.points.push(p);};
  const curve=(p0,p1,p2,p3)=>{for(let k=1;k<=8;k++)add(...Object.values(pdfCubic(p0,p1,p2,p3,k/8)));segments++;};
  const op=OPS||{};
