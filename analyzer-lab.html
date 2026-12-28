@@ -118,16 +118,15 @@ function comparePDF(holes){
  const circles=state.pdfVectors?.circles||[];
  if(!circles.length)return"PDF ↔ NC: векторные окружности-кандидаты не найдены.";
  if(!holes.length)return"PDF ↔ NC: точки циклов сверления в программе не найдены.";
- if(! $("pdfSameOrigin").checked)return"PDF ↔ NC НЕ ПРОВЕРЕНО: подтвердите общую систему координат после калибровки.";
+ if(!$("pdfSameOrigin").checked)return"PDF ↔ NC НЕ ПРОВЕРЕНО: подтвердите общую систему координат после калибровки.";
  if(state.program?.unsafe)return"PDF ↔ NC ЗАБЛОКИРОВАНО: программа содержит неподдерживаемые координатные команды или макросы.";
  const cal=pdfCalibration();if(cal.error)return"PDF ↔ NC НЕ ПРОВЕРЕНО: "+cal.error;
  const angle=Number($("pdfAngle").value||0)*Math.PI/180,ox=Number($("pdfX").value||0),oy=Number($("pdfY").value||0);
  if(![angle,ox,oy].every(Number.isFinite))return"PDF ↔ NC: проверьте поворот и смещения.";
- const source=circles.map((c,i)=>({...c,index:i})).filter(c=>c.page===cal.page);
+ const source=circles.filter(c=>c.page===cal.page);
  const mapped=source.map(c=>{const x=c.x*cal.scale,y=c.y*cal.scale;return{x:x*Math.cos(angle)-y*Math.sin(angle)+ox,y:x*Math.sin(angle)+y*Math.cos(angle)+oy};});
- const unused=new Set(mapped.map((_,i)=>i));let matches=0;
- for(const h of holes){let best=-1,dist=Infinity;mapped.forEach((c,i)=>{if(!unused.has(i))return;const d=Math.hypot(c.x-h.x,c.y-h.y);if(d<dist){dist=d;best=i;}});if(best>=0&&dist<=cal.tol){matches++;unused.delete(best);}}
- return"PDF ↔ NC · страница "+cal.page+"\nКандидатов на странице: "+mapped.length+"\nТочек сверления NC: "+holes.length+"\nСовпадений центров XY: "+matches+"\nТочек NC без пары: "+(holes.length-matches)+"\nОкружностей PDF без пары: "+unused.size+"\nРасчётный масштаб: "+cal.scale.toFixed(6)+" мм/pt\nПоворот: "+$("pdfAngle").value+"°; смещение X/Y: "+ox+" / "+oy+" мм; допуск: "+cal.tol+" мм.\n\nТолько геометрическое совпадение центров. Не подтверждает диаметр, глубину, технологию или безопасность программы.";
+ const result=matchUniquePoints(mapped,holes,cal.tol,(a,b)=>Math.hypot(a.x-b.x,a.y-b.y));
+ return"PDF ↔ NC · страница "+cal.page+"\\nКандидатов на странице: "+mapped.length+"\\nТочек сверления NC: "+holes.length+"\\nОднозначных совпадений центров XY: "+result.pairs.length+"\\nНеоднозначных окружностей PDF: "+result.ambiguousLeft.length+"\\nНеоднозначных точек NC: "+result.ambiguousRight.length+"\\nТочек NC без пары: "+result.unmatchedRight.length+"\\nОкружностей PDF без пары: "+result.unmatchedLeft.length+"\\nРасчётный масштаб: "+cal.scale.toFixed(6)+" мм/pt\\nПоворот: "+$("pdfAngle").value+"°; смещение X/Y: "+ox+" / "+oy+" мм; допуск: "+cal.tol+" мм.\\n\\n"+(result.ambiguousLeft.length||result.ambiguousRight.length?"ВНИМАНИЕ: несколько возможных пар в пределах допуска. Они не засчитываются как совпадение; проверьте вручную.\\n":"")+"Только геометрическое совпадение центров. Не подтверждает диаметр, глубину, технологию или безопасность программы.";
 }
 function compareCenterDrill(holes){
  const centers=holes.filter(h=>h.cycle==="G81"),drills=holes.filter(h=>h.cycle==="G83");
