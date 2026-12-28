@@ -40,16 +40,29 @@ function sectionFrame(direction){
   const u=norm3(cross3(d,reference)),v=norm3(cross3(d,u));
   return{direction:d,u,v};
 }
-function sectionSegments(triangles,frame,level,eps){
-  const{direction,u,v}=frame,segments=[];
+function projectTriangles(triangles,frame){
+  const{direction,u,v}=frame,projected=new Array(triangles.length);
+  let min=Infinity,max=-Infinity;
+  for(let i=0;i<triangles.length;i++){
+    const tri=triangles[i],out=new Array(3);
+    for(let j=0;j<3;j++){
+      const p=tri[j],axial=dot3(p,direction);
+      min=Math.min(min,axial);max=Math.max(max,axial);
+      out[j]=[axial,dot3(p,u),dot3(p,v)];
+    }
+    projected[i]=out;
+  }
+  return{triangles:projected,min,max};
+}
+function sectionSegments(triangles,level,eps){
+  const segments=[];
   for(const tri of triangles){
     const hits=[];
     for(let i=0;i<3;i++){
-      const p=tri[i],q=tri[(i+1)%3],dp=dot3(p,direction)-level,dq=dot3(q,direction)-level;
+      const p=tri[i],q=tri[(i+1)%3],dp=p[0]-level,dq=q[0]-level;
       if((dp < -eps && dq > eps)||(dp > eps && dq < -eps)||(Math.abs(dp)<=eps&&Math.abs(dq)>eps)||(Math.abs(dq)<=eps&&Math.abs(dp)>eps)){
         const t=Math.abs(dp)<=eps?0:Math.abs(dq)<=eps?1:dp/(dp-dq);
-        const point=[p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1]),p[2]+t*(q[2]-p[2])];
-        hits.push([dot3(point,u),dot3(point,v)]);
+        hits.push([p[1]+t*(q[1]-p[1]),p[2]+t*(q[2]-p[2])]);
       }
     }
     const unique=[];
@@ -114,12 +127,11 @@ export function detectMeshHoles(mesh,topologyOut=null){
   ];
   const axialFractions=[.03,.07,.2,.35,.5,.65,.8,.93,.97],obliqueFractions=[.15,.325,.5,.675,.85];
   for(const spec of directions){
-    const frame=sectionFrame(spec.v);let min=Infinity,max=-Infinity;
-    for(const tri of mesh.triangles)for(const p of tri){const d=dot3(p,frame.direction);min=Math.min(min,d);max=Math.max(max,d);}
-    const span=max-min;if(!(span>0))continue;
+    const frame=sectionFrame(spec.v),projection=projectTriangles(mesh.triangles,frame);
+    const min=projection.min,max=projection.max,span=max-min;if(!(span>0))continue;
     const eps=Math.max(...spans)*1e-6,fractions=spec.axis==="OBLIQUE"?obliqueFractions:axialFractions;
     for(const fraction of fractions){
-      const level=min+span*fraction,segments=sectionSegments(mesh.triangles,frame,level,eps);
+      const level=min+span*fraction,segments=sectionSegments(projection.triangles,level,eps);
       if(topologyOut&&segments.length){
         const nodes=[],edges=[];
         const nodeFor=p=>{let i=nodes.findIndex(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<=eps*4);if(i<0){i=nodes.length;nodes.push(p);}return i;};
