@@ -88,7 +88,7 @@ function parseDXF(src){
    const t=e.text.join(" ").replace(/\\P/g," ").replace(/\\[A-Za-z][^;]*;/g,"").trim();if(t)labels.push(t);
   }else if(type==="DIMENSION"){
    const rawText=e.text.join(" ").trim(),measurement=Number.isFinite(v["42"])?v["42"]:null;
-   const kind=["линейный/повёрнутый","ординатный","угловой","диаметральный","радиальный","трёхточечный угловой","линейный"].at(e.flags&7)||"неизвестный";
+   const kind=({0:"линейный/повёрнутый",1:"линейный/выровненный",2:"угловой",3:"диаметральный",4:"радиальный",5:"трёхточечный угловой",6:"ординатный"})[e.flags&7]||"неизвестный";
    dimensions.push({kind,measurement,text:rawText,layer:e.layer||"0",style:e.style||"",block:e.block||"",flags:e.flags});
   }else if(!["SECTION","ENDSEC","EOF","ENDTAB","TABLE","LAYER","SEQEND","VERTEX","BLOCK","ENDBLK","POINT","LINE","SOLID","3DFACE","ATTDEF","ATTRIB"].includes(type))unsupported.add(type);
   entity=null;
