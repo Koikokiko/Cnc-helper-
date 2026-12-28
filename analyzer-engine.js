@@ -32,20 +32,29 @@ export function parseSTLMesh(buffer) {
   }
   return { triangles, min, max, size: max.map((v, i) => v - min[i]) };
 }
-function sectionSegments(triangles, axis, level, eps) {
-  const a = (axis + 1) % 3, b = (axis + 2) % 3, segments = [];
-  for (const tri of triangles) {
-    const hits = [];
-    for (let i = 0; i < 3; i++) {
-      const p = tri[i], q = tri[(i + 1) % 3], dp = p[axis] - level, dq = q[axis] - level;
-      if ((dp < -eps && dq > eps) || (dp > eps && dq < -eps) || (Math.abs(dp) <= eps && Math.abs(dq) > eps)) {
-        const t = Math.abs(dp) <= eps ? 0 : dp / (dp - dq);
-        hits.push([p[a] + t * (q[a] - p[a]), p[b] + t * (q[b] - p[b])]);
+function dot3(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
+function cross3(a,b){return[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}
+function norm3(v){const n=Math.hypot(...v);return n?v.map(x=>x/n):[0,0,1];}
+function sectionFrame(direction){
+  const d=norm3(direction),reference=Math.abs(d[2])<.9?[0,0,1]:[0,1,0];
+  const u=norm3(cross3(d,reference)),v=norm3(cross3(d,u));
+  return{direction:d,u,v};
+}
+function sectionSegments(triangles,frame,level,eps){
+  const{direction,u,v}=frame,segments=[];
+  for(const tri of triangles){
+    const hits=[];
+    for(let i=0;i<3;i++){
+      const p=tri[i],q=tri[(i+1)%3],dp=dot3(p,direction)-level,dq=dot3(q,direction)-level;
+      if((dp < -eps && dq > eps)||(dp > eps && dq < -eps)||(Math.abs(dp)<=eps&&Math.abs(dq)>eps)){
+        const t=Math.abs(dp)<=eps?0:dp/(dp-dq);
+        const point=[p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1]),p[2]+t*(q[2]-p[2])];
+        hits.push([dot3(point,u),dot3(point,v)]);
       }
     }
-    const unique = [];
-    for (const p of hits) if (!unique.some(q => Math.hypot(p[0]-q[0],p[1]-q[1]) <= eps)) unique.push(p);
-    if (unique.length === 2 && Math.hypot(unique[0][0]-unique[1][0],unique[0][1]-unique[1][1]) > eps) segments.push(unique);
+    const unique=[];
+    for(const p of hits)if(!unique.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<=eps))unique.push(p);
+    if(unique.length===2&&Math.hypot(unique[0][0]-unique[1][0],unique[0][1]-unique[1][1])>eps)segments.push(unique);
   }
   return segments;
 }
@@ -93,32 +102,38 @@ function inside(point, polygon) {
   }
   return c;
 }
-export function detectMeshHoles(mesh, topologyOut = null) {
-  const holes=[], axes=["X","Y","Z"], spans=mesh.size;
-  for(let axis=0;axis<3;axis++){
-    if(spans[axis] <= 0) continue;
-    const a=(axis+1)%3,b=(axis+2)%3;
-    for(const fraction of [.03,.07,.2,.35,.5,.65,.8,.93,.97]){
-      const level=mesh.min[axis]+spans[axis]*fraction;
-      const eps=Math.max(spans[axis],spans[a],spans[b])*1e-6;
-      const segments=sectionSegments(mesh.triangles,axis,level,eps);
+export function detectMeshHoles(mesh,topologyOut=null){
+  const holes=[],spans=mesh.size;
+  const directions=[
+    {axis:"X",v:[1,0,0]},{axis:"Y",v:[0,1,0]},{axis:"Z",v:[0,0,1]},
+    {axis:"OBLIQUE",v:[1,1,0]},{axis:"OBLIQUE",v:[1,-1,0]},
+    {axis:"OBLIQUE",v:[1,0,1]},{axis:"OBLIQUE",v:[1,0,-1]},
+    {axis:"OBLIQUE",v:[0,1,1]},{axis:"OBLIQUE",v:[0,1,-1]},
+    {axis:"OBLIQUE",v:[1,1,1]},{axis:"OBLIQUE",v:[1,1,-1]},
+    {axis:"OBLIQUE",v:[1,-1,1]},{axis:"OBLIQUE",v:[-1,1,1]}
+  ];
+  const axialFractions=[.03,.07,.2,.35,.5,.65,.8,.93,.97],obliqueFractions=[.15,.325,.5,.675,.85];
+  for(const spec of directions){
+    const frame=sectionFrame(spec.v);let min=Infinity,max=-Infinity;
+    for(const tri of mesh.triangles)for(const p of tri){const d=dot3(p,frame.direction);min=Math.min(min,d);max=Math.max(max,d);}
+    const span=max-min;if(!(span>0))continue;
+    const eps=Math.max(...spans)*1e-6,fractions=spec.axis==="OBLIQUE"?obliqueFractions:axialFractions;
+    for(const fraction of fractions){
+      const level=min+span*fraction,segments=sectionSegments(mesh.triangles,frame,level,eps);
       if(topologyOut&&segments.length){
         const nodes=[],edges=[];
         const nodeFor=p=>{let i=nodes.findIndex(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<=eps*4);if(i<0){i=nodes.length;nodes.push(p);}return i;};
         for(const segment of segments)edges.push([nodeFor(segment[0]),nodeFor(segment[1])]);
         const degree=nodes.map(()=>0);for(const edge of edges){degree[edge[0]]++;degree[edge[1]]++;}
-        const endpoints=degree.filter(d=>d===1).length,branches=degree.filter(d=>d>2).length;
-        topologyOut.push({axis:axes[axis],fraction,segments:segments.length,openEndpoints:endpoints,branchNodes:branches});
+        topologyOut.push({axis:spec.axis,direction:frame.direction,fraction,segments:segments.length,openEndpoints:degree.filter(d=>d===1).length,branchNodes:degree.filter(d=>d>2).length});
       }
-      const loops=loopsFromSegments(segments,eps*4);
-      if(loops.length<2) continue;
+      const loops=loopsFromSegments(segments,eps*4);if(loops.length<2)continue;
       const candidates=loops.map(points=>({points,fit:circleFit(points)})).filter(x=>x.fit.points>=10&&x.fit.error<.025&&x.fit.radius>eps*10);
       for(const c of candidates){
-        const contained=loops.some(poly=>poly!==c.points&&inside(c.fit.center,poly));
-        if(!contained) continue;
-        const center=[0,0,0];center[axis]=level;center[a]=c.fit.center[0];center[b]=c.fit.center[1];
-        const key=axis+":"+center.map(v=>Math.round(v*1000)).join(":")+":"+Math.round(c.fit.radius*1000);
-        if(!holes.some(h=>h.key===key)) holes.push({key,axis:axes[axis],center,radius:c.fit.radius,diameter:c.fit.radius*2,section:Math.round(fraction*100),fraction,circularityError:c.fit.error});
+        if(!loops.some(poly=>poly!==c.points&&inside(c.fit.center,poly)))continue;
+        const center=frame.direction.map((v,i)=>v*level+frame.u[i]*c.fit.center[0]+frame.v[i]*c.fit.center[1]);
+        const key=spec.axis+":"+center.map(v=>Math.round(v*1000)).join(":")+":"+Math.round(c.fit.radius*1000);
+        if(!holes.some(h=>h.key===key))holes.push({key,axis:spec.axis,direction:frame.direction,center,radius:c.fit.radius,diameter:c.fit.radius*2,section:Math.round(fraction*100),fraction,circularityError:c.fit.error});
       }
     }
   }
@@ -130,5 +145,5 @@ export function analyzeSTL(buffer) {
   const sectionTopology=[];
   const holes=detectMeshHoles(mesh,sectionTopology);
   return { sectionTopology, triangleCount:mesh.triangles.length,triangles:mesh.triangles.length,min:mesh.min,max:mesh.max,size:mesh.size,holes,
-    note:"Поиск выполняется по замкнутым круговым контурам сечений сетки вдоль X/Y/Z. Наклонные, конические, резьбовые, пересекающиеся и неполные отверстия могут быть пропущены; результаты требуют проверки." };
+    note:"Поиск выполняется по круговым контурам сечений вдоль X/Y/Z и ограниченного набора дополнительных наклонных направлений. Это не проверка всех возможных углов; наклонные, конические, резьбовые, пересекающиеся и неполные отверстия могут быть пропущены; результаты требуют проверки." };
 }
