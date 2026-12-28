@@ -46,8 +46,8 @@ function sectionSegments(triangles,frame,level,eps){
     const hits=[];
     for(let i=0;i<3;i++){
       const p=tri[i],q=tri[(i+1)%3],dp=dot3(p,direction)-level,dq=dot3(q,direction)-level;
-      if((dp < -eps && dq > eps)||(dp > eps && dq < -eps)||(Math.abs(dp)<=eps&&Math.abs(dq)>eps)){
-        const t=Math.abs(dp)<=eps?0:dp/(dp-dq);
+      if((dp < -eps && dq > eps)||(dp > eps && dq < -eps)||(Math.abs(dp)<=eps&&Math.abs(dq)>eps)||(Math.abs(dq)<=eps&&Math.abs(dp)>eps)){
+        const t=Math.abs(dp)<=eps?0:Math.abs(dq)<=eps?1:dp/(dp-dq);
         const point=[p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1]),p[2]+t*(q[2]-p[2])];
         hits.push([dot3(point,u),dot3(point,v)]);
       }
