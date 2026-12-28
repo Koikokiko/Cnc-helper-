@@ -15,7 +15,7 @@
 <script type="module">
 import { analyzeSTL, detectMeshHoles } from "./analyzer-engine.js";
 const $=id=>document.getElementById(id);
-const state={model:null,nc:null,drawing:null,stl:null,program:null,dxf:null,pdfText:"",pdfDimensions:[],viewer:null,stepMeshes:null};
+const state={model:null,nc:null,drawing:null,stl:null,program:null,dxf:null,pdfText:"",pdfDimensions:[],pdfVectors:{paths:0,circles:[],segments:0},viewer:null,stepMeshes:null};
 function fmt(n){return Number.isFinite(n)?(Math.abs(n)<1e-8?0:n).toFixed(3):"—"}
 function bindFile(input,name,kind){$(input).addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;state[kind]=f;$(name).textContent=f.name;$("analyze").disabled=false;if(kind==="model")await loadModel(f);if(kind==="nc")await loadNC(f);if(kind==="drawing")await loadDrawing(f);});}
 bindFile("modelFile","modelName","model");bindFile("ncFile","ncName","nc");bindFile("drawingFile","drawingName","drawing");
@@ -59,7 +59,7 @@ function parseNC(src,unitMode="auto"){
  const seen=new Set();for(const h of holes){const key=h.cycle+":"+Math.round(h.x*1000)+":"+Math.round(h.y*1000);if(seen.has(key))diagnostics.push({line:h.line,cycle:h.cycle,issues:["повторная точка XY; проверьте, не является ли повтор намеренным"]});seen.add(key);}
  return{holes,lines:lines.length,units,warnings:[...warnings],diagnostics,unsafe:[...warnings].some(w=>/G52|G68|G69|G92|G53|G51|G16|G18\/G19|Подпрограммы|неподдерживаемый цикл|Несколько циклов/.test(w))};
 }
-async function loadDrawing(file){const ext=file.name.toLowerCase().split(".").pop();state.dxf=null;state.pdfText="";if(ext==="dxf"){state.dxf=parseDXF(await file.text());$("drawingInfo").textContent="DXF: окружностей "+state.dxf.circles.length+", дуг "+state.dxf.arcs.length+", полилиний "+state.dxf.polylines.length+", текстов "+state.dxf.labels.length+"; единицы: "+state.dxf.units+"; INSERT: "+(state.dxf.unsupported.includes("INSERT")?"есть":"нет")+". Блоки и UCS не преобразуются."; }else if(ext==="pdf"){try{const lib=await import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs");lib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs";const pdf=await lib.getDocument({data:await file.arrayBuffer()}).promise;let pages=[];for(let p=1;p<=pdf.numPages;p++){const page=await pdf.getPage(p);const c=await page.getTextContent();pages.push(c.items.map(x=>x.str).join(" "));}state.pdfText=pages.join("\n");state.pdfDimensions=findPdfDimensions(state.pdfText);$("drawingInfo").textContent="PDF: "+pdf.numPages+" стр.; текст: "+state.pdfText.length+" символов; возможных размерных надписей: "+state.pdfDimensions.length+". Это поиск текста, не измерение геометрии.";}catch(e){$("drawingInfo").textContent="PDF не прочитан. Нужна загрузка PDF.js из сети.";}}else{$("drawingInfo").textContent="Формат пока не разбирается. DWG экспортируйте в DXF; скан — в PDF с текстовым слоем или используйте DXF."}}
+async function loadDrawing(file){const ext=file.name.toLowerCase().split(".").pop();state.dxf=null;state.pdfText="";if(ext==="dxf"){state.dxf=parseDXF(await file.text());$("drawingInfo").textContent="DXF: окружностей "+state.dxf.circles.length+", дуг "+state.dxf.arcs.length+", полилиний "+state.dxf.polylines.length+", текстов "+state.dxf.labels.length+"; единицы: "+state.dxf.units+"; INSERT: "+(state.dxf.unsupported.includes("INSERT")?"есть":"нет")+". Блоки и UCS не преобразуются."; }else if(ext==="pdf"){try{const lib=await import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs");lib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs";const pdf=await lib.getDocument({data:await file.arrayBuffer()}).promise;let pages=[],vectors={paths:0,circles:[],segments:0};for(let p=1;p<=pdf.numPages;p++){const page=await pdf.getPage(p);const c=await page.getTextContent();pages.push(c.items.map(x=>x.str).join(" "));const ops=await page.getOperatorList();const v=extractPdfVectors(ops,lib.OPS);vectors.paths+=v.paths;vectors.segments+=v.segments;vectors.circles.push(...v.circles.map(x=>({...x,page:p})));}state.pdfText=pages.join("\n");state.pdfDimensions=findPdfDimensions(state.pdfText);state.pdfVectors=vectors;$("drawingInfo").textContent="PDF: "+pdf.numPages+" стр.; текст: "+state.pdfText.length+" символов; векторных окружностей-кандидатов: "+vectors.circles.length+"; сегментов пути: "+vectors.segments+". Координаты в PDF points, без масштаба к мм.";}catch(e){$("drawingInfo").textContent="PDF не прочитан. Нужна загрузка PDF.js из сети.";}}else{$("drawingInfo").textContent="Формат пока не разбирается. DWG экспортируйте в DXF; скан — в PDF с текстовым слоем или используйте DXF."}}
 function compareCenterDrill(holes){
  const centers=holes.filter(h=>h.cycle==="G81"),drills=holes.filter(h=>h.cycle==="G83");
  if(!centers.length||!drills.length)return"Проверка G81 ↔ G83: недостаточно данных (нужны оба цикла).";
@@ -69,6 +69,44 @@ function compareCenterDrill(holes){
  (missing.length?"\\n\\nG81 без пары: "+missing.map(h=>"N"+h.line+" X"+fmt(h.x)+" Y"+fmt(h.y)).join("; "):"")+
  (unused.size?"\\nG83 без пары: "+[...unused].map(i=>{const h=drills[i];return"N"+h.line+" X"+fmt(h.x)+" Y"+fmt(h.y)}).join("; "):"")+
  "\\n\\nСравниваются только координаты XY. Разный порядок точек допускается. Повторные отверстия/проходы требуют ручной проверки.";
+}
+function pdfTransformPoint(m,x,y){return{x:m[0]*x+m[2]*y+m[4],y:m[1]*x+m[3]*y+m[5]};}
+function pdfMultiply(a,b){return[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];}
+function pdfCubic(p0,p1,p2,p3,t){const u=1-t;return{x:u*u*u*p0.x+3*u*u*t*p1.x+3*u*t*t*p2.x+t*t*t*p3.x,y:u*u*u*p0.y+3*u*u*t*p1.y+3*u*t*t*p2.y+t*t*t*p3.y};}
+function fitPdfCircle(points){
+ if(points.length<10)return null;
+ const cx=points.reduce((a,p)=>a+p.x,0)/points.length,cy=points.reduce((a,p)=>a+p.y,0)/points.length;
+ const rs=points.map(p=>Math.hypot(p.x-cx,p.y-cy)),r=rs.reduce((a,v)=>a+v,0)/rs.length;
+ if(!Number.isFinite(r)||r<0.5)return null;
+ const err=Math.sqrt(rs.reduce((a,v)=>a+(v-r)**2,0)/rs.length)/r;
+ return err<=0.035?{x:cx,y:cy,r,error:err}:null;
+}
+function extractPdfVectors(operatorList,OPS){
+ const paths=[],stack=[];let ctm=[1,0,0,1,0,0],active=null,segments=0;
+ const finish=()=>{if(active&&active.points.length>=3){const p=active.points,first=p[0],last=p[p.length-1],closed=active.closed||Math.hypot(first.x-last.x,first.y-last.y)<Math.max(0.5,active.scale*0.002);if(closed){const pts=p.slice(0,-1);const circle=fitPdfCircle(pts);if(circle)paths.push(circle);}}active=null;};
+ const add=(x,y)=>{const p=pdfTransformPoint(ctm,x,y);if(!active)active={points:[],closed:false,scale:1};active.points.push(p);};
+ const curve=(p0,p1,p2,p3)=>{for(let k=1;k<=8;k++)add(...Object.values(pdfCubic(p0,p1,p2,p3,k/8)));segments++;};
+ const op=OPS||{};
+ for(let i=0;i<operatorList.fnArray.length;i++){
+  const fn=operatorList.fnArray[i],args=operatorList.argsArray[i]||[];
+  if(fn===op.save){stack.push(ctm.slice());continue;}
+  if(fn===op.restore){ctm=stack.pop()||ctm;continue;}
+  if(fn===op.transform&&args.length>=6){ctm=pdfMultiply(ctm,args.slice(0,6));continue;}
+  if(fn===op.constructPath){
+   const codes=args[0]||[],coords=args[1]||[];let k=0,current=null,start=null;
+   for(const code of codes){
+    if(code===op.moveTo){finish();current={x:coords[k++],y:coords[k++]};start=current;active={points:[],closed:false,scale:1};add(current.x,current.y);}
+    else if(code===op.lineTo){current={x:coords[k++],y:coords[k++]};add(current.x,current.y);segments++;}
+    else if(code===op.curveTo){const p1={x:coords[k++],y:coords[k++]},p2={x:coords[k++],y:coords[k++]},p3={x:coords[k++],y:coords[k++]};if(current)curve(current,p1,p2,p3);current=p3;}
+    else if(code===op.curveTo2){const p2={x:coords[k++],y:coords[k++]},p3={x:coords[k++],y:coords[k++]};if(current)curve(current,current,p2,p3);current=p3;}
+    else if(code===op.curveTo3){const p1={x:coords[k++],y:coords[k++]},p3={x:coords[k++],y:coords[k++]};if(current)curve(current,p1,p3,p3);current=p3;}
+    else if(code===op.closePath){if(start){add(start.x,start.y);current=start;}if(active)active.closed=true;finish();current=null;start=null;}
+    else if(code===op.rectangle){const x=coords[k++],y=coords[k++],w=coords[k++],h=coords[k++];finish();active={points:[],closed:true,scale:Math.max(Math.abs(w),Math.abs(h))};add(x,y);add(x+w,y);add(x+w,y+h);add(x,y+h);add(x,y);finish();current=null;start=null;segments+=4;}
+   }
+   finish();
+  }
+ }
+ finish();return{paths:paths.length,circles:paths,segments};
 }
 function findPdfDimensions(text){const found=new Set();const re=/(?:Ø|%%C|R)?\s*[-+]?\d+(?:[.,]\d+)?\s*(?:мм|mm|см|cm|дюйм(?:а|ов)?|inch|in)(?![a-zа-яё])|(?:Ø|%%C|R)\s*[-+]?\d+(?:[.,]\d+)?/gi;let m;while((m=re.exec(text)))found.add(m[0].replace(/\s+/g," ").trim());return[...found].slice(0,200);}
 function parseDXF(src){
