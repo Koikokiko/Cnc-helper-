@@ -275,12 +275,13 @@ function compareModel(circles){
  const nc=state.program?.holes.filter(h=>h.cycle==="G83")||[];
  const depthResult=matchUniquePoints(matches,nc,tol,(a,h)=>Math.hypot(h.x-a.d.x,h.y-a.d.y));
  const depthByMatch=new Map(depthResult.pairs.map(p=>[p.i,nc[p.j]]));
+ const continuity=m=>{const nearStart=m.fractions.some(f=>f<=.07),nearEnd=m.fractions.some(f=>f>=.93);return nearStart&&nearEnd?"контур обнаружен у обоих торцов — признак возможного сквозного отверстия":nearStart||nearEnd?"контур обнаружен у одного торца — возможное глухое отверстие или неполное распознавание":"контур найден только внутри — тип не определён";}
  const detail=matches.map((p,i)=>{
   const h=depthByMatch.get(i),depth=h&&Number.isFinite(h.depth)?fmt(h.depth)+" мм, "+h.cycle+" N"+h.line:depthResult.ambiguousLeft.includes(i)?"неоднозначная точка NC":"глубина не рассчитана";
   const avg=p.m.fitErrorSum/p.m.slices;
   return"XY "+fmt(p.d.x)+"/"+fmt(p.d.y)+" ("+continuity(p.m)+"): центр Δ "+fmt(p.centerDistance)+" мм; Ø модель/DXF "+fmt(p.m.d)+"/"+fmt(p.d.d)+" мм (Δ "+fmt(p.diameterDelta)+" мм); сечений "+p.m.slices+", диапазон "+fmt(p.m.axialMax-p.m.axialMin)+" мм; RMS подгонки "+fmt(avg*100)+"%; NC "+depth+".";
  });
- const continuity=m=>{const nearStart=m.fractions.some(f=>f<=.07),nearEnd=m.fractions.some(f=>f>=.93);return nearStart&&nearEnd?"контур обнаружен у обоих торцов — признак возможного сквозного отверстия":nearStart||nearEnd?"контур обнаружен у одного торца — возможное глухое отверстие или неполное распознавание":"контур найден только внутри — тип не определён";};\n const candidateLines=model.slice(0,30).map((m,i)=>"Z-кандидат "+(i+1)+": XY "+fmt(m.x)+"/"+fmt(m.y)+", Ø "+fmt(m.d)+" мм, сечений "+m.slices+", RMS "+fmt(m.fitErrorSum/m.slices*100)+"%, максимум "+fmt(m.maxFitError*100)+"%; "+continuity(m)+".");
+ const candidateLines=model.slice(0,30).map((m,i)=>"Z-кандидат "+(i+1)+": XY "+fmt(m.x)+"/"+fmt(m.y)+", Ø "+fmt(m.d)+" мм, сечений "+m.slices+", RMS "+fmt(m.fitErrorSum/m.slices*100)+"%, максимум "+fmt(m.maxFitError*100)+"%; "+continuity(m)+".");
  return"Сечения-кандидаты по оси: X — "+axisCounts.X+", Y — "+axisCounts.Y+", Z — "+axisCounts.Z+" (это количество сечений, не уникальных отверстий)."+
  "\nСформировано Z-групп: "+model.length+"; окружностей DXF: "+drawing.length+
  "\nСовпали центр и диаметр: "+good+"; центр совпал, диаметр отличается: "+(matches.length-good)+
