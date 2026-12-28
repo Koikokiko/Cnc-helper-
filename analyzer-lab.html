@@ -90,7 +90,7 @@ function updatePdfCalibrationInfo(){
 }
 function pdfCalibration(){
  const circles=state.pdfVectors?.circles||[],a=circles[Number($("pdfPointA").value)],b=circles[Number($("pdfPointB").value)];
- const known=Number($("pdfKnownDistance").value),tol=Number($("mapTol").value)||0.01;
+ const known=Number($("pdfKnownDistance").value),tol=Number($("mapTol").value);
  if(!a||!b||a.page!==b.page)return{error:"Выберите два центра окружностей на одной странице PDF."};
  if(a===b||Math.hypot(a.x-b.x,a.y-b.y)<0.001)return{error:"Центры A и B должны быть разными."};
  if(!Number.isFinite(known)||known<=0)return{error:"Введите реальное расстояние между выбранными центрами в миллиметрах."};
