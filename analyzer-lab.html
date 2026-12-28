@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#090a0c"><title>CNC Helper — тестовый анализатор</title>
+<style>
+:root{color-scheme:dark;--bg:#090a0c;--panel:#14161a;--line:#343941;--text:#f2f3f5;--muted:#9ba1ab;--accent:#5eead4;--ok:#70c7a2;--warn:#d8b36a;--bad:#dc8585}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1120px;margin:auto;padding:22px 16px 48px}h1{font-size:clamp(25px,4vw,36px);letter-spacing:-.7px;margin:0 0 7px}h2{font-size:18px;margin:0 0 14px}p{color:var(--muted);line-height:1.5;margin:0}.intro{max-width:760px;margin-bottom:24px}.source-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.source{border:1px solid var(--line);background:var(--panel);border-radius:15px;padding:15px;min-width:0}.source-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}.source-head strong{font-size:16px}.filetypes{font-size:12px;color:var(--muted);margin:7px 0 13px}.drop{display:block;border:1px dashed #59616c;border-radius:11px;padding:15px 10px;text-align:center;color:#c5cad1;cursor:pointer;font-size:14px;min-height:54px}.drop input{display:none}.filename{font:12px ui-monospace,monospace;color:var(--accent);overflow-wrap:anywhere;margin-top:10px;min-height:16px}.section{margin-top:22px}.toolbar{display:flex;flex-wrap:wrap;gap:9px;align-items:center}.btn{border:1px solid var(--line);background:#1b1e23;color:var(--text);border-radius:10px;padding:12px 16px;min-height:44px;font:inherit;cursor:pointer}.btn.primary{background:#e8e9eb;color:#111317;border-color:#e8e9eb;font-weight:650}.btn:disabled{opacity:.4;cursor:not-allowed}.note{font-size:13px;color:var(--muted);margin-top:9px}.status{border:1px solid var(--line);border-radius:12px;padding:13px 14px;background:#111317;margin-top:14px;line-height:1.5}.status.warn{border-color:#826b3f}.results{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.result{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--panel);min-width:0}.result h3{font-size:14px;margin:0 0 9px;color:#cdd1d7}.mono{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#d9dde2}.viewport{height:260px;background:#0d0f12;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:12px;position:relative;touch-action:none}.viewport canvas{display:block;width:100%;height:100%;touch-action:none}.empty{display:grid;place-items:center;height:100%;color:var(--muted);font-size:13px;text-align:center;padding:20px}.tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:3px 6px;white-space:nowrap}table{width:100%;border-collapse:collapse;font:12px ui-monospace,monospace}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-weight:500}.tablewrap{overflow:auto;max-height:300px}input,select,button{font-size:16px}@media(max-width:760px){main{padding:18px 12px calc(36px + env(safe-area-inset-bottom))}.source-grid,.results{grid-template-columns:1fr}.source{padding:14px}.viewport{height:250px}.toolbar .btn{flex:1 1 auto}}
+</style></head><body><main>
+<header class="intro"><h1>Проверка детали</h1><p>Предварительный разбор файлов: геометрия STL/STEP, координаты циклов ЧПУ и окружности DXF. Поиск отверстий в сетке экспериментальный; это не полноценная проверка соответствия детали.</p></header>
+<section class="source-grid">
+<article class="source"><div class="source-head"><strong>1. 3D-модель</strong><span class="tag">STL / STEP</span></div><p>STL и STEP: импорт сетки, габариты и интерактивный 3D-просмотр. Кандидаты отверстий ищутся по сечениям строго вдоль X, Y и Z. Наклонные отверстия, оси которых не параллельны этим направлениям, текущий алгоритм надёжно не распознаёт.</p><div class="filetypes">Рекомендуется STL в миллиметрах. STL сам по себе единицы не хранит; STEP импортируется с выбранными единицами.</div><label class="drop">Выбрать STL или STEP<input id="modelFile" type="file" accept=".stl,.step,.stp"></label><div class="filename" id="modelName">Файл не выбран</div><div class="viewport" id="modelView"><div class="empty">Выберите STL для интерактивного просмотра</div></div><label class="note">Единицы STL <select id="modelUnits" class="btn"><option value="mm">мм</option><option value="inch">дюймы</option></select></label><div class="note" id="modelInfo">Выберите единицы STL.</div></article>
+<article class="source"><div class="source-head"><strong>2. Программа ЧПУ</strong><span class="tag">NC / TXT</span></div><p>Извлечение координат и параметров циклов сверления.</p><div class="filetypes">G81, G82, G83; модальные X/Y и параметры Z/R/Q/F.</div><label class="drop">Выбрать NC или TXT<input id="ncFile" type="file" accept=".nc,.txt,.tap,.cnc"></label><div class="filename" id="ncName">Файл не выбран</div><label class="note">Единицы программы <select id="ncUnits" class="btn"><option value="mm">G21 / мм</option><option value="inch">G20 / дюймы</option><option value="auto">По G20/G21 в программе</option></select></label><div class="note" id="ncInfo">Программа ещё не загружена.</div></article>
+<article class="source"><div class="source-head"><strong>3. Чертёж</strong><span class="tag">DXF / PDF</span></div><p>Извлечение окружностей и подписей DXF; в PDF — текст и предварительные кандидаты векторных окружностей.</p><div class="filetypes">Лучше DXF. PDF: текстовый слой и часть векторной геометрии; сканы и DWG не распознаются.</div><label class="drop">Выбрать DXF или PDF<input id="drawingFile" type="file" accept=".dxf,.pdf,.dwg,.png,.jpg,.jpeg"></label><div class="filename" id="drawingName">Файл не выбран</div><label class="note">Единицы DXF <select id="dxfUnits" class="btn"><option value="auto">Авто из DXF</option><option value="mm">мм</option><option value="inch">дюймы</option></select></label><div class="note" id="drawingInfo">DWG и сканы пока не распознаются.</div></article>
+</section>
+<section class="section"><div class="toolbar"><button class="btn primary" id="analyze" disabled>Разобрать файлы</button><button class="btn" id="clear">Очистить файлы</button></div><div class="result" style="margin-top:12px"><h3>Настройка сопоставления DXF ↔ программа</h3><div class="toolbar"><label class="note">Поворот DXF, ° <input id="mapAngle" type="number" value="0" step="90" class="btn" style="width:100px"></label><label class="note">Смещение X, мм <input id="mapX" type="number" value="0" step="0.01" class="btn" style="width:110px"></label><label class="note">Смещение Y, мм <input id="mapY" type="number" value="0" step="0.01" class="btn" style="width:110px"></label><label class="note">Допуск, мм <input id="mapTol" type="number" value="0.01" min="0.001" step="0.001" class="btn" style="width:100px"></label><label class="note">Допуск Ø модели, мм <input id="modelDiamTol" type="number" value="0.01" min="0.001" step="0.001" class="btn" style="width:125px"></label></div><label class="note" style="display:block;margin-top:12px"><input id="sameOrigin" type="checkbox"> Подтверждаю: после указанных поворота и смещения DXF и программа используют одну систему координат и одну базу детали.</label><label class="note" style="display:block;margin-top:8px"><input id="modelSameOrigin" type="checkbox"> Отдельно подтверждаю: модель имеет ту же базу, ориентацию и масштаб, что DXF/программа.</label><p class="note">Без подтверждений соответствующие пары не сопоставляются. Смещения G54/G52 и другие параметры станка автоматически не вычисляются. С XY-циклами NC сопоставляются только кандидаты вдоль Z; кандидаты X/Y отображаются отдельно.</p></div><div class="result" style="margin-top:12px"><h3>Калибровка PDF ↔ программа</h3><p class="note">Работает только с векторными окружностями-кандидатами на одной странице. Выберите два центра, расстояние между которыми известно по чертежу. Масштаб не угадывается автоматически.</p><div class="toolbar"><label class="note">Страница PDF <select id="pdfPage" class="btn"></select></label><label class="note">Центр A <select id="pdfPointA" class="btn"></select></label><label class="note">Центр B <select id="pdfPointB" class="btn"></select></label><label class="note">Реальное расстояние A–B, мм <input id="pdfKnownDistance" type="number" min="0.001" step="0.01" placeholder="Например 50" class="btn" style="width:145px"></label></div><div class="toolbar" style="margin-top:8px"><label class="note">Поворот PDF, ° <input id="pdfAngle" type="number" value="0" step="90" class="btn" style="width:100px"></label><label class="note">Смещение X, мм <input id="pdfX" type="number" value="0" step="0.01" class="btn" style="width:110px"></label><label class="note">Смещение Y, мм <input id="pdfY" type="number" value="0" step="0.01" class="btn" style="width:110px"></label></div><label class="note" style="display:block;margin-top:10px"><input id="pdfSameOrigin" type="checkbox"> Подтверждаю: после калибровки масштаба, поворота и смещения PDF и программа используют одну систему координат и одну базу.</label><div class="note" id="pdfCalibrationInfo">Сначала загрузите PDF с векторной геометрией.</div><p class="note">Сопоставление сравнивает только центры окружностей и XY-точки циклов NC. Размеры отверстий, диаметры, глубины и правильность обработки не подтверждаются. Калибровка по двум центрам действительна только если известное расстояние действительно соответствует этим центрам.</p></div><p class="note">Обработка выполняется в браузере. Файлы не отправляются на сервер.</p><div id="status" class="status">Загрузите файлы. Можно анализировать неполный набор, но сравнение будет ограничено.</div></section>
+<section class="section" id="report" hidden><h2>Результаты анализа</h2><div class="results"><div class="result"><h3>Модель</h3><div id="modelReport" class="mono"></div></div><div class="result"><h3>Чертёж</h3><div id="drawingReport" class="mono"></div></div><div class="result"><h3>G-код</h3><div id="ncReport" class="mono"></div></div><div class="result"><h3>Сопоставление</h3><div id="compareReport" class="mono"></div></div></div><div class="result" style="margin-top:12px"><h3>Распознанные координаты сверления</h3><div class="tablewrap"><table><thead><tr><th>№</th><th>X</th><th>Y</th><th>Z</th><th>Цикл</th></tr></thead><tbody id="holesTable"></tbody></table></div></div></section>
+<footer class="note" style="margin-top:25px;padding-top:14px;border-top:1px solid var(--line)">Важно: совпадение координат DXF и NC — только геометрическое сопоставление после ручного подтверждения системы координат. Это не доказывает правильность обработки. Геометрия STL/STEP преобразуется в треугольную сетку; поиск отверстий экспериментальный. Текущий поиск проверяет сечения только вдоль X, Y и Z: наклонные отверстия могут быть пропущены. Отсутствие найденного кандидата не означает отсутствия отверстия. Не используйте результат как разрешение на запуск станка.</footer></main>
+<script type="module">
+import { analyzeSTL, detectMeshHoles } from "./analyzer-engine.js";
+const $=id=>document.getElementById(id);
+const state={model:null,nc:null,drawing:null,stl:null,program:null,dxf:null,pdfText:"",pdfDimensions:[],pdfVectors:{paths:0,circles:[],segments:0},viewer:null,stepMeshes:null};
+function fmt(n){return Number.isFinite(n)?(Math.abs(n)<1e-8?0:n).toFixed(3):"—"}
+function sectionTopologySummary(data){const axes=["X","Y","Z","OBLIQUE"].map(axis=>({axis,items:(data||[]).filter(x=>x.axis===axis&&(x.openEndpoints>0||x.branchNodes>0))})).filter(g=>g.items.length>=3||g.items.some(x=>x.branchNodes>=4));if(!axes.length)return"";return"; сложные сечения по направлениям "+axes.map(g=>(g.axis==="OBLIQUE"?"наклонные":g.axis)+" ("+g.items.length+" уровней)").join(", ")+" — возможны пересекающиеся/открытые контуры, требуется ручная проверка";}
+function modelScaleToMM(){return state.model?.name.toLowerCase().endsWith(".stl")&&$("modelUnits").value==="inch"?25.4:1;}
+function bindFile(input,name,kind){$(input).addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;state[kind]=f;$(name).textContent=f.name;$("analyze").disabled=false;if(kind==="model")await loadModel(f);if(kind==="nc")await loadNC(f);if(kind==="drawing")await loadDrawing(f);});}
+bindFile("modelFile","modelName","model");bindFile("ncFile","ncName","nc");bindFile("drawingFile","drawingName","drawing");
+async function loadModel(file){state.stl=null;state.stepMeshes=null;const ext=file.name.toLowerCase().split(".").pop();try{if(ext==="stl"){$("modelUnits").disabled=false;state.stl=analyzeSTL(await file.arrayBuffer());$("modelInfo").textContent=state.stl?"STL: треугольников "+state.stl.triangles+"; габариты "+state.stl.size.map(v=>fmt(v*(modelScaleToMM()))).join(" × ")+" мм; наблюдений круговых сечений-кандидатов "+state.stl.holes.length+". Число наблюдений не равно числу физических отверстий.":"Не удалось разобрать STL.";}else if(ext==="step"||ext==="stp"){ $("modelInfo").textContent="Загрузка STEP-движка и разбор геометрии…";const mod=await import("https://cdn.jsdelivr.net/npm/@sunbox/occt-import-js@0.0.29/dist/occt-import-js.js");const occt=await mod.default();const unit="millimeter";const result=occt.ReadStepFile(new Uint8Array(await file.arrayBuffer()),{linearUnit:unit,linearDeflectionType:"bounding_box_ratio",linearDeflection:0.001,angularDeflection:0.5});if(!result||!result.success||!Array.isArray(result.meshes)||!result.meshes.length)throw new Error("STEP не удалось преобразовать в сетку");state.stepMeshes=result.meshes;const triangles=[],min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];for(const mesh of result.meshes){const pos=mesh.attributes?.position?.array||[],idx=mesh.index?.array||[];for(let i=0;i<pos.length;i+=3)for(let k=0;k<3;k++){const v=pos[i+k];if(!Number.isFinite(v))throw new Error("STEP содержит некорректные координаты");min[k]=Math.min(min[k],v);max[k]=Math.max(max[k],v);}const ids=idx.length?idx:Array.from({length:Math.floor(pos.length/3)},(_,i)=>i);for(let i=0;i+2<ids.length;i+=3){const tri=[ids[i],ids[i+1],ids[i+2]].map(n=>[pos[n*3],pos[n*3+1],pos[n*3+2]]);if(tri.every(p=>p.every(Number.isFinite)))triangles.push(tri);}}if(!triangles.length)throw new Error("STEP импортирован без треугольной геометрии");const size=max.map((v,i)=>v-min[i]);const mesh={triangles,min,max,size},sectionTopology=[];const holes=detectMeshHoles(mesh,sectionTopology);state.stl={triangles:triangles.length,min,max,size,holes,sectionTopology};$("modelUnits").disabled=true;$("modelInfo").textContent="STEP: геометрия импортирована в миллиметрах; сеток "+result.meshes.length+"; треугольников "+triangles.length+"; габариты "+size.map(v=>fmt(v*(modelScaleToMM()))).join(" × ")+" мм; наблюдений круговых сечений-кандидатов "+holes.length+". Число наблюдений не равно числу физических отверстий; поиск экспериментальный.";}else{$("modelInfo").textContent="Формат модели не поддерживается.";} }catch(e){state.stl=null;state.stepMeshes=null;$("modelInfo").textContent="Ошибка разбора модели: "+(e?.message||String(e));}renderModel();}
+function parseSTL(buffer){const dv=new DataView(buffer);let tris=[];const count=buffer.byteLength>=84?dv.getUint32(80,true):0;const binary=84+count*50===buffer.byteLength;if(binary){let o=84;for(let i=0;i<count;i++){o+=12;let tri=[];for(let j=0;j<3;j++){tri.push([dv.getFloat32(o,true),dv.getFloat32(o+4,true),dv.getFloat32(o+8,true)]);o+=12;}o+=2;tris.push(tri);}}else{const t=new TextDecoder().decode(buffer);const re=/vertex\s+([-+\deE.]+)\s+([-+\deE.]+)\s+([-+\deE.]+)/gi;let m,p=[];while((m=re.exec(t))){p.push(m.slice(1).map(Number));if(p.length===3){tris.push(p);p=[];}}}if(!tris.length)return null;const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];for(const tri of tris)for(const p of tri)for(let k=0;k<3;k++){min[k]=Math.min(min[k],p[k]);max[k]=Math.max(max[k],p[k]);}return{triangles:tris.length,min,max,size:max.map((v,i)=>v-min[i])};}
+async function renderModel(){const host=$("modelView");if(state.viewer){state.viewer.dispose();state.viewer=null;}if(!state.stl){host.innerHTML='<div class="empty">Выберите STL или STEP для просмотра</div>';return;}host.innerHTML='<div class="empty">Загрузка 3D-просмотра…</div>';try{const THREE=await import("https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js");const [{STLLoader},{OrbitControls}]=await Promise.all([import("https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/STLLoader.js"),import("https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js")]);const file=state.model;if(!file)return;let geometry;if(file.name.toLowerCase().split(".").pop()==="stl"){geometry=new STLLoader().parse(await file.arrayBuffer());}else{geometry=new THREE.BufferGeometry();const positions=[],indices=[];for(const part of (state.stepMeshes||[])){const p=part.attributes?.position?.array||[],ix=part.index?.array||[];const offset=positions.length/3;positions.push(...p);if(ix.length){for(const n of ix)indices.push(n+offset);}else{for(let n=0;n<p.length/3;n++)indices.push(n+offset);}}geometry.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));geometry.setIndex(indices);}geometry.computeVertexNormals();geometry.center();const size=geometry.boundingBox?geometry.boundingBox.getSize(new THREE.Vector3()):new THREE.Vector3(1,1,1);const maxDim=Math.max(size.x,size.y,size.z)||1;const scene=new THREE.Scene();scene.background=new THREE.Color(0x0d0f12);const camera=new THREE.PerspectiveCamera(42,1,0.01,maxDim*20);camera.position.set(maxDim*1.7,maxDim*1.4,maxDim*1.8);const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.outputColorSpace=THREE.SRGBColorSpace;host.replaceChildren(renderer.domElement);const material=new THREE.MeshStandardMaterial({color:0x9da3aa,roughness:.78,metalness:0.02});const mesh=new THREE.Mesh(geometry,material);scene.add(mesh);scene.add(new THREE.HemisphereLight(0xffffff,0x353941,2));const light=new THREE.DirectionalLight(0xffffff,2.1);light.position.set(maxDim*2,maxDim*3,maxDim*2);scene.add(light);const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.075;controls.target.set(0,0,0);controls.update();const resize=()=>{const w=Math.max(host.clientWidth,1),h=Math.max(host.clientHeight,1);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);};resize();let frame=0,alive=true;const draw=()=>{if(!alive)return;controls.update();renderer.render(scene,camera);frame=requestAnimationFrame(draw);};draw();const ro=typeof ResizeObserver!=="undefined"?new ResizeObserver(resize):null;if(ro)ro.observe(host);else window.addEventListener("resize",resize);state.viewer={dispose(){alive=false;cancelAnimationFrame(frame);if(ro)ro.disconnect();else window.removeEventListener("resize",resize);controls.dispose();geometry.dispose();material.dispose();renderer.dispose();}};}catch(e){host.innerHTML='<div class="empty">Не удалось запустить 3D-просмотр. Проверьте подключение к интернету и поддержку WebGL. Габариты STL доступны ниже.</div>';console.error(e);}}
+async function loadNC(file){state.program=parseNC(await file.text(),$("ncUnits").value);$("ncInfo").textContent="Строк: "+state.program.lines+"; точек циклов: "+state.program.holes.length+"; единицы: "+state.program.units+"; замечания: "+state.program.warnings.join(", ");}
+function parseNC(src,unitMode="auto"){
+ let x=null,y=null,z=null,r=null,q=null,cycle=null,feed=null,abs=true,retract="G98",units=unitMode==="inch"?"inch":"mm";
+ const holes=[],warnings=new Set(),diagnostics=[];
+ const lines=src.replace(/\([^)]*\)/g," ").replace(/;.*$/gm,"").split(/\r?\n/);
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i].toUpperCase(),words=[...line.matchAll(/([A-Z])\s*([-+]?(?:\d+\.?\d*|\.\d+))/g)].map(m=>({letter:m[1],value:Number(m[2])}));
+  const vals=letter=>words.filter(w=>w.letter===letter).map(w=>w.value),gs=vals("G").map(v=>Math.round(v*100)/100);
+  if(gs.includes(20))units="inch";if(gs.includes(21))units="mm";if(gs.includes(90))abs=true;if(gs.includes(91))abs=false;
+  if(gs.includes(98))retract="G98";if(gs.includes(99))retract="G99";if(gs.includes(80))cycle=null;
+  if(gs.filter(g=>[81,82,83].includes(g)).length>1)warnings.add("Несколько циклов сверления в одном кадре — неоднозначный блок");
+  if(gs.some(g=>[73,74,76,77,84,85,86,87,88,89].includes(g))){warnings.add("Обнаружен неподдерживаемый цикл обработки отверстий G73/G74/G76–G89");cycle=null;}
+  if(gs.some(g=>g>=54&&g<=59))warnings.add("G54–G59: смещение рабочей системы не вычисляется");
+  if(gs.includes(52))warnings.add("G52: локальное смещение не поддерживается");
+  if(gs.includes(68)||gs.includes(69))warnings.add("G68/G69: поворот координат не поддерживается");
+  if(gs.includes(51))warnings.add("G51: масштабирование координат не поддерживается");if(gs.includes(16))warnings.add("G16: полярная система координат не поддерживается");
+  if(gs.includes(18)||gs.includes(19))warnings.add("G18/G19: плоскость не XY; сверление не сопоставляется");if(gs.includes(92))warnings.add("G92: изменение координат не поддерживается");if(gs.includes(53))warnings.add("G53: машинные координаты не сопоставляются");
+  if(/\bM98\b|\bM97\b|\bM99\b|#\d+/.test(line))warnings.add("Подпрограммы/макропеременные не раскрываются");
+  const cyc=gs.filter(g=>[81,82,83].includes(g));if(cyc.length===1)cycle="G"+cyc[0];else if(cyc.length>1)cycle=null;
+  const last=letter=>{const a=vals(letter);return a.length?a[a.length-1]:undefined;},scale=units==="inch"?25.4:1;
+  const xv=last("X"),yv=last("Y"),zv=last("Z"),rv=last("R"),qv=last("Q"),fv=last("F");
+  if(xv!==undefined)x=abs?xv*scale:(x||0)+xv*scale;if(yv!==undefined)y=abs?yv*scale:(y||0)+yv*scale;
+  if(zv!==undefined)z=zv*scale;if(rv!==undefined)r=rv*scale;if(qv!==undefined)q=qv*scale;if(fv!==undefined)feed=fv*scale;
+  if(cycle&&(xv!==undefined||yv!==undefined)&&x!==null&&y!==null)holes.push({line:i+1,x,y,z,r,q,cycle,feed,retract,absolute:abs,depth:abs&&z!==null&&r!==null?Math.abs(z-r):null});
+ }
+ holes.forEach(h=>{
+  const issues=[];if(h.z===null)issues.push("нет Z");if(h.r===null)issues.push("нет R");
+  if(h.feed===null||h.feed<=0)issues.push("нет положительной подачи F");
+  if(h.cycle==="G83"&&(h.q===null||h.q<=0))issues.push("G83: отсутствует положительный шаг Q");
+  if(h.q!==null&&h.q<=0)issues.push("Q должен быть положительным");
+  if(h.z!==null&&h.r!==null&&Math.abs(h.r-h.z)<1e-9)issues.push("Z совпадает с R — глубина равна нулю");
+  if(!h.absolute)issues.push("G91: глубина не оценивается из-за инкрементального режима");
+  if(issues.length)diagnostics.push({line:h.line,cycle:h.cycle,issues});
+ });
+ const seen=new Set();for(const h of holes){const key=h.cycle+":"+Math.round(h.x*1000)+":"+Math.round(h.y*1000);if(seen.has(key))diagnostics.push({line:h.line,cycle:h.cycle,issues:["повторная точка XY; проверьте, не является ли повтор намеренным"]});seen.add(key);}
+ return{holes,lines:lines.length,units,warnings:[...warnings],diagnostics,unsafe:[...warnings].some(w=>/G52|G68|G69|G92|G53|G51|G16|G18\/G19|Подпрограммы|неподдерживаемый цикл|Несколько циклов/.test(w))};
+}
+async function loadDrawing(file){const ext=file.name.toLowerCase().split(".").pop();state.dxf=null;state.pdfText="";state.pdfDimensions=[];state.pdfVectors={paths:0,circles:[],segments:0};renderPdfCalibration();if(ext==="dxf"){state.dxf=parseDXF(await file.text());$("drawingInfo").textContent="DXF: окружностей "+state.dxf.circles.length+", дуг "+state.dxf.arcs.length+", полилиний "+state.dxf.polylines.length+", текстов "+state.dxf.labels.length+"; единицы: "+state.dxf.units+"; INSERT: "+(state.dxf.unsupported.includes("INSERT")?"есть":"нет")+". Блоки и UCS не преобразуются."; }else if(ext==="pdf"){try{const lib=await import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs");lib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs";const pdf=await lib.getDocument({data:await file.arrayBuffer()}).promise;let pages=[],vectors={paths:0,circles:[],segments:0};for(let p=1;p<=pdf.numPages;p++){const page=await pdf.getPage(p);const c=await page.getTextContent();pages.push(c.items.map(x=>x.str).join(" "));const ops=await page.getOperatorList();const v=extractPdfVectors(ops,lib.OPS);vectors.paths+=v.paths;vectors.segments+=v.segments;vectors.circles.push(...v.circles.map(x=>({...x,page:p})));}state.pdfText=pages.join("\n");state.pdfDimensions=findPdfDimensions(state.pdfText);state.pdfVectors=vectors;renderPdfCalibration();$("drawingInfo").textContent="PDF: "+pdf.numPages+" стр.; текст: "+state.pdfText.length+" символов; векторных окружностей-кандидатов: "+vectors.circles.length+"; сегментов пути: "+vectors.segments+". Координаты в PDF points, без масштаба к мм.";}catch(e){$("drawingInfo").textContent="PDF не прочитан. Нужна загрузка PDF.js из сети.";}}else{$("drawingInfo").textContent="Формат пока не разбирается. DWG экспортируйте в DXF; скан — в PDF с текстовым слоем или используйте DXF."}}
+function renderPdfCalibration(){
+ const pageSel=$("pdfPage"),aSel=$("pdfPointA"),bSel=$("pdfPointB");
+ const circles=state.pdfVectors?.circles||[],pages=[...new Set(circles.map(c=>c.page))].sort((a,b)=>a-b);
+ const oldPage=Number(pageSel.value),page=pages.includes(oldPage)?oldPage:(pages[0]||0);
+ pageSel.innerHTML=pages.map(p=>'<option value="'+p+'">Страница '+p+'</option>').join("");
+ if(page)pageSel.value=String(page);
+ const items=circles.map((c,i)=>({...c,index:i})).filter(c=>c.page===page);
+ const options=items.map(c=>'<option value="'+c.index+'">№'+(c.index+1)+' · Ø'+fmt(c.r*2)+' pt · X '+fmt(c.x)+' / Y '+fmt(c.y)+' pt · ошибка '+fmt(c.error*100)+'%</option>').join("");
+ const oldA=aSel.value,oldB=bSel.value;
+ aSel.innerHTML=options;bSel.innerHTML=options;
+ if(items.some(c=>String(c.index)===oldA))aSel.value=oldA;
+ if(items.some(c=>String(c.index)===oldB))bSel.value=oldB;
+ if(items.length>1&&aSel.value===bSel.value)bSel.value=String(items[1].index);
+ pageSel.disabled=pages.length===0;aSel.disabled=items.length<2;bSel.disabled=items.length<2;
+ updatePdfCalibrationInfo();
+}
+function updatePdfCalibrationInfo(){
+ const info=$("pdfCalibrationInfo"),circles=state.pdfVectors?.circles||[];
+ const pages=[...new Set(circles.map(c=>c.page))];
+ if(!circles.length){info.textContent="В PDF не найдено подходящих векторных окружностей. Попробуйте DXF или экспорт PDF из CAD с векторной геометрией.";return;}
+ const cal=pdfCalibration();
+ if(cal.error){info.textContent="Найдено кандидатов: "+circles.length+"; страниц с кандидатами: "+pages.length+". "+cal.error;return;}
+ const a=cal.a,b=cal.b,ratio=cal.baseline/(Math.max(a.r*2,b.r*2));
+ info.textContent="Калибровка предварительно рассчитана: страница "+cal.page+"; расстояние между выбранными центрами "+fmt(cal.baseline)+" pt; заданное расстояние "+fmt(Number($("pdfKnownDistance").value))+" мм; масштаб "+cal.scale.toFixed(6)+" мм/pt. База калибровки составляет "+fmt(ratio)+" диаметра большего выбранного круга."+
+ (ratio<5?" ВНИМАНИЕ: точки калибровки расположены близко друг к другу относительно их диаметра; ошибка выбора центра сильнее повлияет на масштаб. Выберите более удалённые центры, если возможно.":"")+
+ " Масштаб рассчитан только по двум выбранным центрам; правильность их выбора и известного размера нужно подтвердить по чертежу.";
+}
+function pdfCalibration(){
+ const circles=state.pdfVectors?.circles||[],a=circles[Number($("pdfPointA").value)],b=circles[Number($("pdfPointB").value)];
+ const known=Number($("pdfKnownDistance").value),tol=Number($("mapTol").value);
+ if(!a||!b||a.page!==b.page)return{error:"Выберите два центра окружностей на одной странице PDF."};
+ if(a===b||Math.hypot(a.x-b.x,a.y-b.y)<0.001)return{error:"Центры A и B должны быть разными."};
+ if(!Number.isFinite(known)||known<=0)return{error:"Введите реальное расстояние между выбранными центрами в миллиметрах."};
+ if(!Number.isFinite(tol)||tol<=0)return{error:"Укажите положительный допуск сопоставления."};
+ const baseline=Math.hypot(a.x-b.x,a.y-b.y),scale=known/baseline;
+ if(!Number.isFinite(scale)||scale<=0)return{error:"Не удалось рассчитать масштаб PDF."};
+ return{scale,page:a.page,tol,baseline,a,b};
+}
+function comparePDFModel(){
+ if(!state.stl||!state.pdfVectors?.circles?.length)return"PDF ↔ модель: нужны PDF с векторными окружностями и STL/STEP.";
+ if(!$("pdfSameOrigin").checked)return"PDF ↔ модель НЕ ПРОВЕРЕНО: сначала подтвердите регистрацию PDF относительно программы.";
+ if(!$("modelSameOrigin").checked)return"PDF ↔ модель НЕ ПРОВЕРЕНО: отдельно подтвердите общую базу, ориентацию и масштаб модели относительно программы.";
+ const cal=pdfCalibration();if(cal.error)return"PDF ↔ модель НЕ ПРОВЕРЕНО: "+cal.error;
+ const angle=Number($("pdfAngle").value||0)*Math.PI/180,ox=Number($("pdfX").value||0),oy=Number($("pdfY").value||0),tol=cal.tol;
+ const diamTol=tol;
+ if(![angle,ox,oy].every(Number.isFinite))return"PDF ↔ модель: проверьте поворот и смещения.";
+ const modelScale=modelScaleToMM(),model=[];
+ for(const h of state.stl.holes||[]){
+  if(h.axis!=="Z")continue;
+  const x=h.center[0]*modelScale,y=h.center[1]*modelScale,d=h.diameter*modelScale;
+  if(![x,y,d].every(Number.isFinite))continue;
+  if(!model.some(m=>Math.hypot(m.x-x,m.y-y)<=tol&&Math.abs(m.d-d)<=tol))model.push({x,y,d});
+ }
+ if(!model.length)return"PDF ↔ модель НЕ ПРОВЕРЕНО: поиск не выделил кандидатов отверстий вдоль Z. Это не означает, что отверстий нет.";
+ const source=state.pdfVectors.circles.filter(c=>c.page===cal.page);
+ const drawing=source.map(c=>{const x=c.x*cal.scale,y=c.y*cal.scale;return{x:x*Math.cos(angle)-y*Math.sin(angle)+ox,y:x*Math.sin(angle)+y*Math.cos(angle)+oy,d:c.r*2*cal.scale};});
+ const centerCandidates=drawing.map(d=>model.map((m,j)=>({j,dist:Math.hypot(d.x-m.x,d.y-m.y)})).filter(x=>x.dist<=tol));
+ const modelCandidates=model.map(m=>drawing.map((d,i)=>({i,dist:Math.hypot(d.x-m.x,d.y-m.y)})).filter(x=>x.dist<=tol));
+ const narrowedD=centerCandidates.map((list,i)=>list.length>1?list.filter(x=>Math.abs(drawing[i].d-model[x.j].d)<=diamTol):list);
+ const narrowedM=modelCandidates.map((list,j)=>list.length>1?list.filter(x=>Math.abs(model[j].d-drawing[x.i].d)<=diamTol):list);
+ const pairs=[],ambiguousLeft=new Set(),ambiguousRight=new Set(),usedRight=new Set();
+ for(let i=0;i<drawing.length;i++){
+  const list=narrowedD[i];
+  if(list.length>1){ambiguousLeft.add(i);list.forEach(x=>ambiguousRight.add(x.j));continue;}
+  if(list.length===1){const j=list[0].j;if(narrowedM[j].length===1&&narrowedM[j][0].i===i&&!usedRight.has(j)){pairs.push({i,j,distance:list[0].dist});usedRight.add(j);}else{ambiguousLeft.add(i);ambiguousRight.add(j);}}
+  else if(centerCandidates[i].length>0){ambiguousLeft.add(i);centerCandidates[i].forEach(x=>ambiguousRight.add(x.j));}
+ }
+ const pairedLeft=new Set(pairs.map(p=>p.i));
+ const pairedRight=new Set(pairs.map(p=>p.j));
+ const result={pairs,ambiguousLeft:[...ambiguousLeft],ambiguousRight:[...ambiguousRight],unmatchedLeft:drawing.map((_,i)=>i).filter(i=>!pairedLeft.has(i)&&!ambiguousLeft.has(i)),unmatchedRight:model.map((_,i)=>i).filter(i=>!pairedRight.has(i)&&!ambiguousRight.has(i))};
+ let good=0,diameterMismatch=0;
+ for(const p of result.pairs){if(Math.abs(drawing[p.i].d-model[p.j].d)<=tol)good++;else diameterMismatch++;}
+ return"PDF ↔ модель · страница "+cal.page+"\nКандидатов PDF: "+drawing.length+
+ "\nКандидатов модели (ось Z): "+model.length+
+ "\nОднозначно совпали центр и диаметр: "+good+
+ "\nЦентр совпал, диаметр отличается: "+diameterMismatch+
+ "\nНеоднозначные кандидаты PDF: "+result.ambiguousLeft.length+"; модели: "+result.ambiguousRight.length+
+ "\nPDF без пары: "+result.unmatchedLeft.length+"; модель без пары: "+result.unmatchedRight.length+
+ "\nДопуск центра/диаметра: "+tol+" мм.\n\nНеоднозначные пары исключены из совпадений. Это предварительное сравнение кандидатов; не является проверкой глубины или разрешением на запуск станка.";
+}
+function comparePDF(holes){
+ const circles=state.pdfVectors?.circles||[];
+ if(!circles.length)return"PDF ↔ NC: векторные окружности-кандидаты не найдены.";
+ if(!holes.length)return"PDF ↔ NC: точки циклов сверления в программе не найдены.";
+ if(!$("pdfSameOrigin").checked)return"PDF ↔ NC НЕ ПРОВЕРЕНО: подтвердите общую систему координат после калибровки.";
+ if(state.program?.unsafe)return"PDF ↔ NC ЗАБЛОКИРОВАНО: программа содержит неподдерживаемые координатные команды или макросы.";
+ const cal=pdfCalibration();if(cal.error)return"PDF ↔ NC НЕ ПРОВЕРЕНО: "+cal.error;
+ const angle=Number($("pdfAngle").value||0)*Math.PI/180,ox=Number($("pdfX").value||0),oy=Number($("pdfY").value||0);
+ if(![angle,ox,oy].every(Number.isFinite))return"PDF ↔ NC: проверьте поворот и смещения.";
+ const source=circles.filter(c=>c.page===cal.page);
+ const mapped=source.map(c=>{const x=c.x*cal.scale,y=c.y*cal.scale;return{x:x*Math.cos(angle)-y*Math.sin(angle)+ox,y:x*Math.sin(angle)+y*Math.cos(angle)+oy};});
+ const result=matchUniquePoints(mapped,holes,cal.tol,(a,b)=>Math.hypot(a.x-b.x,a.y-b.y));
+ return"PDF ↔ NC · страница "+cal.page+"\nКандидатов на странице: "+mapped.length+
+ "\nТочек сверления NC: "+holes.length+
+ "\nОднозначных совпадений центров XY: "+result.pairs.length+
+ "\nНеоднозначные кандидаты PDF: "+result.ambiguousLeft.length+"; NC: "+result.ambiguousRight.length+
+ "\nPDF без пары: "+result.unmatchedLeft.length+"; NC без пары: "+result.unmatchedRight.length+
+ "\nРасчётный масштаб: "+cal.scale.toFixed(6)+" мм/pt\nПоворот: "+$("pdfAngle").value+"°; смещение X/Y: "+ox+" / "+oy+" мм; допуск: "+cal.tol+" мм.\n\nТолько геометрическое совпадение центров. Неоднозначные варианты не засчитываются. Не подтверждает диаметр, глубину, технологию или безопасность программы.";
+}
+function compareCenterDrill(holes){
+ const centers=holes.filter(h=>h.cycle==="G81"),drills=holes.filter(h=>h.cycle==="G83");
+ if(!centers.length||!drills.length)return"Проверка G81 ↔ G83: недостаточно данных (нужны оба цикла).";
+ const tol=Number($("mapTol").value)||0.01;
+ const result=matchUniquePoints(centers,drills,tol,(a,b)=>Math.hypot(a.x-b.x,a.y-b.y));
+ const pairs=result.pairs,ambC=result.ambiguousLeft,ambD=result.ambiguousRight,missingC=result.unmatchedLeft,missingD=result.unmatchedRight;
+ const point=h=>"N"+h.line+" X"+fmt(h.x)+" Y"+fmt(h.y);
+ return"Проверка центровки G81 и сверления G83 (допуск "+tol+" мм):\nОднозначных пар: "+pairs.length+
+ "\nНеоднозначных G81: "+ambC.length+"; G83: "+ambD.length+
+ "\nG81 без пары: "+missingC.length+"; G83 без пары: "+missingD.length+
+ (ambC.length?"\n\nНеоднозначные G81: "+ambC.map(i=>point(centers[i])).join("; "):"")+
+ (ambD.length?"\nНеоднозначные G83: "+ambD.map(i=>point(drills[i])).join("; "):"")+
+ (missingC.length?"\nG81 без пары: "+missingC.map(i=>point(centers[i])).join("; "):"")+
+ (missingD.length?"\nG83 без пары: "+missingD.map(i=>point(drills[i])).join("; "):"")+
+ "\n\nСравниваются только координаты XY. Разный порядок точек допускается. Если в допуск попадает несколько вариантов, совпадение не засчитывается. Повторные отверстия/проходы требуют ручной проверки.";
+}
+function pdfTransformPoint(m,x,y){return{x:m[0]*x+m[2]*y+m[4],y:m[1]*x+m[3]*y+m[5]};}
+function pdfMultiply(a,b){return[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];}
+function pdfCubic(p0,p1,p2,p3,t){const u=1-t;return{x:u*u*u*p0.x+3*u*u*t*p1.x+3*u*t*t*p2.x+t*t*t*p3.x,y:u*u*u*p0.y+3*u*u*t*p1.y+3*u*t*t*p2.y+t*t*t*p3.y};}
+function fitPdfCircle(points){
+ if(points.length<10)return null;
+ const cx=points.reduce((a,p)=>a+p.x,0)/points.length,cy=points.reduce((a,p)=>a+p.y,0)/points.length;
+ const rs=points.map(p=>Math.hypot(p.x-cx,p.y-cy)),r=rs.reduce((a,v)=>a+v,0)/rs.length;
+ if(!Number.isFinite(r)||r<0.5)return null;
+ const err=Math.sqrt(rs.reduce((a,v)=>a+(v-r)**2,0)/rs.length)/r;
+ return err<=0.035?{x:cx,y:cy,r,error:err}:null;
+}
+function extractPdfVectors(operatorList,OPS){
+ const paths=[],stack=[];let ctm=[1,0,0,1,0,0],active=null,segments=0;
+ const finish=()=>{if(active&&active.points.length>=3){const p=active.points,first=p[0],last=p[p.length-1],closed=active.closed||Math.hypot(first.x-last.x,first.y-last.y)<Math.max(0.5,active.scale*0.002);if(closed){const pts=p.slice();while(pts.length>3&&Math.hypot(pts[0].x-pts[pts.length-1].x,pts[0].y-pts[pts.length-1].y)<0.001)pts.pop();const circle=fitPdfCircle(pts);if(circle)paths.push(circle);}}active=null;};
+ const add=(x,y)=>{const p=pdfTransformPoint(ctm,x,y);if(!active)active={points:[],closed:false,scale:1};active.points.push(p);};
+ const curve=(p0,p1,p2,p3)=>{for(let k=1;k<=8;k++)add(...Object.values(pdfCubic(p0,p1,p2,p3,k/8)));segments++;};
+ const op=OPS||{};
+ for(let i=0;i<operatorList.fnArray.length;i++){
+  const fn=operatorList.fnArray[i],args=operatorList.argsArray[i]||[];
+  if(fn===op.save){stack.push(ctm.slice());continue;}
+  if(fn===op.restore){ctm=stack.pop()||ctm;continue;}
+  if(fn===op.transform&&args.length>=6){ctm=pdfMultiply(ctm,args.slice(0,6));continue;}
+  if(fn===op.constructPath){
+   const codes=args[0]||[],coords=args[1]||[];let k=0,current=null,start=null;
+   for(const code of codes){
+    if(code===op.moveTo){finish();current={x:coords[k++],y:coords[k++]};start=current;active={points:[],closed:false,scale:1};add(current.x,current.y);}
+    else if(code===op.lineTo){current={x:coords[k++],y:coords[k++]};add(current.x,current.y);segments++;}
+    else if(code===op.curveTo){const p1={x:coords[k++],y:coords[k++]},p2={x:coords[k++],y:coords[k++]},p3={x:coords[k++],y:coords[k++]};if(current)curve(current,p1,p2,p3);current=p3;}
+    else if(code===op.curveTo2){const p2={x:coords[k++],y:coords[k++]},p3={x:coords[k++],y:coords[k++]};if(current)curve(current,current,p2,p3);current=p3;}
+    else if(code===op.curveTo3){const p1={x:coords[k++],y:coords[k++]},p3={x:coords[k++],y:coords[k++]};if(current)curve(current,p1,p3,p3);current=p3;}
+    else if(code===op.closePath){if(start){add(start.x,start.y);current=start;}if(active)active.closed=true;finish();current=null;start=null;}
+    else if(code===op.rectangle){const x=coords[k++],y=coords[k++],w=coords[k++],h=coords[k++];finish();active={points:[],closed:true,scale:Math.max(Math.abs(w),Math.abs(h))};add(x,y);add(x+w,y);add(x+w,y+h);add(x,y+h);add(x,y);finish();current=null;start=null;segments+=4;}
+   }
+   finish();
+  }
+ }
+ finish();return{paths:paths.length,circles:paths,segments};
+}
+function findPdfDimensions(text){const found=new Set();const re=/(?:Ø|%%C|R)?\s*[-+]?\d+(?:[.,]\d+)?\s*(?:мм|mm|см|cm|дюйм(?:а|ов)?|inch|in)(?![a-zа-яё])|(?:Ø|%%C|R)\s*[-+]?\d+(?:[.,]\d+)?/gi;let m;while((m=re.exec(text)))found.add(m[0].replace(/\s+/g," ").trim());return[...found].slice(0,200);}
+function parseDXF(src){
+ const lines=src.replace(/\r/g,"").split("\n"),pairs=[];
+ for(let i=0;i+1<lines.length;i+=2){const code=lines[i].trim(),value=lines[i+1].trim();if(code!=="")pairs.push([code,value]);}
+ const header={insunits:0},layers=new Set(),circles=[],arcs=[],polylines=[],labels=[],dimensions=[],unsupported=new Set();
+ let section="",entity=null;
+ const finish=()=>{
+  if(!entity)return;
+  const e=entity,type=e.type,v=e.values;
+  if(type==="CIRCLE"&&Number.isFinite(v["10"])&&Number.isFinite(v["20"])&&Number.isFinite(v["40"])&&v["40"]>0)circles.push({x:v["10"],y:v["20"],r:v["40"],layer:e.layer||"0"});
+  else if(type==="ARC"&&Number.isFinite(v["10"])&&Number.isFinite(v["20"])&&Number.isFinite(v["40"]))arcs.push({x:v["10"],y:v["20"],r:v["40"],start:v["50"]||0,end:v["51"]||0,layer:e.layer||"0"});
+  else if(type==="LWPOLYLINE"){
+   const pts=[];for(const p of e.points)if(Number.isFinite(p.x)&&Number.isFinite(p.y))pts.push({x:p.x,y:p.y,bulge:p.bulge||0});
+   if(pts.length>=2)polylines.push({points:pts,closed:!!(e.flags&1),layer:e.layer||"0"});
+  }else if(type==="TEXT"||type==="MTEXT"){
+   const t=e.text.join(" ").replace(/\\P/g," ").replace(/\\[A-Za-z][^;]*;/g,"").trim();if(t)labels.push(t);
+  }else if(type==="DIMENSION"){
+   const rawText=e.text.join(" ").trim(),measurement=Number.isFinite(v["42"])?v["42"]:null;
+   const kind=({0:"линейный/повёрнутый",1:"линейный/выровненный",2:"угловой",3:"диаметральный",4:"радиальный",5:"трёхточечный угловой",6:"ординатный"})[e.flags&7]||"неизвестный";
+   dimensions.push({kind,measurement,text:rawText,layer:e.layer||"0",style:e.style||"",block:e.block||"",flags:e.flags});
+  }else if(!["SECTION","ENDSEC","EOF","ENDTAB","TABLE","LAYER","SEQEND","VERTEX","BLOCK","ENDBLK","POINT","LINE","SOLID","3DFACE","ATTDEF","ATTRIB"].includes(type))unsupported.add(type);
+  entity=null;
+ };
+ for(const [code,value] of pairs){
+  if(code==="0"){finish();if(value==="SECTION")section="";entity={type:value,layer:"0",values:{},points:[],flags:0,text:[]};continue;}
+  if(section==="TABLES"&&entity?.type==="LAYER"&&code==="2")layers.add(value);
+  if(section==="HEADER"){if(code==="9"&&value==="$INSUNITS")header._insunits=true;else if(header._insunits&&code==="70"){header.insunits=Number(value);header._insunits=false;}}
+  if(section==="ENTITIES"&&entity){
+   if(code==="8")entity.layer=value;
+   else if(code==="10"&&entity.type==="LWPOLYLINE")entity.points.push({x:Number(value),y:NaN,bulge:0});
+   else if(code==="20"&&entity.type==="LWPOLYLINE"){const p=entity.points[entity.points.length-1];if(p)p.y=Number(value);}
+   else if(code==="42"&&entity.type==="LWPOLYLINE"){const p=entity.points[entity.points.length-1];if(p)p.bulge=Number(value);}
+   else if(code==="70")entity.flags=Number(value);
+   else if((entity.type==="TEXT"||entity.type==="MTEXT")&&(code==="1"||code==="3"))entity.text.push(value);
+   else if(entity.type==="DIMENSION"&&code==="1")entity.text.push(value);
+   else if(entity.type==="DIMENSION"&&code==="2")entity.block=value;
+   else if(entity.type==="DIMENSION"&&code==="3")entity.style=value;
+   else if(["10","20","40","42","50","51"].includes(code))entity.values[code]=Number(value);
+  }
+  if(code==="2"&&entity?.type==="SECTION")section=value;
+ }
+ finish();
+ const unitMap={1:"inch",2:"foot",4:"mm",5:"cm",6:"m"};
+ return{circles,arcs,polylines,labels,dimensions,layers:[...layers],units:unitMap[header.insunits]||"unitless",insunits:header.insunits,unsupported:[...unsupported]};
+}
+function analyze(){const holes=state.program?state.program.holes:[],circles=state.dxf?state.dxf.circles:[];$("report").hidden=false;$("modelReport").textContent=state.stl?(state.model?.name.toLowerCase().endsWith(".stl")?"STL":"STEP")+"\nТреугольников: "+state.stl.triangles+"\nMin, мм: "+state.stl.min.map(v=>fmt(v*modelScaleToMM())).join(", ")+"\nMax, мм: "+state.stl.max.map(v=>fmt(v*modelScaleToMM())).join(", ")+"\nГабариты, мм: "+state.stl.size.map(v=>fmt(v*(modelScaleToMM()))).join(" × ")+"\n\nНаблюдения круговых сечений-кандидатов по направлениям XYZ и дополнительным наклонным направлениям: "+state.stl.holes.length+"\n"+state.stl.holes.map((v,i)=>(i+1)+". Ø"+fmt(v.diameter*(modelScaleToMM()))+" мм; ось "+(v.axis==="OBLIQUE"?"наклонная ("+v.direction.map(n=>fmt(n)).join(", ")+")":v.axis)+"; сечение "+v.section+"%; центр "+v.center.map(n=>fmt(n*(modelScaleToMM()))).join(", ")).join("\n")+"\n\nОдин физический канал может дать несколько кандидатов на разных сечениях и направлениях — число кандидатов не равно числу физических отверстий. Кандидаты вдоль наклонных направлений не сопоставляются автоматически с XY-циклами ЧПУ. Это ограниченный набор направлений, а не полный поиск по любому углу. Это кандидаты по круговым контурам сечений сетки. Сечения у 3% и 97% используются только как признаки близости к торцам: обнаружение контура у обоих торцов не доказывает сквозное отверстие, а обнаружение у одного торца не доказывает глухое. Возможны пропуски и ложные кандидаты.":state.model?"STEP не удалось разобрать; проверьте формат или экспортируйте STL.":"Модель не загружена.";if(state.dxf)$("drawingReport").textContent="DXF\nЕдиницы из заголовка: "+state.dxf.units+"\nОкружностей: "+circles.length+"\nДуг: "+state.dxf.arcs.length+"\nLWPOLYLINE: "+state.dxf.polylines.length+"\nТекстовых объектов: "+state.dxf.labels.length+"\n\nПодписи:\n"+(state.dxf.labels.slice(0,12).join("\n")||"Не найдены");else if(state.pdfText||state.pdfVectors?.circles?.length)$("drawingReport").textContent="PDF: текст "+state.pdfText.length+" символов.\nКандидаты размерных надписей: "+state.pdfDimensions.length+"\nВекторных окружностей-кандидатов: "+(state.pdfVectors?.circles.length||0)+"\nСегментов векторных путей: "+(state.pdfVectors?.segments||0)+"\n"+(state.pdfDimensions.join(", ")||"Размерные надписи не найдены")+".\n\nКандидаты окружностей (первые 40):\n"+((state.pdfVectors?.circles||[]).slice(0,40).map((c,i)=>"#"+(i+1)+" стр. "+c.page+" · центр "+fmt(c.x)+"/"+fmt(c.y)+" pt · Ø"+fmt(c.r*2)+" pt · ошибка аппроксимации "+fmt(c.error*100)+"%").join("\n")||"Не найдены")+".\n\nОкружности — предварительные геометрические кандидаты в координатах PDF points. Ошибка аппроксимации показывает разброс точек относительно подобранной окружности, но не подтверждает, что это отверстие. Масштаб, привязка к мм и связь с размерными надписями не определены.\nТекстовые фрагменты не являются проверенными размерами геометрии.\n\nФрагмент текста:\n"+state.pdfText.slice(0,700);else $("drawingReport").textContent="Чертёж не загружен или формат пока не поддержан.";if(state.dxf?.dimensions.length){const unitLabel=state.dxf.units==="unitless"?"ед. чертежа":state.dxf.units;$("drawingReport").textContent+="\n\nРазмерные объекты DIMENSION (справочно, не привязаны к отверстиям):\n"+state.dxf.dimensions.slice(0,30).map(d=>d.kind+": "+(d.measurement===null?"измерение не задано":fmt(d.measurement)+" "+unitLabel)+"; текст "+(d.text||"—")+"; слой "+d.layer).join("\n")+"\nЧисловые значения не сопоставляются с окружностями автоматически.";}$("ncReport").textContent=state.program?"Строк: "+state.program.lines+"\nЦиклы сверления: "+holes.length+"\n"+holes.slice(0,30).map(h=>"N"+h.line+" "+h.cycle+" "+h.retract+" X"+fmt(h.x)+" Y"+fmt(h.y)+" Z"+fmt(h.z)+" R"+fmt(h.r)+" Q"+fmt(h.q)+" F"+fmt(h.feed)+" глубина "+fmt(h.depth)).join("\n")+"\n\n"+compareCenterDrill(holes)+"\n\nПроверка параметров: "+(state.program.diagnostics.length?"замечаний "+state.program.diagnostics.length+"\n"+state.program.diagnostics.slice(0,30).map(d=>"N"+d.line+" "+d.cycle+": "+d.issues.join("; ")).join("\n"):"явных проблем по проверяемым полям не найдено")+"\n\n"+(state.program.warnings.length?"Предупреждения: "+state.program.warnings.join("; "):""):"Программа не загружена.";$("compareReport").textContent=compare(circles,holes)+"\n\nМОДЕЛЬ ↔ DXF\n"+compareModel(circles)+(state.drawing?.name.toLowerCase().endsWith(".pdf")?"\n\nPDF ↔ NC\n"+comparePDF(holes)+"\n\nPDF ↔ МОДЕЛЬ\n"+comparePDFModel():"");$("holesTable").innerHTML=holes.map((h,i)=>"<tr><td>"+(i+1)+"</td><td>"+fmt(h.x)+"</td><td>"+fmt(h.y)+"</td><td>"+fmt(h.z)+"</td><td>"+h.cycle+"</td></tr>").join("")||'<tr><td colspan="5">Циклы сверления не найдены</td></tr>';$("status").className="status warn";$("status").textContent="Разбор файлов завершён. Выполнено только извлечение поддерживаемых данных и, при подтверждённой системе координат, предварительное сопоставление центров DXF и циклов NC. Полная проверка детали не выполняется.";}
+function compareModel(circles){
+ if(!state.stl||!state.dxf||!circles.length)return"Недостаточно данных: нужны STL/STEP и DXF с окружностями.";
+ if(!$("modelSameOrigin").checked)return"НЕ ПРОВЕРЕНО: отдельно подтвердите общую базу, ориентацию и масштаб модели.";
+ if(state.dxf.unsupported.includes("INSERT"))return"ЗАБЛОКИРОВАНО: DXF содержит INSERT-блоки.";
+ const du=$("dxfUnits").value==="auto"?state.dxf.units:$("dxfUnits").value;
+ if(du==="unitless")return"ЗАБЛОКИРОВАНО: задайте единицы DXF.";
+ const dxfScale=({inch:25.4,foot:304.8,mm:1,cm:10,m:1000})[du],modelScale=modelScaleToMM(),tol=Number($("mapTol").value),diamTol=Number($("modelDiamTol").value);
+ if(!Number.isFinite(tol)||tol<=0)return"Укажите положительный допуск центра.";
+ if(!Number.isFinite(diamTol)||diamTol<=0)return"Укажите положительный допуск диаметра модели.";
+ const angle=Number($("mapAngle").value||0)*Math.PI/180,ox=Number($("mapX").value||0),oy=Number($("mapY").value||0);
+ const raw=(state.stl.holes||[]).filter(h=>["X","Y","Z"].includes(h.axis)),axisCounts={X:0,Y:0,Z:0};
+ for(const h of raw)axisCounts[h.axis]++;
+ const model=[];
+ for(const h of raw){
+  if(h.axis!=="Z")continue;
+  const x=h.center[0]*modelScale,y=h.center[1]*modelScale,d=h.diameter*modelScale,axial=h.center[2]*modelScale;
+  if(![x,y,d,axial,h.circularityError].every(Number.isFinite))continue;
+  let found=model.find(q=>Math.hypot(q.x-x,q.y-y)<=tol&&Math.abs(q.d-d)<=diamTol);
+  if(!found){found={x,y,d,axialMin:axial,axialMax:axial,slices:1,fractions:[h.fraction],fitErrorSum:h.circularityError,maxFitError:h.circularityError};model.push(found);}
+  else{found.axialMin=Math.min(found.axialMin,axial);found.axialMax=Math.max(found.axialMax,axial);found.slices++;found.fractions.push(h.fraction);found.fitErrorSum+=h.circularityError;found.maxFitError=Math.max(found.maxFitError,h.circularityError);}
+ }
+
+ const coaxial=[];
+ for(const m of model){
+  let g=coaxial.find(q=>Math.hypot(q.x-m.x,q.y-m.y)<=tol);
+  if(!g){g={x:m.x,y:m.y,items:[m]};coaxial.push(g);}else g.items.push(m);
+ }
+ const stepped=coaxial.filter(g=>g.items.length>1).map(g=>({x:g.x,y:g.y,diameters:[...new Set(g.items.map(m=>Math.round(m.d*1000)/1000))].sort((a,b)=>a-b),groups:g.items.length}));
+ const stepText=stepped.length?"\nВОЗМОЖНЫЕ СТУПЕНЧАТЫЕ КОАКСИАЛЬНЫЕ КОНТУРЫ:\n"+stepped.map((g,i)=>(i+1)+". XY "+fmt(g.x)+"/"+fmt(g.y)+", диаметры "+g.diameters.map(d=>fmt(d)).join(" / ")+" мм. Это разные размерные группы на общей оси; не подтверждает наличие одной ступенчатой расточки.").join("\n"):"";
+ if(!model.length)return"Кандидаты сечений по ориентации: X — "+axisCounts.X+", Y — "+axisCounts.Y+", Z — "+axisCounts.Z+".\nНЕ ПРОВЕРЕНО: алгоритм не сформировал кандидатов вдоль Z. Это не означает, что отверстий нет. X/Y не сопоставляются с XY-циклами NC.";
+ const drawing=circles.map(c=>{const x=c.x*dxfScale,y=c.y*dxfScale;return{x:x*Math.cos(angle)-y*Math.sin(angle)+ox,y:x*Math.sin(angle)+y*Math.cos(angle)+oy,d:c.r*2*dxfScale};});
+ const centerCandidates=drawing.map(d=>model.map((m,j)=>({j,dist:Math.hypot(d.x-m.x,d.y-m.y)})).filter(x=>x.dist<=tol));
+ const modelCandidates=model.map(m=>drawing.map((d,i)=>({i,dist:Math.hypot(d.x-m.x,d.y-m.y)})).filter(x=>x.dist<=tol));
+ const narrowedD=centerCandidates.map((list,i)=>list.length>1?list.filter(x=>Math.abs(drawing[i].d-model[x.j].d)<=diamTol):list);
+ const narrowedM=modelCandidates.map((list,j)=>list.length>1?list.filter(x=>Math.abs(model[j].d-drawing[x.i].d)<=diamTol):list);
+ const pairs=[],ambiguousLeft=new Set(),ambiguousRight=new Set(),usedRight=new Set();
+ for(let i=0;i<drawing.length;i++){
+  const list=narrowedD[i];
+  if(list.length>1){ambiguousLeft.add(i);list.forEach(x=>ambiguousRight.add(x.j));continue;}
+  if(list.length===1){const j=list[0].j;if(narrowedM[j].length===1&&narrowedM[j][0].i===i&&!usedRight.has(j)){pairs.push({i,j,distance:list[0].dist});usedRight.add(j);}else{ambiguousLeft.add(i);ambiguousRight.add(j);}}
+  else if(centerCandidates[i].length>0){ambiguousLeft.add(i);centerCandidates[i].forEach(x=>ambiguousRight.add(x.j));}
+ }
+ const pairedLeft=new Set(pairs.map(p=>p.i)),pairedRight=new Set(pairs.map(p=>p.j));
+ const result={pairs,ambiguousLeft:[...ambiguousLeft],ambiguousRight:[...ambiguousRight],unmatchedLeft:drawing.map((_,i)=>i).filter(i=>!pairedLeft.has(i)&&!ambiguousLeft.has(i)),unmatchedRight:model.map((_,i)=>i).filter(i=>!pairedRight.has(i)&&!ambiguousRight.has(i))};
+ const matches=result.pairs.map(p=>{const d=drawing[p.i],m=model[p.j];return{d,m,centerDistance:p.distance,diameterDelta:Math.abs(m.d-d.d)};});
+ const good=matches.filter(p=>p.diameterDelta<=diamTol).length;
+ const nc=state.program?.holes.filter(h=>h.cycle==="G83")||[];
+ const depthResult=matchUniquePoints(matches,nc,tol,(a,h)=>Math.hypot(h.x-a.d.x,h.y-a.d.y));
+ const depthByMatch=new Map(depthResult.pairs.map(p=>[p.i,nc[p.j]]));
+ const continuity=m=>{const nearStart=m.fractions.some(f=>f<=.07),nearEnd=m.fractions.some(f=>f>=.93);return nearStart&&nearEnd?"контур обнаружен у обоих торцов — признак возможного сквозного отверстия":nearStart||nearEnd?"контур обнаружен у одного торца — возможное глухое отверстие или неполное распознавание":"контур найден только внутри — тип не определён";}
+ const detail=matches.map((p,i)=>{
+  const h=depthByMatch.get(i),depth=h&&Number.isFinite(h.depth)?fmt(h.depth)+" мм, "+h.cycle+" N"+h.line:depthResult.ambiguousLeft.includes(i)?"неоднозначная точка NC":"глубина не рассчитана";
+  const avg=p.m.fitErrorSum/p.m.slices;
+  return"XY "+fmt(p.d.x)+"/"+fmt(p.d.y)+" ("+continuity(p.m)+"): центр Δ "+fmt(p.centerDistance)+" мм; Ø модель/DXF "+fmt(p.m.d)+"/"+fmt(p.d.d)+" мм (Δ "+fmt(p.diameterDelta)+" мм); сечений "+p.m.slices+", диапазон "+fmt(p.m.axialMax-p.m.axialMin)+" мм; RMS подгонки "+fmt(avg*100)+"%; NC "+depth+".";
+ });
+ const candidateLines=model.slice(0,30).map((m,i)=>"Z-кандидат "+(i+1)+": XY "+fmt(m.x)+"/"+fmt(m.y)+", Ø "+fmt(m.d)+" мм, сечений "+m.slices+", RMS "+fmt(m.fitErrorSum/m.slices*100)+"%, максимум "+fmt(m.maxFitError*100)+"%; "+continuity(m)+".");
+ return"Сечения-кандидаты по оси: X — "+axisCounts.X+", Y — "+axisCounts.Y+", Z — "+axisCounts.Z+" (это количество сечений, не уникальных отверстий)."+
+ "\nСформировано Z-групп: "+model.length+"; окружностей DXF: "+drawing.length+
+ "\nСовпали центр и диаметр: "+good+"; центр совпал, диаметр отличается: "+(matches.length-good)+
+ "\nНеоднозначные DXF/модель: "+result.ambiguousLeft.length+"/"+result.ambiguousRight.length+
+ "\nDXF без пары: "+result.unmatchedLeft.length+"; модель без пары: "+result.unmatchedRight.length+
+ "\nДопуск центра: "+tol+" мм; допуск диаметра: "+diamTol+" мм."+
+ "\n\nКАНДИДАТЫ ПО ОСИ Z:\n"+candidateLines.join("\n")+stepText+
+ "\n\nСОПОСТАВЛЕННЫЕ ДАННЫЕ:\n"+(detail.join("\n")||"Нет однозначных пар.")+
+ "\n\nКруговая подгонка показывает близость контура сечения к окружности, а не вероятность наличия отверстия. Повторяемость по сечениям не доказывает сквозное отверстие. X/Y-кандидаты показываются отдельно и не сопоставляются с XY-циклами NC. Диапазон сечений не является глубиной отверстия; глубина DXF не извлекается. Глубина NC = |Z−R| только в G90. Численный трёхсторонний вердикт по глубине не выносится.";
+}
+function matchUniquePoints(left,right,tol,distance){
+ const candidatesLeft=left.map(a=>right.map((b,j)=>({j,d:distance(a,b)})).filter(x=>x.d<=tol));
+ const candidatesRight=right.map((b,j)=>left.map((a,i)=>({i,d:distance(a,b)})).filter(x=>x.d<=tol));
+ const pairs=[],ambiguousLeft=new Set(),ambiguousRight=new Set(),usedRight=new Set();
+ for(let i=0;i<left.length;i++){const c=candidatesLeft[i];if(c.length>1){ambiguousLeft.add(i);c.forEach(x=>ambiguousRight.add(x.j));continue;}if(c.length===1){const j=c[0].j;if(candidatesRight[j].length>1){ambiguousLeft.add(i);candidatesRight[j].forEach(x=>ambiguousLeft.add(x.i));ambiguousRight.add(j);continue;}if(!usedRight.has(j)){pairs.push({i,j,distance:c[0].d});usedRight.add(j);}}}
+ for(let j=0;j<right.length;j++)if(candidatesRight[j].length>1){ambiguousRight.add(j);candidatesRight[j].forEach(x=>ambiguousLeft.add(x.i));}
+ return{pairs,ambiguousLeft:[...ambiguousLeft],ambiguousRight:[...ambiguousRight],unmatchedLeft:left.map((_,i)=>i).filter(i=>!pairs.some(p=>p.i===i)&&!ambiguousLeft.has(i)),unmatchedRight:right.map((_,j)=>j).filter(j=>!usedRight.has(j)&&!ambiguousRight.has(j))};
+}
+function compare(circles,holes){
+ if(!circles.length&&!holes.length)return"Нет данных для сопоставления DXF и G-кода.";
+ if(!circles.length)return"В программе точек циклов: "+holes.length+". В DXF окружности не найдены.";
+ if(!holes.length)return"В DXF окружностей: "+circles.length+". В программе циклы не найдены.";
+ if(state.dxf?.unsupported.includes("INSERT"))return"СОПОСТАВЛЕНИЕ ЗАБЛОКИРОВАНО: DXF содержит INSERT-блоки, их геометрия и трансформации не разворачиваются. Экспортируйте чертёж без блоков или взорвите INSERT в CAD.";
+ if(!$("sameOrigin").checked)return"СОПОСТАВЛЕНИЕ НЕ ВЫПОЛНЕНО. Сначала подтвердите общую систему координат после ручной регистрации DXF.";
+ if(state.program&&state.program.unsafe)return"СОПОСТАВЛЕНИЕ ЗАБЛОКИРОВАНО: обнаружены неподдерживаемые координатные команды или макросы.\\n"+state.program.warnings.join("\\n");
+ const angle=Number($("mapAngle").value||0)*Math.PI/180,ox=Number($("mapX").value||0),oy=Number($("mapY").value||0),tol=Number($("mapTol").value);
+ if(!Number.isFinite(tol)||tol<=0)return"Укажите положительный допуск в мм.";
+ const dxfUnit=$("dxfUnits").value==="auto"?state.dxf.units:$("dxfUnits").value;
+ if(dxfUnit==="unitless")return"СОПОСТАВЛЕНИЕ ЗАБЛОКИРОВАНО: в DXF не задана единица $INSUNITS. Выберите мм или дюймы вручную.";
+ const unit=({inch:25.4,foot:304.8,mm:1,cm:10,m:1000})[dxfUnit]||1;
+ const mapped=circles.map(c=>{const x=c.x*unit,y=c.y*unit;return{x:x*Math.cos(angle)-y*Math.sin(angle)+ox,y:x*Math.sin(angle)+y*Math.cos(angle)+oy};});
+ // G81 centering and G83 drilling may intentionally share one XY location.
+ // Collapse exact repeated NC locations for drawing-coordinate comparison.
+ const ncPositions=[];
+ for(const h of holes){
+  let p=ncPositions.find(v=>Math.abs(v.x-h.x)<1e-6&&Math.abs(v.y-h.y)<1e-6);
+  if(!p){p={x:h.x,y:h.y,cycles:new Set(),lines:[]};ncPositions.push(p);}
+  p.cycles.add(h.cycle);p.lines.push(h.line);
+ }
+ const result=matchUniquePoints(mapped,ncPositions,tol,(a,b)=>Math.hypot(a.x-b.x,a.y-b.y));
+ return"DXF окружностей: "+circles.length+"\\nТочек циклов NC: "+holes.length+"\\nУникальных координат NC: "+ncPositions.length+"\\nОднозначных совпадений XY: "+result.pairs.length+"\\nНеоднозначных окружностей DXF: "+result.ambiguousLeft.length+"\\nНеоднозначных координат NC: "+result.ambiguousRight.length+"\\nКоординат NC без пары: "+result.unmatchedRight.length+"\\nОкружностей без пары: "+result.unmatchedLeft.length+"\\n"+ncPositions.map(p=>"NC X"+fmt(p.x)+" Y"+fmt(p.y)+": "+[...p.cycles].join("/")+"; строки "+p.lines.join(",")).join("\\n")+"\\nПоворот DXF: "+$("mapAngle").value+"°; смещение: X "+ox+" / Y "+oy+" мм; допуск: "+tol+" мм.\\n\\n"+(result.ambiguousLeft.length||result.ambiguousRight.length?"ВНИМАНИЕ: в пределах допуска найдено несколько возможных пар. Эти элементы не засчитываются как совпадение; проверьте базу, допуск и геометрию вручную.\\n":"")+(state.program.warnings.length?"ПРЕДУПРЕЖДЕНИЯ NC:\\n"+state.program.warnings.join("\\n")+"\\n":"")+"Результат — только совпадение центров XY. Диаметры, глубины, G54 фактические значения и геометрия STL не проверяются. Не является подтверждением корректности программы.";
+}
+
+$("analyze").addEventListener("click",analyze);$("modelUnits").addEventListener("change",()=>{if(state.model&&state.model.name.toLowerCase().endsWith(".stl"))loadModel(state.model);});$("ncUnits").addEventListener("change",()=>{if(state.nc)loadNC(state.nc);});$("dxfUnits").addEventListener("change",()=>{if(state.drawing)loadDrawing(state.drawing);});["mapAngle","mapX","mapY","mapTol","sameOrigin","modelSameOrigin","pdfPage","pdfPointA","pdfPointB","pdfKnownDistance","pdfAngle","pdfX","pdfY","pdfSameOrigin"].forEach(id=>$(id).addEventListener("change",()=>{if(!$("report").hidden)analyze();}));$("pdfPage").addEventListener("change",renderPdfCalibration);["pdfPointA","pdfPointB","pdfKnownDistance","mapTol"].forEach(id=>$(id).addEventListener("change",updatePdfCalibrationInfo));$("clear").addEventListener("click",()=>{["modelFile","ncFile","drawingFile"].forEach(id=>$(id).value="");["modelName","ncName","drawingName"].forEach(id=>$(id).textContent="Файл не выбран");state.model=state.nc=state.drawing=state.stl=state.program=state.dxf=null;$("modelUnits").disabled=false;state.stepMeshes=null;state.pdfText="";state.pdfDimensions=[];state.pdfVectors={paths:0,circles:[],segments:0};renderPdfCalibration();if(state.viewer){state.viewer.dispose();state.viewer=null;}$("report").hidden=true;$("status").textContent="Загрузите файлы."; $("analyze").disabled=true;$("modelInfo").textContent="Выберите единицы STL.";$("ncInfo").textContent="Программа ещё не загружена.";$("drawingInfo").textContent="DWG и сканы пока не распознаются.";renderModel();});
+</script></body></html>
