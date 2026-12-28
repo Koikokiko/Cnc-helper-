@@ -38,14 +38,17 @@ for(const direction of [[1,1,0],[1,-1,0],[1,0,1],[1,0,-1],[0,1,1],[0,1,-1],[1,1,
 }
 
 
-test("detects an axial Z bore and preserves its diameter",()=>{
-  const holes=detectMeshHoles(obliqueBoreMesh([0,0,1]));
-  const candidates=holes.filter(h=>h.axis==="Z");
-  assert.ok(candidates.length>0,"expected an axial Z candidate");
-  const best=candidates.reduce((a,b)=>Math.abs(a.diameter-8)<Math.abs(b.diameter-8)?a:b);
-  assert.ok(Math.abs(best.diameter-8)<0.15,"axial diameter should be close to 8 mm");
-  assert.ok(Math.hypot(best.center[0],best.center[1])<0.25,"axial center should remain near X0 Y0");
-});
+for(const [direction,axis] of [[[1,0,0],"X"],[[0,1,0],"Y"],[[0,0,1],"Z"]]){
+  test("preserves the original "+axis+"-axis bore detection",()=>{
+    const holes=detectMeshHoles(obliqueBoreMesh(direction));
+    const candidates=holes.filter(h=>h.axis===axis);
+    assert.ok(candidates.length>0,"expected an axial "+axis+" candidate");
+    const best=candidates.reduce((a,b)=>Math.abs(a.diameter-8)<Math.abs(b.diameter-8)?a:b);
+    assert.ok(Math.abs(best.diameter-8)<0.15,"axial diameter should be close to 8 mm");
+    const centerError=axis==="X"?Math.hypot(best.center[1],best.center[2]):axis==="Y"?Math.hypot(best.center[0],best.center[2]):Math.hypot(best.center[0],best.center[1]);
+    assert.ok(centerError<0.25,"axial center should remain on the expected axis");
+  });
+}
 
 test("does not report a solid cube as a nested circular hole",()=>{
   const mesh=obliqueBoreMesh([0,0,1]);
