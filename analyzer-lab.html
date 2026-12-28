@@ -105,6 +105,7 @@ function comparePDFModel(){
  if(!$("modelSameOrigin").checked)return"PDF ↔ модель НЕ ПРОВЕРЕНО: отдельно подтвердите общую базу, ориентацию и масштаб модели относительно программы.";
  const cal=pdfCalibration();if(cal.error)return"PDF ↔ модель НЕ ПРОВЕРЕНО: "+cal.error;
  const angle=Number($("pdfAngle").value||0)*Math.PI/180,ox=Number($("pdfX").value||0),oy=Number($("pdfY").value||0),tol=cal.tol;
+ const diamTol=tol;
  if(![angle,ox,oy].every(Number.isFinite))return"PDF ↔ модель: проверьте поворот и смещения.";
  const modelScale=modelScaleToMM(),model=[];
  for(const h of state.stl.holes||[]){
