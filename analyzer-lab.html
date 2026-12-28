@@ -17,7 +17,7 @@ import { analyzeSTL, detectMeshHoles, analyzeSectionTopology } from "./analyzer-
 const $=id=>document.getElementById(id);
 const state={model:null,nc:null,drawing:null,stl:null,program:null,dxf:null,pdfText:"",pdfDimensions:[],pdfVectors:{paths:0,circles:[],segments:0},viewer:null,stepMeshes:null};
 function fmt(n){return Number.isFinite(n)?(Math.abs(n)<1e-8?0:n).toFixed(3):"—"}
-function sectionTopologySummary(data){const issues=(data||[]).filter(x=>x.openEndpoints>0||x.branchNodes>0);if(!issues.length)return"";return"; сложных сечений "+issues.length+" (незамкнутые/разветвлённые контуры: "+issues.slice(0,4).map(x=>x.axis+" "+Math.round(x.fraction*100)+"%").join(", ")+") — проверьте вручную";}
+function sectionTopologySummary(data){const axes=["X","Y","Z"].map(axis=>({axis,items:(data||[]).filter(x=>x.axis===axis&&(x.openEndpoints>0||x.branchNodes>0))})).filter(g=>g.items.length>=3||g.items.some(x=>x.branchNodes>=4));if(!axes.length)return"";return"; сложные сечения по осям "+axes.map(g=>g.axis+" ("+g.items.length+" уровней)").join(", ")+" — возможны пересекающиеся/открытые контуры, требуется ручная проверка";}
 function modelScaleToMM(){return state.model?.name.toLowerCase().endsWith(".stl")&&$("modelUnits").value==="inch"?25.4:1;}
 function bindFile(input,name,kind){$(input).addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;state[kind]=f;$(name).textContent=f.name;$("analyze").disabled=false;if(kind==="model")await loadModel(f);if(kind==="nc")await loadNC(f);if(kind==="drawing")await loadDrawing(f);});}
 bindFile("modelFile","modelName","model");bindFile("ncFile","ncName","nc");bindFile("drawingFile","drawingName","drawing");
