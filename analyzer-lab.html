@@ -267,6 +267,14 @@ function compareModel(circles){
   if(!found){found={x,y,d,axialMin:axial,axialMax:axial,slices:1,fractions:[h.fraction],fitErrorSum:h.circularityError,maxFitError:h.circularityError};model.push(found);}
   else{found.axialMin=Math.min(found.axialMin,axial);found.axialMax=Math.max(found.axialMax,axial);found.slices++;found.fractions.push(h.fraction);found.fitErrorSum+=h.circularityError;found.maxFitError=Math.max(found.maxFitError,h.circularityError);}
  }
+
+ const coaxial=[];
+ for(const m of model){
+  let g=coaxial.find(q=>Math.hypot(q.x-m.x,q.y-m.y)<=tol);
+  if(!g){g={x:m.x,y:m.y,items:[m]};coaxial.push(g);}else g.items.push(m);
+ }
+ const stepped=coaxial.filter(g=>g.items.length>1).map(g=>({x:g.x,y:g.y,diameters:[...new Set(g.items.map(m=>Math.round(m.d*1000)/1000))].sort((a,b)=>a-b),groups:g.items.length}));
+ const stepText=stepped.length?"\nВОЗМОЖНЫЕ СТУПЕНЧАТЫЕ КОАКСИАЛЬНЫЕ КОНТУРЫ:\n"+stepped.map((g,i)=>(i+1)+". XY "+fmt(g.x)+"/"+fmt(g.y)+", диаметры "+g.diameters.map(d=>fmt(d)).join(" / ")+" мм. Это разные размерные группы на общей оси; не подтверждает наличие одной ступенчатой расточки.").join("\n"):"";
  if(!model.length)return"Кандидаты сечений по ориентации: X — "+axisCounts.X+", Y — "+axisCounts.Y+", Z — "+axisCounts.Z+".\nНЕ ПРОВЕРЕНО: алгоритм не сформировал кандидатов вдоль Z. Это не означает, что отверстий нет. X/Y не сопоставляются с XY-циклами NC.";
  const drawing=circles.map(c=>{const x=c.x*dxfScale,y=c.y*dxfScale;return{x:x*Math.cos(angle)-y*Math.sin(angle)+ox,y:x*Math.sin(angle)+y*Math.cos(angle)+oy,d:c.r*2*dxfScale};});
  const result=matchUniquePoints(drawing,model,tol,(a,b)=>Math.hypot(a.x-b.x,a.y-b.y));
@@ -288,7 +296,7 @@ function compareModel(circles){
  "\nНеоднозначные DXF/модель: "+result.ambiguousLeft.length+"/"+result.ambiguousRight.length+
  "\nDXF без пары: "+result.unmatchedLeft.length+"; модель без пары: "+result.unmatchedRight.length+
  "\nДопуск центра: "+tol+" мм; допуск диаметра: "+diamTol+" мм."+
- "\n\nКАНДИДАТЫ ПО ОСИ Z:\n"+candidateLines.join("\n")+
+ "\n\nКАНДИДАТЫ ПО ОСИ Z:\n"+candidateLines.join("\n")+stepText+
  "\n\nСОПОСТАВЛЕННЫЕ ДАННЫЕ:\n"+(detail.join("\n")||"Нет однозначных пар.")+
  "\n\nКруговая подгонка показывает близость контура сечения к окружности, а не вероятность наличия отверстия. Повторяемость по сечениям не доказывает сквозное отверстие. X/Y-кандидаты показываются отдельно и не сопоставляются с XY-циклами NC. Диапазон сечений не является глубиной отверстия; глубина DXF не извлекается. Глубина NC = |Z−R| только в G90. Численный трёхсторонний вердикт по глубине не выносится.";
 }
