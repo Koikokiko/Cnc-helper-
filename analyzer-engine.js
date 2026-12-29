@@ -95,17 +95,27 @@ function loopsFromSegments(segments, eps) {
       if (candidate === undefined) break;
       edge = candidate;
     }
-    if (closed && chain.length >= 8) loops.push(chain);
+    // keep simple outlines too: they count for nesting, circle candidates are filtered by size later
+    if (closed && chain.length >= 3) loops.push(chain);
   }
   return loops;
 }
+// Center: area centroid (does not depend on how vertices are spread).
+// Radius: farthest point, because mesh vertices lie on the true surface and chords cut inside it.
 function circleFit(points) {
-  const cx = points.reduce((s,p)=>s+p[0],0)/points.length;
-  const cy = points.reduce((s,p)=>s+p[1],0)/points.length;
-  const rs = points.map(p=>Math.hypot(p[0]-cx,p[1]-cy));
-  const r = rs.reduce((s,v)=>s+v,0)/rs.length;
-  const rms = Math.sqrt(rs.reduce((s,v)=>s+(v-r)**2,0)/rs.length);
-  return { center:[cx,cy], radius:r, error:r ? rms/r : 1, points:points.length };
+  let area=0,cx=0,cy=0;
+  const o=points[0];
+  for(let i=0;i<points.length;i++){
+    const p=points[i],q=points[(i+1)%points.length];
+    const px=p[0]-o[0],py=p[1]-o[1],qx=q[0]-o[0],qy=q[1]-o[1],c=px*qy-qx*py;
+    area+=c;cx+=(px+qx)*c;cy+=(py+qy)*c;
+  }
+  if(!area)return{center:[o[0],o[1]],radius:0,error:1,points:points.length};
+  cx=o[0]+cx/(3*area);cy=o[1]+cy/(3*area);
+  const rs=points.map(p=>Math.hypot(p[0]-cx,p[1]-cy));
+  const mean=rs.reduce((s,v)=>s+v,0)/rs.length;
+  const rms=Math.sqrt(rs.reduce((s,v)=>s+(v-mean)**2,0)/rs.length);
+  return { center:[cx,cy], radius:Math.max(...rs), error:mean ? rms/mean : 1, points:points.length };
 }
 function inside(point, polygon) {
   let c=false;
@@ -142,7 +152,8 @@ export function detectMeshHoles(mesh,topologyOut=null){
       const loops=loopsFromSegments(segments,eps*4);if(loops.length<2)continue;
       const candidates=loops.map(points=>({points,fit:circleFit(points)})).filter(x=>x.fit.points>=10&&x.fit.error<.025&&x.fit.radius>eps*10);
       for(const c of candidates){
-        if(!loops.some(poly=>poly!==c.points&&inside(c.fit.center,poly)))continue;
+        // A hole has an odd number of contours around it; outer outlines and bosses have an even number.
+        if(loops.filter(poly=>poly!==c.points&&inside(c.points[0],poly)).length%2!==1)continue;
         const center=frame.direction.map((v,i)=>v*level+frame.u[i]*c.fit.center[0]+frame.v[i]*c.fit.center[1]);
         const key=spec.axis+":"+center.map(v=>Math.round(v*1000)).join(":")+":"+Math.round(c.fit.radius*1000);
         if(!holes.some(h=>h.key===key))holes.push({key,axis:spec.axis,direction:frame.direction,center,radius:c.fit.radius,diameter:c.fit.radius*2,section:Math.round(fraction*100),fraction,circularityError:c.fit.error});
@@ -158,4 +169,84 @@ export function analyzeSTL(buffer) {
   const holes=detectMeshHoles(mesh,sectionTopology);
   return { sectionTopology, triangleCount:mesh.triangles.length,triangles:mesh.triangles.length,min:mesh.min,max:mesh.max,size:mesh.size,holes,
     note:"Поиск выполняется по круговым контурам сечений вдоль X/Y/Z и ограниченного набора дополнительных наклонных направлений. Это не проверка всех возможных углов; один физический канал может дать несколько кандидатов на разных сечениях и направлениях; наклонные, конические, резьбовые, пересекающиеся и неполные отверстия могут быть пропущены; результаты требуют проверки." };
+}
+
+const CYCLES=[73,74,76,81,82,83,84,85,86,87,88,89];
+export function parseNC(src,unitMode="auto"){
+  let x=null,y=null,z=null,r=null,q=null,cycle=null,feed=null,abs=true,retract="G98",plane=17;
+  let units=unitMode==="inch"?"inch":"mm",unsafe=false;
+  const holes=[],warnings=new Set(),diagnostics=[],offsets=new Set();
+  const block=text=>{unsafe=true;warnings.add(text);};
+  const lines=src.replace(/\([^)\n]*\)/g," ").replace(/;.*$/gm,"").split(/\r?\n/);
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i].toUpperCase();
+    const words=[...line.matchAll(/([A-Z])\s*([-+]?(?:\d+\.?\d*|\.\d+))/g)].map(m=>({letter:m[1],value:Number(m[2])}));
+    const vals=letter=>words.filter(w=>w.letter===letter).map(w=>w.value);
+    const last=letter=>vals(letter).at(-1);
+    const gs=vals("G").map(v=>Math.round(v*100)/100),has=(...c)=>c.some(n=>gs.includes(n));
+    if(has(20))units="inch";if(has(21))units="mm";if(has(90))abs=true;if(has(91))abs=false;
+    if(has(98))retract="G98";if(has(99))retract="G99";
+    for(const p of [17,18,19])if(has(p))plane=p;
+    const scale=units==="inch"?25.4:1;
+    const found=gs.filter(g=>CYCLES.includes(g));
+    if(found.length>1){block("Несколько циклов в одном кадре: кадр неоднозначен");cycle=null;}
+    else if(found.length===1)cycle="G"+found[0];
+    // G00-G03 and G80 cancel a canned cycle
+    else if(has(0,1,2,3,80))cycle=null;
+    if(has(80))cycle=null;
+
+    for(const g of gs){
+      if(g>=54&&g<=59)offsets.add("G"+g);
+      if(g===154)offsets.add("G154 P"+(last("P")??""));
+    }
+    if(has(68))block("G68: поворот координат не поддерживается");
+    if(has(51))block("G51: масштабирование не поддерживается");
+    if(has(16))block("G16: полярные координаты не поддерживаются");
+    if(has(92))block("G92: смещение координат не поддерживается");
+    if(has(52)&&(last("X")||last("Y")))block("G52: локальное смещение не поддерживается");
+    if(has(70,71,72))warnings.add("G70/G71/G72: круг и ряд отверстий не раскрываются, список точек неполный");
+    if(/M0*9[78](?!\d)/.test(line))warnings.add("Подпрограммы M97/M98 не раскрываются, список точек неполный");
+    if(/G65(?!\d)/.test(line))warnings.add("Макросы G65 не раскрываются, список точек неполный");
+
+    // machine or reference moves: these X/Y are not part coordinates
+    if(has(28,30,53)){if(/X/.test(line))x=null;if(/Y/.test(line))y=null;cycle=null;continue;}
+    if(has(52,92,65))continue;
+
+    if(/[XY]\s*-?\s*[#\[]/.test(line)){
+      warnings.add("X/Y заданы через переменные, такие точки пропущены");
+      if(/X\s*-?\s*[#\[]/.test(line))x=null;if(/Y\s*-?\s*[#\[]/.test(line))y=null;
+    }
+    const xv=last("X"),yv=last("Y"),zv=last("Z"),rv=last("R"),qv=last("Q"),fv=last("F"),lv=last("L");
+    const moved=xv!==undefined||yv!==undefined;
+    // In a cycle block R and Z belong to the cycle; incremental X/Y repeat L times.
+    const repeats=cycle&&lv!==undefined?lv:1;
+    if(zv!==undefined)z=zv*scale;if(rv!==undefined)r=rv*scale;if(qv!==undefined)q=qv*scale;if(fv!==undefined)feed=fv*scale;
+    // The block that starts a cycle drills at the current position even without X/Y.
+    const drills=cycle&&(moved||found.length===1);
+    for(let n=0;n<(drills?repeats:1);n++){
+      if(xv!==undefined)x=abs?xv*scale:x===null?null:x+xv*scale;
+      if(yv!==undefined)y=abs?yv*scale:y===null?null:y+yv*scale;
+      if(!drills)break;
+      if(plane!==17){warnings.add("Циклы в плоскости G18/G19 пропущены");break;}
+      if(x===null||y===null){warnings.add("Есть цикл без известной позиции X/Y, точка пропущена");break;}
+      holes.push({line:i+1,x,y,z,r,q,cycle,feed,retract,absolute:abs,depth:abs&&z!==null&&r!==null?Math.abs(z-r):null});
+    }
+  }
+  if(offsets.size>1)warnings.add("Несколько рабочих нулей ("+[...offsets].join(", ")+"): точки из разных систем координат");
+  else if(offsets.size===1)warnings.add([...offsets][0]+": значение нуля на станке не учитывается");
+
+  const seen=new Set();
+  for(const h of holes){
+    const issues=[];
+    if(h.z===null)issues.push("нет Z");if(h.r===null)issues.push("нет R");
+    if(h.feed===null||h.feed<=0)issues.push("нет положительной подачи F");
+    if((h.cycle==="G83"||h.cycle==="G73")&&(h.q===null||h.q<=0))issues.push(h.cycle+": нет положительного шага Q");
+    if(h.z!==null&&h.r!==null&&Math.abs(h.r-h.z)<1e-9)issues.push("Z совпадает с R, глубина равна нулю");
+    if(!h.absolute)issues.push("G91: глубина не оценивается");
+    const key=h.cycle+":"+Math.round(h.x*1000)+":"+Math.round(h.y*1000);
+    if(seen.has(key))issues.push("повторная точка XY, проверьте, намеренно ли");
+    seen.add(key);
+    if(issues.length)diagnostics.push({line:h.line,cycle:h.cycle,issues});
+  }
+  return{holes,lines:lines.length,units,warnings:[...warnings],diagnostics,unsafe};
 }
