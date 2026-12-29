@@ -163,8 +163,37 @@ export function detectMeshHoles(mesh,topologyOut=null){
   return holes;
 }
 
-export function analyzeSTL(buffer) {
-  const mesh=parseSTLMesh(buffer);
+// Turns the model so that the chosen CAD axis points up (+Z). Rotation only, never a mirror.
+const UP={"+Z":p=>p,"-Z":([x,y,z])=>[x,-y,-z],"+Y":([x,y,z])=>[x,-z,y],"-Y":([x,y,z])=>[x,z,-y],"+X":([x,y,z])=>[-z,y,x],"-X":([x,y,z])=>[z,y,-x]};
+export function orientMesh(mesh,up="+Z"){
+  if(up==="+Z"||!UP[up])return mesh;
+  const triangles=mesh.triangles.map(t=>t.map(UP[up]));
+  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+  for(const t of triangles)for(const p of t)for(let k=0;k<3;k++){min[k]=Math.min(min[k],p[k]);max[k]=Math.max(max[k],p[k]);}
+  return{triangles,min,max,size:max.map((v,i)=>v-min[i])};
+}
+// Finds the turn (0/90/180/270) and XY shift that put the most model holes onto program points.
+export function fitRegistration(model,program,tol){
+  let best=0,solutions=[];
+  for(const angle of [0,90,180,270]){
+    const a=angle*Math.PI/180,c=Math.round(Math.cos(a)),s=Math.round(Math.sin(a));
+    const turned=model.map(m=>({x:m.x*c-m.y*s,y:m.x*s+m.y*c}));
+    for(const m of turned)for(const p of program){
+      const dx=p.x-m.x,dy=p.y-m.y,used=new Set();
+      for(const t of turned){
+        const j=program.findIndex((q,k)=>!used.has(k)&&Math.hypot(t.x+dx-q.x,t.y+dy-q.y)<=tol);
+        if(j>=0)used.add(j);
+      }
+      if(used.size<best)continue;
+      if(used.size>best){best=used.size;solutions=[];}
+      if(!solutions.some(v=>v.angle===angle&&Math.hypot(v.x-dx,v.y-dy)<=tol))solutions.push({angle,x:dx,y:dy});
+    }
+  }
+  return{matched:best,solutions};
+}
+
+export function analyzeSTL(buffer,up="+Z") {
+  const mesh=orientMesh(parseSTLMesh(buffer),up);
   const sectionTopology=[];
   const holes=detectMeshHoles(mesh,sectionTopology);
   return { sectionTopology, triangleCount:mesh.triangles.length,triangles:mesh.triangles.length,min:mesh.min,max:mesh.max,size:mesh.size,holes,

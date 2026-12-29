@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseNC, detectMeshHoles } from "../analyzer-engine.js";
+import { parseNC, detectMeshHoles, fitRegistration, orientMesh } from "../analyzer-engine.js";
 
 const points = src => parseNC(src).holes.map(h => [h.cycle, h.x, h.y]);
 
@@ -44,4 +44,20 @@ test("boss inside a pocket is not a hole", () => {
 });
 test("one straight bore gives one diameter", () => {
   assert.deepEqual(diameters(square(40), ring(25)), ["50.000"]);
+});
+
+test("fit finds the turn and shift between model and program", () => {
+  const model = [{ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 0, y: 10 }];
+  const program = model.map(m => ({ x: -m.y + 100, y: m.x - 20 }));
+  const fit = fitRegistration(model, program, 0.01);
+  assert.equal(fit.matched, 3);
+  assert.deepEqual(fit.solutions, [{ angle: 90, x: 100, y: -20 }]);
+});
+test("turning the model up axis is a rotation, not a mirror", () => {
+  const tri = [[[1, 0, 0], [0, 1, 0], [0, 0, 1]]];
+  for (const up of ["-Z", "+Y", "-Y", "+X", "-X"]) {
+    const [a, b, c] = orientMesh({ triangles: tri }, up).triangles[0];
+    const det = a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+    assert.equal(det, 1, up);
+  }
 });
